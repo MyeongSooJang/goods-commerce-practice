@@ -14,3 +14,23 @@ allprojects {
         maven { url 'https://repo.spring.io/snapshot' }
     }
 }
+// 로컬 실행/테스트용 환경변수(.env-local)를 bootRun, test에 주입한다. 이미 설정된 환경변수(CI 등)는 덮어쓰지 않는다.
+def localEnv = [:]
+def localEnvFile = file('.env-local')
+if (localEnvFile.exists()) {
+    localEnvFile.eachLine('UTF-8') { line ->
+        def idx = line.indexOf('=')
+        if (!line.startsWith('#') && idx > 0) {
+            localEnv[line.substring(0, idx).trim()] = line.substring(idx + 1)
+        }
+    }
+}
+subprojects {
+    tasks.matching { it.name in ['bootRun', 'test'] }.configureEach { task ->
+        localEnv.each { key, value ->
+            if (System.getenv(key) == null) {
+                task.environment(key, value)
+            }
+        }
+    }
+}
