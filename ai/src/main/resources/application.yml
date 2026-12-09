@@ -3,9 +3,9 @@ spring:
     name: ai-service
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: "${DB_URL:jdbc:postgresql://localhost:5432/goods_mall}?currentSchema=ai,public"
-    username: ${DB_USER_NAME:postgres}
-    password: ${DB_USER_PASSWORD:postgres}
+    url: "${DB_URL}?currentSchema=ai,public"
+    username: ${DB_USER_NAME}
+    password: ${DB_USER_PASSWORD}
     hikari:
       minimum-idle: 2
       maximum-pool-size: 5
@@ -17,11 +17,11 @@ spring:
       hibernate:
         default_schema: ai
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
   servlet:
     multipart:
       max-file-size: 5MB
@@ -38,27 +38,27 @@ springdoc:
 
 ai:
   product-api:
-    base-url: ${AI_PRODUCT_API_BASE_URL:http://localhost:8081}
-    page-size: ${AI_PRODUCT_API_PAGE_SIZE:200}
+    base-url: ${AI_PRODUCT_API_BASE_URL}
+    page-size: ${AI_PRODUCT_API_PAGE_SIZE}
   embedding:
-    model: ${AI_EMBEDDING_MODEL:text-embedding-3-small}
-    openai-api-key: ${OPENAI_API_KEY:}
-    openai-base-url: ${PROJECT_OPENAI_BASE_URL:https://api.openai.com}
+    model: ${AI_EMBEDDING_MODEL}
+    openai-api-key: ${OPENAI_API_KEY}
+    openai-base-url: ${PROJECT_OPENAI_BASE_URL}
   recommendation:
     rerank:
       enabled: true
-      model: ${AI_RECOMMENDATION_RERANK_MODEL:gpt-5.4-nano}
-      openai-api-key: ${OPENAI_API_KEY:}
-      openai-base-url: ${PROJECT_OPENAI_BASE_URL:https://api.openai.com}
+      model: ${AI_RECOMMENDATION_RERANK_MODEL}
+      openai-api-key: ${OPENAI_API_KEY}
+      openai-base-url: ${PROJECT_OPENAI_BASE_URL}
       temperature: 0.0
       connect-timeout-ms: 1500
       read-timeout-ms: 2500
   product-draft:
     assist:
       enabled: true
-      model: ${AI_PRODUCT_DRAFT_ASSIST_MODEL:gpt-5.4-nano}
-      openai-api-key: ${OPENAI_API_KEY:}
-      openai-base-url: ${PROJECT_OPENAI_BASE_URL:https://api.openai.com}
+      model: ${AI_PRODUCT_DRAFT_ASSIST_MODEL}
+      openai-api-key: ${OPENAI_API_KEY}
+      openai-base-url: ${PROJECT_OPENAI_BASE_URL}
       temperature: 0.2
       lock-ttl-seconds: 30
       result-ttl-seconds: 60
@@ -68,9 +68,9 @@ ai:
       read-timeout-ms: 10000
   auction-price-recommendation:
     enabled: true
-    model: ${AI_AUCTION_PRICE_RECOMMENDATION_MODEL:gpt-5.4-nano}
-    openai-api-key: ${OPENAI_API_KEY:}
-    openai-base-url: ${PROJECT_OPENAI_BASE_URL:https://api.openai.com}
+    model: ${AI_AUCTION_PRICE_RECOMMENDATION_MODEL}
+    openai-api-key: ${OPENAI_API_KEY}
+    openai-base-url: ${PROJECT_OPENAI_BASE_URL}
     temperature: 0.2
     connect-timeout-ms: 3000
     read-timeout-ms: 8000

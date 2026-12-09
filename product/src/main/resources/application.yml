@@ -9,9 +9,9 @@ spring:
 
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: "${DB_URL:jdbc:postgresql://localhost:5432/goods_mall}?currentSchema=product"
-    username: ${DB_USER_NAME:postgres}
-    password: ${DB_USER_PASSWORD:postgres}
+    url: "${DB_URL}?currentSchema=product"
+    username: ${DB_USER_NAME}
+    password: ${DB_USER_PASSWORD}
     hikari:
       minimum-idle: 2
       maximum-pool-size: 5
@@ -25,10 +25,10 @@ spring:
         default_schema: product
 
   elasticsearch:
-    uris: ${ELASTICSEARCH_URI:http://localhost:9200}
+    uris: ${ELASTICSEARCH_URI}
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     # consumer group-id는 KafkaConsumerGroups 상수로 코드에서 관리
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -41,11 +41,11 @@ cloud:
   aws:
     credentials:
       access-key: ${AWS_ACCESS_KEY}
-      secret-key: ${AWS_SECRET_KEY:test}
+      secret-key: ${AWS_SECRET_KEY}
     region:
       static: ap-northeast-2
     s3:
-      bucket: ${AWS_S3_BUCKET:todaylunchmenu}
+      bucket: ${AWS_S3_BUCKET}
 
 logging:
   level:

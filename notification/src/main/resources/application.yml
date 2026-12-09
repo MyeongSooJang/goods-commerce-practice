@@ -10,9 +10,9 @@ spring:
   # --- 데이터베이스 설정 (로컬 기본값) ---
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: "${DB_URL:jdbc:postgresql://localhost:5432/goods_mall}?currentSchema=notification"
-    username: ${DB_USER_NAME:postgres}
-    password: ${DB_USER_PASSWORD:postgres}
+    url: "${DB_URL}?currentSchema=notification"
+    username: ${DB_USER_NAME}
+    password: ${DB_USER_PASSWORD}
     hikari:
       minimum-idle: 2
       maximum-pool-size: 5
@@ -27,7 +27,7 @@ spring:
 
   # --- Kafka 설정 (로컬 기본값) ---
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
 
 # --- 서버 포트 ---
 server:

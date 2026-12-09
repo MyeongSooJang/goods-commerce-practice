@@ -8,8 +8,8 @@ spring:
     import: optional:file:gateway/.env[.properties],optional:file:.env[.properties]
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
   cloud:
     gateway:
       server:
@@ -190,7 +190,7 @@ jwt:
 
 gateway:
   auth:
-    jwt-validation-enabled: ${GATEWAY_JWT_VALIDATION_ENABLED:true}
+    jwt-validation-enabled: ${GATEWAY_JWT_VALIDATION_ENABLED}
     public-paths:
       - /api/auth
       - /api/auth/login

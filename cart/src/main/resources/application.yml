@@ -5,9 +5,9 @@ spring:
   # 로컬 개발용 기본값 (Config Server 미연결 시 사용)
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: "${DB_URL:jdbc:postgresql://localhost:5432/goods_mall}?currentSchema=cart"
-    username: ${DB_USER_NAME:goods}
-    password: ${DB_USER_PASSWORD:goods}
+    url: "${DB_URL}?currentSchema=cart"
+    username: ${DB_USER_NAME}
+    password: ${DB_USER_PASSWORD}
     hikari:
       minimum-idle: 2
       maximum-pool-size: 5
@@ -21,7 +21,7 @@ spring:
         default_schema: cart
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
 
 server:
   port: 8086

@@ -16,16 +16,16 @@ spring:
 
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: "${DB_URL:jdbc:postgresql://localhost:5432/goods_mall}?currentSchema=order_service"
-    username: ${DB_USER_NAME:postgres}
-    password: ${DB_USER_PASSWORD:postgres}
+    url: "${DB_URL}?currentSchema=order_service"
+    username: ${DB_USER_NAME}
+    password: ${DB_USER_PASSWORD}
     hikari:
       minimum-idle: 2
       maximum-pool-size: 5
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
 
   jpa:
     hibernate:
@@ -39,7 +39,7 @@ spring:
 
   # --- Kafka 설정 (로컬 기본값) ---
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     consumer:
       auto-offset-reset: earliest
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -60,18 +60,18 @@ server:
 cloud:
   aws:
     s3:
-      base-url: ${S3_BASE_URL:https://todaylunchmenu.s3.ap-northeast-2.amazonaws.com}
+      base-url: ${S3_BASE_URL}
 
 sweet-tracker:
   api:
-    key: ${SWEET_TRACKER_API_KEY:test-api-key}
-    base-url: ${SWEET_TRACKER_API_BASE_URL:https://info.sweettracker.co.kr}
+    key: ${SWEET_TRACKER_API_KEY}
+    base-url: ${SWEET_TRACKER_API_BASE_URL}
 
 services:
   payment:
-    url: ${SERVICES_PAYMENT_URL:http://localhost:8082}
+    url: ${SERVICES_PAYMENT_URL}
   product:
-    url: ${SERVICES_PRODUCT_URL:http://localhost:8081}
+    url: ${SERVICES_PRODUCT_URL}
 
 logging:
   level:
