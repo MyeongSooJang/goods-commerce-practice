@@ -4,21 +4,21 @@ import com.goods.product.application.usecase.ProductSearchUseCase;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
-import com.goods.product.domain.enumtype.ProductStatus;
-import com.goods.product.domain.enumtype.ProductType;
-import com.goods.product.domain.model.ProductSearchResult;
+import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.domain.repository.ProductSearchRepository;
 import com.goods.product.presentation.dto.response.ProductImageResponse;
 import com.goods.product.presentation.dto.response.ProductResponse;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +30,7 @@ public class ProductSearchService implements ProductSearchUseCase {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
-    private final ProductSearchRepository productSearchRepository;
+    private final CategoryRepository categoryRepository;
 
     @Override
     public Page<ProductResponse> findDisplayProducts(
@@ -42,46 +42,56 @@ public class ProductSearchService implements ProductSearchUseCase {
     ) {
         List<UUID> categoryIds = collectCategoryIds(categoryId);
 
-        return productSearchRepository.searchProducts(categoryIds, keyword, minPrice, maxPrice, pageable)
-                .map(this::toProductResponse);
+        return productRepository.findDisplayProductsWithFilters(
+                        categoryIds, keyword, minPrice, maxPrice, withDefaultSort(pageable))
+                .map(this::toListResponse);
     }
 
-    private ProductResponse toProductResponse(ProductSearchResult result) {
-        List<ProductImageResponse> images;
-        String thumbnailS3Key = result.thumbnailS3Key();
-        if (thumbnailS3Key == null) {
-            thumbnailS3Key = productImageRepository.findThumbnailByProductId(result.productId())
-                    .map(ProductImage::getS3Key)
-                    .orElse(null);
-        }
-        if (thumbnailS3Key != null) {
-            String presignedUrl = fileStorageRepository.generatePresignedUrl(thumbnailS3Key);
-            images = List.of(ProductImageResponse.ofThumbnail(thumbnailS3Key, presignedUrl));
-        } else {
-            images = List.of();
-        }
+    /**
+     * 목록 응답: 썸네일 한 장만 포함한다.
+     */
+    private ProductResponse toListResponse(Product product) {
+        List<ProductImageResponse> images = productImageRepository.findThumbnailByProductId(product.getProductId())
+                .map(ProductImage::getS3Key)
+                .map(s3Key -> ProductImageResponse.ofThumbnail(s3Key, fileStorageRepository.generatePresignedUrl(s3Key)))
+                .map(List::of)
+                .orElseGet(List::of);
         return new ProductResponse(
-                result.productId(),
-                result.sellerId(),
-                result.title(),
-                result.description(),
-                result.price(),
-                result.stockQuantity(),
-                ProductStatus.valueOf(result.status()),
-                ProductType.valueOf(result.type()),
-                result.categoryId(),
-                result.categoryName(),
-                result.createdAt(),
+                product.getProductId(),
+                product.getSellerId(),
+                product.getTitle(),
+                product.getDescription(),
+                product.getPrice(),
+                product.getStockQuantity(),
+                product.getStatus(),
+                product.getType(),
+                product.getCategory().getCategoryId(),
+                product.getCategory().getName(),
+                product.getCreatedAt(),
                 images
         );
     }
 
+    private Pageable withDefaultSort(Pageable pageable) {
+        if (pageable.getSort().isSorted()) {
+            return pageable;
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Direction.DESC, "createdAt"));
+    }
+
+    /**
+     * 선택한 카테고리와 그 하위 카테고리 ID를 모두 반환한다.
+     */
     private List<UUID> collectCategoryIds(String categoryId) {
         if (categoryId == null || categoryId.isBlank()) {
             return null;
         }
-        // ES Document.categoryIds 가 조상 계층을 포함하므로 단일 ID terms 매칭만으로 하위까지 매칭됨
-        return List.of(UUID.fromString(categoryId));
+        UUID id = UUID.fromString(categoryId);
+        List<UUID> categoryIds = new ArrayList<>();
+        categoryIds.add(id);
+        categoryIds.addAll(categoryRepository.findAllDescendantIds(id));
+        return categoryIds;
     }
 
     @Override

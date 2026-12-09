@@ -4,15 +4,12 @@ import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
-import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
-import com.goods.product.domain.model.ProductSearchResult;
+import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.domain.repository.ProductSearchRepository;
 import com.goods.product.presentation.dto.response.ProductResponse;
-import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -25,6 +22,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -54,7 +52,7 @@ class ProductSearchServiceTest {
     private FileStorageRepository fileStorageRepository;
 
     @Mock
-    private ProductSearchRepository productSearchRepository;
+    private CategoryRepository categoryRepository;
 
     @InjectMocks
     private ProductSearchService productSearchService;
@@ -74,13 +72,15 @@ class ProductSearchServiceTest {
     @DisplayName("통합 필터 검색")
     class 통합_필터_검색 {
 
+        // 정렬이 없으면 서비스가 createdAt 내림차순을 기본으로 붙인다
+        private final Pageable defaultSorted = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt"));
+
         @Test
         void 필터_조건_없이_전체_상품을_조회한다() {
             // given
-            Page<ProductSearchResult> searchResult = new PageImpl<>(List.of(createSearchResult("김치찌개")));
-            given(productSearchRepository.searchProducts(isNull(), isNull(), isNull(), isNull(), eq(pageable)))
-                    .willReturn(searchResult);
-            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
 
             // when
             Page<ProductResponse> result = productSearchService.findDisplayProducts(
@@ -90,38 +90,35 @@ class ProductSearchServiceTest {
             // then
             assertThat(result).hasSize(1);
             assertThat(result.getContent().get(0).title()).isEqualTo("김치찌개");
-            verify(productSearchRepository, times(1)).searchProducts(isNull(), isNull(), isNull(), isNull(), eq(pageable));
+            assertThat(result.getContent().get(0).images()).hasSize(1);
         }
 
         @Test
-        void 카테고리_ID로_상품을_필터링한다() {
-            // given - 인덱스가 조상 계층을 포함하므로 단일 ID로 충분
-            String categoryId = category.getCategoryId().toString();
-            List<UUID> categoryIds = List.of(category.getCategoryId());
-            Page<ProductSearchResult> searchResult = new PageImpl<>(List.of(createSearchResult("김치찌개")));
-
-            given(productSearchRepository.searchProducts(eq(categoryIds), isNull(), isNull(), isNull(), eq(pageable)))
-                    .willReturn(searchResult);
-            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
+        void 카테고리_ID로_검색하면_하위_카테고리까지_포함한다() {
+            // given
+            UUID parentId = category.getCategoryId();
+            UUID childId = UUID.randomUUID();
+            given(categoryRepository.findAllDescendantIds(parentId)).willReturn(List.of(childId));
+            given(productRepository.findDisplayProductsWithFilters(eq(List.of(parentId, childId)), isNull(), isNull(), isNull(), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
 
             // when
             Page<ProductResponse> result = productSearchService.findDisplayProducts(
-                    categoryId, null, null, null, pageable
+                    parentId.toString(), null, null, null, pageable
             );
 
             // then
             assertThat(result).hasSize(1);
-            verify(productSearchRepository, times(1)).searchProducts(eq(categoryIds), isNull(), isNull(), isNull(), eq(pageable));
         }
 
         @Test
         void 키워드로_상품을_검색한다() {
             // given
             String keyword = "김치";
-            Page<ProductSearchResult> searchResult = new PageImpl<>(List.of(createSearchResult("김치찌개")));
-            given(productSearchRepository.searchProducts(isNull(), eq(keyword), isNull(), isNull(), eq(pageable)))
-                    .willReturn(searchResult);
-            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
+            given(productRepository.findDisplayProductsWithFilters(isNull(), eq(keyword), isNull(), isNull(), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
 
             // when
             Page<ProductResponse> result = productSearchService.findDisplayProducts(
@@ -130,7 +127,6 @@ class ProductSearchServiceTest {
 
             // then
             assertThat(result).hasSize(1);
-            verify(productSearchRepository, times(1)).searchProducts(isNull(), eq(keyword), isNull(), isNull(), eq(pageable));
         }
 
         @Test
@@ -138,10 +134,9 @@ class ProductSearchServiceTest {
             // given
             BigDecimal minPrice = new BigDecimal("5000");
             BigDecimal maxPrice = new BigDecimal("10000");
-            Page<ProductSearchResult> searchResult = new PageImpl<>(List.of(createSearchResult("김치찌개")));
-            given(productSearchRepository.searchProducts(isNull(), isNull(), eq(minPrice), eq(maxPrice), eq(pageable)))
-                    .willReturn(searchResult);
-            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), eq(minPrice), eq(maxPrice), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
 
             // when
             Page<ProductResponse> result = productSearchService.findDisplayProducts(
@@ -150,40 +145,35 @@ class ProductSearchServiceTest {
 
             // then
             assertThat(result).hasSize(1);
-            verify(productSearchRepository, times(1)).searchProducts(isNull(), isNull(), eq(minPrice), eq(maxPrice), eq(pageable));
         }
 
         @Test
         void 모든_필터_조건을_조합하여_상품을_검색한다() {
             // given
-            String categoryId = category.getCategoryId().toString();
+            UUID categoryId = category.getCategoryId();
             String keyword = "김치";
             BigDecimal minPrice = new BigDecimal("5000");
             BigDecimal maxPrice = new BigDecimal("10000");
-            List<UUID> categoryIds = List.of(category.getCategoryId());
-            Page<ProductSearchResult> searchResult = new PageImpl<>(List.of(createSearchResult("김치찌개")));
-
-            given(productSearchRepository.searchProducts(eq(categoryIds), eq(keyword), eq(minPrice), eq(maxPrice), eq(pageable)))
-                    .willReturn(searchResult);
-            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
+            given(categoryRepository.findAllDescendantIds(categoryId)).willReturn(List.of());
+            given(productRepository.findDisplayProductsWithFilters(eq(List.of(categoryId)), eq(keyword), eq(minPrice), eq(maxPrice), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
 
             // when
             Page<ProductResponse> result = productSearchService.findDisplayProducts(
-                    categoryId, keyword, minPrice, maxPrice, pageable
+                    categoryId.toString(), keyword, minPrice, maxPrice, pageable
             );
 
             // then
             assertThat(result).hasSize(1);
-            verify(productSearchRepository, times(1)).searchProducts(eq(categoryIds), eq(keyword), eq(minPrice), eq(maxPrice), eq(pageable));
         }
 
         @Test
         void 카테고리_ID가_빈_문자열이면_null로_처리한다() {
             // given
-            Page<ProductSearchResult> searchResult = new PageImpl<>(List.of(createSearchResult("김치찌개")));
-            given(productSearchRepository.searchProducts(isNull(), isNull(), isNull(), isNull(), eq(pageable)))
-                    .willReturn(searchResult);
-            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
 
             // when
             Page<ProductResponse> result = productSearchService.findDisplayProducts(
@@ -192,13 +182,46 @@ class ProductSearchServiceTest {
 
             // then
             assertThat(result).hasSize(1);
-            verify(productSearchRepository, times(1)).searchProducts(isNull(), isNull(), isNull(), isNull(), eq(pageable));
+            verify(categoryRepository, never()).findAllDescendantIds(any());
+        }
+
+        @Test
+        void 요청에_정렬이_있으면_그_정렬을_그대로_사용한다() {
+            // given
+            Pageable priceAsc = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "price"));
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(priceAsc)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            givenThumbnail();
+
+            // when
+            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+                    null, null, null, null, priceAsc
+            );
+
+            // then
+            assertThat(result).hasSize(1);
+        }
+
+        @Test
+        void 썸네일이_없으면_이미지_없이_반환한다() {
+            // given
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+                    .willReturn(new PageImpl<>(List.of(product)));
+            given(productImageRepository.findThumbnailByProductId(any())).willReturn(Optional.empty());
+
+            // when
+            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+                    null, null, null, null, pageable
+            );
+
+            // then
+            assertThat(result.getContent().get(0).images()).isEmpty();
         }
 
         @Test
         void 검색_결과가_없으면_빈_페이지를_반환한다() {
             // given
-            given(productSearchRepository.searchProducts(isNull(), isNull(), isNull(), isNull(), eq(pageable)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(Page.empty());
 
             // when
@@ -208,6 +231,12 @@ class ProductSearchServiceTest {
 
             // then
             assertThat(result).isEmpty();
+        }
+
+        private void givenThumbnail() {
+            given(productImageRepository.findThumbnailByProductId(any()))
+                    .willReturn(Optional.of(createProductImage(product.getProductId(), "thumbnail.jpg", true)));
+            given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
         }
     }
 
@@ -357,24 +386,6 @@ class ProductSearchServiceTest {
 
     private Category createCategory(String name) {
         return Category.createRoot(name, "테스트 카테고리", 1);
-    }
-
-    private ProductSearchResult createSearchResult(String title) {
-        return new ProductSearchResult(
-                UUID.randomUUID(),
-                UUID.randomUUID(),
-                category.getCategoryId(),
-                category.getName(),
-                title,
-                "맛있는 " + title,
-                new BigDecimal("8000"),
-                50,
-                ProductStatus.ACTIVE.name(),
-                ProductType.GENERAL.name(),
-                0,
-                "thumbnail.jpg",
-                LocalDateTime.now()
-        );
     }
 
     private ProductImage createProductImage(UUID productId, String s3Key, boolean isThumbnail) {
