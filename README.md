@@ -47,19 +47,20 @@
 
 ### 1. 환경 변수 설정
 ```bash
-cp .env.example .env
-# 필요한 값(DB, JWT, Kafka, 외부 API 키 등)을 채워 넣는다
+# 로컬 값은 저장소의 .env-local에 있다(별도 복사 불필요).
+# application.yml에는 기본값이 없으므로 모든 환경변수는 .env-local(로컬) 또는 배포 환경에서 주입한다.
 ```
 
 ### 2. 인프라 + 전체 서비스 기동
 ```bash
-docker-compose up -d
+docker compose --env-file .env-local up -d postgres kafka redis elasticsearch
+./gradlew :db-migration:bootRun   # 스키마 적용(최초 1회)
 ```
-PostgreSQL, Kafka, Redis, Elasticsearch 등 인프라와 각 서비스가 함께 기동됩니다. 로컬 개발용으로 Prometheus/Grafana까지 포함하려면 `docker-compose.local.yml`을 사용합니다.
+PostgreSQL, Kafka, Redis, Elasticsearch 인프라만 기동합니다. 서비스는 아래 3번처럼 개별로 실행합니다. 로컬 개발용으로 Prometheus/Grafana까지 포함하려면 `docker-compose.local.yml`을 사용합니다.
 
 ### 3. 개별 모듈 로컬 실행 (선택)
 ```bash
-./gradlew :product:bootRun
+./gradlew :product:bootRun   # .env-local을 자동으로 읽는다
 ```
 
 ### 기타 Gradle 명령어
