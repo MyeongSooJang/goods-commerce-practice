@@ -45,10 +45,6 @@ cloud:
     s3:
       bucket: ${AWS_S3_BUCKET}
 
-  # --- Elasticsearch 설정 (로컬 기본값) ---
-  elasticsearch:
-    uris: ${ELASTICSEARCH_URI}
-
 management:
   endpoints:
     web:

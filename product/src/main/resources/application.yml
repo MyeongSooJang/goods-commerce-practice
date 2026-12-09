@@ -24,9 +24,6 @@ spring:
       hibernate:
         default_schema: product
 
-  elasticsearch:
-    uris: ${ELASTICSEARCH_URI}
-
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
     # consumer group-id는 KafkaConsumerGroups 상수로 코드에서 관리
@@ -56,5 +53,3 @@ product:
   kafka:
     topic:
       product-changed: product.changed
-  elasticsearch:
-    init-index: true
