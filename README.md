@@ -9,7 +9,6 @@
 - **Database**: PostgreSQL (pgvector), Flyway
 - **Messaging**: Apache Kafka
 - **Cache**: Redis
-- **Search**: Elasticsearch
 - **Infra / Deploy**: Docker, Docker Compose, Jenkins (CI/CD)
 - **Monitoring**: Prometheus, Grafana
 
@@ -53,10 +52,10 @@
 
 ### 2. 인프라 + 전체 서비스 기동
 ```bash
-docker compose --env-file .env-local up -d postgres kafka redis elasticsearch
+docker compose --env-file .env-local up -d postgres kafka redis
 ./gradlew :db-migration:bootRun   # 스키마 적용(최초 1회)
 ```
-PostgreSQL, Kafka, Redis, Elasticsearch 인프라만 기동합니다. 서비스는 아래 3번처럼 개별로 실행합니다. 로컬 개발용으로 Prometheus/Grafana까지 포함하려면 `docker-compose.local.yml`을 사용합니다.
+PostgreSQL, Kafka, Redis 인프라만 기동합니다. 서비스는 아래 3번처럼 개별로 실행합니다. 로컬 개발용으로 Prometheus/Grafana까지 포함하려면 `docker-compose.local.yml`을 사용합니다.
 
 ### 3. 개별 모듈 로컬 실행 (선택)
 ```bash
