@@ -2,6 +2,8 @@ package com.goods.auction.domain.repository;
 
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +15,8 @@ public interface BidRepository {
     Bid save(Bid bid);
 
     Optional<Bid> findById(UUID bidId);
+
+    List<Bid> findAllByBidIds(Collection<UUID> bidIds);
 
     Optional<Bid> findActiveByAuctionId(UUID auctionId);
 

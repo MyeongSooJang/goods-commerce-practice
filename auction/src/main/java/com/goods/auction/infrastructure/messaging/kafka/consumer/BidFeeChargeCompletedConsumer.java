@@ -5,12 +5,10 @@ import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
 import com.goods.auction.domain.repository.BidRepository;
-import com.goods.auction.infrastructure.messaging.kafka.KafkaTopics;
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeChargeCompletedMessage;
 import com.goods.common.event.contract.EventEnvelope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
@@ -25,7 +23,9 @@ public class BidFeeChargeCompletedConsumer {
     private final BidUpdateService bidUpdateService;
     private final ObjectMapper objectMapper;
 
-    @KafkaListener(topics = KafkaTopics.BID_FEE_CHARGE_COMPLETED, containerFactory = "bidFeeChargeResultKafkaListenerContainerFactory")
+    /**
+     * 결제 성공 결과 한 건을 확정한다. 묶음 확정이 실패했을 때 BidFeeChargeCompletedBatchConsumer가 건별로 호출한다.
+     */
     public void handle(String payload) throws Exception {
         EventEnvelope<BidFeeChargeCompletedMessage> envelope
                 = objectMapper.readValue(payload, new TypeReference<>() {});
