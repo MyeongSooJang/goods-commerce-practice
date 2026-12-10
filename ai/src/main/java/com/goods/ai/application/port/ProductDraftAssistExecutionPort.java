@@ -1,10 +1,10 @@
-package com.goods.ai.domain.service;
+package com.goods.ai.application.port;
 
 import com.goods.ai.application.dto.ProductDraftAssistResult;
 import java.time.Duration;
 import java.util.Optional;
 
-public interface ProductDraftAssistExecutionRepository {
+public interface ProductDraftAssistExecutionPort {
 
     Optional<ProductDraftAssistResult> findCachedResult(String fingerprint);
 

@@ -7,7 +7,7 @@ import com.goods.ai.common.exception.ProductDraftAssistConfigurationException;
 import com.goods.ai.common.exception.ProductDraftAssistExternalCallException;
 import com.goods.ai.common.exception.ProductDraftAssistImageReadException;
 import com.goods.ai.common.exception.ProductDraftAssistResponseInvalidException;
-import com.goods.ai.domain.service.ProductDraftGenerator;
+import com.goods.ai.application.port.ProductDraftGeneratorPort;
 import com.goods.ai.infrastructure.client.dto.request.OpenAiMultimodalChatCompletionRequest;
 import com.goods.ai.infrastructure.client.dto.request.OpenAiMultimodalChatCompletionRequest.ContentPart;
 import com.goods.ai.infrastructure.client.dto.request.OpenAiMultimodalChatCompletionRequest.Message;
@@ -33,7 +33,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @Component
-public class OpenAiProductDraftGenerator implements ProductDraftGenerator {
+public class OpenAiProductDraftGenerator implements ProductDraftGeneratorPort {
 
     private static final String DEFAULT_OPENAI_BASE_URL = "https://api.openai.com";
     private static final String DEFAULT_MODEL = "gpt-5.4-nano";

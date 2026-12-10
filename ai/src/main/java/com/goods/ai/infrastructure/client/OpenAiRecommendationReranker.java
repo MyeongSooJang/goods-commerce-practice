@@ -2,7 +2,7 @@ package com.goods.ai.infrastructure.client;
 
 import com.goods.ai.application.dto.RecommendedProductResult;
 import com.goods.ai.common.exception.AiEmbeddingException;
-import com.goods.ai.domain.service.RecommendationReranker;
+import com.goods.ai.application.port.RecommendationRerankerPort;
 import com.goods.ai.infrastructure.client.dto.request.OpenAiChatCompletionRequest;
 import com.goods.ai.infrastructure.client.dto.request.OpenAiChatCompletionRequest.Message;
 import com.goods.ai.infrastructure.client.dto.request.OpenAiChatCompletionRequest.ResponseFormat;
@@ -26,7 +26,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Component
-public class OpenAiRecommendationReranker implements RecommendationReranker {
+public class OpenAiRecommendationReranker implements RecommendationRerankerPort {
 
     private static final String DEFAULT_OPENAI_BASE_URL = "https://api.openai.com";
     private static final String DEFAULT_RERANK_MODEL = "gpt-5.4-nano";

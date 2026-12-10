@@ -3,8 +3,8 @@ package com.goods.ai.application.service;
 import com.goods.ai.application.dto.ProductDraftAssistCommand;
 import com.goods.ai.application.dto.ProductDraftAssistResult;
 import com.goods.ai.common.exception.AiProductDraftAssistException;
-import com.goods.ai.domain.service.ProductDraftAssistExecutionRepository;
-import com.goods.ai.domain.service.ProductDraftGenerator;
+import com.goods.ai.application.port.ProductDraftAssistExecutionPort;
+import com.goods.ai.application.port.ProductDraftGeneratorPort;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -16,8 +16,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class ProductDraftAssistService {
 
-    private final ProductDraftGenerator productDraftGenerator;
-    private final ProductDraftAssistExecutionRepository executionRepository;
+    private final ProductDraftGeneratorPort productDraftGeneratorPort;
+    private final ProductDraftAssistExecutionPort productDraftAssistExecutionPort;
     private final ProductDraftAssistFingerprintGenerator fingerprintGenerator;
     private final ProductDraftAssistFallbackFactory fallbackFactory;
     private final ProductDraftAssistResultRefiner resultRefiner;
@@ -27,18 +27,18 @@ public class ProductDraftAssistService {
     private final int pollIntervalMs;
 
     public ProductDraftAssistService(
-            ProductDraftGenerator productDraftGenerator,
-            ProductDraftAssistExecutionRepository executionRepository,
+            ProductDraftGeneratorPort productDraftGeneratorPort,
+            ProductDraftAssistExecutionPort productDraftAssistExecutionPort,
             ProductDraftAssistFingerprintGenerator fingerprintGenerator,
             ProductDraftAssistFallbackFactory fallbackFactory,
             ProductDraftAssistResultRefiner resultRefiner,
-            @Value("${ai.product-draft.assist.lock-ttl-seconds}") long lockTtlSeconds,
-            @Value("${ai.product-draft.assist.result-ttl-seconds}") long resultTtlSeconds,
-            @Value("${ai.product-draft.assist.wait-timeout-ms}") int waitTimeoutMs,
-            @Value("${ai.product-draft.assist.poll-interval-ms}") int pollIntervalMs
+            @Value("${ai.product-draft.assist.lock-ttl-seconds:0}") long lockTtlSeconds,
+            @Value("${ai.product-draft.assist.result-ttl-seconds:0}") long resultTtlSeconds,
+            @Value("${ai.product-draft.assist.wait-timeout-ms:0}") int waitTimeoutMs,
+            @Value("${ai.product-draft.assist.poll-interval-ms:0}") int pollIntervalMs
     ) {
-        this.productDraftGenerator = productDraftGenerator;
-        this.executionRepository = executionRepository;
+        this.productDraftGeneratorPort = productDraftGeneratorPort;
+        this.productDraftAssistExecutionPort = productDraftAssistExecutionPort;
         this.fingerprintGenerator = fingerprintGenerator;
         this.fallbackFactory = fallbackFactory;
         this.resultRefiner = resultRefiner;
@@ -59,7 +59,7 @@ public class ProductDraftAssistService {
         );
 
         String fingerprint = fingerprintGenerator.generate(command);
-        Optional<ProductDraftAssistResult> cachedResult = executionRepository.findCachedResult(fingerprint);
+        Optional<ProductDraftAssistResult> cachedResult = productDraftAssistExecutionPort.findCachedResult(fingerprint);
         if (cachedResult.isPresent()) {
             log.info("Product draft assist cache hit. fingerprint={}", fingerprint);
             return resultRefiner.refine(cachedResult.get());
@@ -70,7 +70,7 @@ public class ProductDraftAssistService {
                 "AI 추천이 불안정할 수 있어 현재 입력값 기준 초안을 우선 반환했습니다."
         );
 
-        boolean locked = executionRepository.tryLock(
+        boolean locked = productDraftAssistExecutionPort.tryLock(
                 fingerprint,
                 Duration.ofSeconds(sanitizeLockTtlSeconds())
         );
@@ -84,10 +84,10 @@ public class ProductDraftAssistService {
         }
 
         try {
-            ProductDraftAssistResult generatedResult = productDraftGenerator.generate(command);
+            ProductDraftAssistResult generatedResult = productDraftGeneratorPort.generate(command);
             ProductDraftAssistResult mergedResult = fallbackFactory.merge(generatedResult, fallbackResult);
             ProductDraftAssistResult refinedResult = resultRefiner.refine(mergedResult);
-            executionRepository.cacheResult(
+            productDraftAssistExecutionPort.cacheResult(
                     fingerprint,
                     refinedResult,
                     Duration.ofSeconds(sanitizeResultTtlSeconds())
@@ -96,14 +96,14 @@ public class ProductDraftAssistService {
         } catch (AiProductDraftAssistException e) {
             log.warn("Product draft assist fallback applied. reason={}", e.getMessage(), e);
             ProductDraftAssistResult refinedFallback = resultRefiner.refine(fallbackResult);
-            executionRepository.cacheResult(
+            productDraftAssistExecutionPort.cacheResult(
                     fingerprint,
                     refinedFallback,
                     Duration.ofSeconds(sanitizeResultTtlSeconds())
             );
             return refinedFallback;
         } finally {
-            executionRepository.unlock(fingerprint);
+            productDraftAssistExecutionPort.unlock(fingerprint);
         }
     }
 
@@ -113,7 +113,7 @@ public class ProductDraftAssistService {
         long deadline = System.currentTimeMillis() + waitTimeoutMs;
 
         while (System.currentTimeMillis() < deadline) {
-            Optional<ProductDraftAssistResult> cachedResult = executionRepository.findCachedResult(fingerprint);
+            Optional<ProductDraftAssistResult> cachedResult = productDraftAssistExecutionPort.findCachedResult(fingerprint);
             if (cachedResult.isPresent()) {
                 return cachedResult;
             }

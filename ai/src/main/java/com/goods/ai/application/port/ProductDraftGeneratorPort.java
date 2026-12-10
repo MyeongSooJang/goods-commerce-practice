@@ -1,9 +1,9 @@
-package com.goods.ai.domain.service;
+package com.goods.ai.application.port;
 
 import com.goods.ai.application.dto.ProductDraftAssistCommand;
 import com.goods.ai.application.dto.ProductDraftAssistResult;
 
-public interface ProductDraftGenerator {
+public interface ProductDraftGeneratorPort {
 
     ProductDraftAssistResult generate(ProductDraftAssistCommand command);
 }

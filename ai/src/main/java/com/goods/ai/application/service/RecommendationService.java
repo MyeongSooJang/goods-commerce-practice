@@ -4,7 +4,7 @@ import com.goods.ai.application.dto.RecommendedProductResult;
 import com.goods.ai.common.exception.AiEmbeddingException;
 import com.goods.ai.domain.entity.ProductEmbedding;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
-import com.goods.ai.domain.service.RecommendationReranker;
+import com.goods.ai.application.port.RecommendationRerankerPort;
 import com.goods.ai.application.cache.RecommendationCacheNames;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecommendationService {
 
     private final ProductEmbeddingRepository productEmbeddingRepository;
-    private final RecommendationReranker recommendationReranker;
+    private final RecommendationRerankerPort recommendationRerankerPort;
 
     @Cacheable(sync = true)
     public List<RecommendedProductResult> recommend(UUID productId) {
@@ -70,7 +70,7 @@ public class RecommendationService {
                 .toList();
 
         try {
-            List<UUID> selectedIds = recommendationReranker.rerank(baseProductId, candidates, selectCount);
+            List<UUID> selectedIds = recommendationRerankerPort.rerank(baseProductId, candidates, selectCount);
             return applySelectedOrder(candidates, selectedIds, selectCount, baseline);
         } catch (RuntimeException e) {
             log.warn("Recommendation rerank failed. fallback to similarity top5. baseProductId={}", baseProductId, e);

@@ -1,7 +1,7 @@
 package com.goods.ai.infrastructure.draftassist;
 
 import com.goods.ai.application.dto.ProductDraftAssistResult;
-import com.goods.ai.domain.service.ProductDraftAssistExecutionRepository;
+import com.goods.ai.application.port.ProductDraftAssistExecutionPort;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.util.Optional;
@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class RedisProductDraftAssistExecutionRepository implements ProductDraftAssistExecutionRepository {
+public class RedisProductDraftAssistExecutionRepository implements ProductDraftAssistExecutionPort {
 
     private static final String LOCK_PREFIX = "ai:draft-assist:lock:";
     private static final String RESULT_PREFIX = "ai:draft-assist:result:";
