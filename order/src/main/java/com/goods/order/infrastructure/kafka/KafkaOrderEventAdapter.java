@@ -77,6 +77,22 @@ public class KafkaOrderEventAdapter implements OrderEventPort {
     }
 
     @Override
+    public void announceReturnedItemCanceled(Order order, OrderItem returnedItem, Instant canceledAt) {
+        try {
+            String payload = objectMapper.writeValueAsString(
+                    OrderCanceledEvent.envelopeOf(order, List.of(returnedItem), canceledAt)
+            );
+            outboxRepository.save(OutboxEvent.create(
+                    KafkaTopics.ORDER_CANCELED,
+                    order.getOrderId().toString(),
+                    payload
+            ));
+        } catch (Exception e) {
+            log.error("반품 완료 재고 복원 이벤트 저장 실패. orderId={}", order.getOrderId(), e);
+        }
+    }
+
+    @Override
     public void announceReturnRequested(Order order, List<OrderItem> returnItems) {
         try {
             String payload = objectMapper.writeValueAsString(OrderReturnRequestedEvent.envelopeOf(order, returnItems));

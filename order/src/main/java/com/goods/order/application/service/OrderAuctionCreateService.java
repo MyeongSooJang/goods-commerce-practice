@@ -25,22 +25,23 @@ public class OrderAuctionCreateService {
         }
 
         String orderNumber = orderNumberGenerator.generateUnique();
+        AuctionOrderCreateCommand.WonProduct wonProduct = command.wonProduct();
 
         Order order = Order.createForAuction(
                 orderNumber,
                 command.auctionId(),
                 command.winnerId(),
-                command.auctionTitle(),
-                command.thumbnailKey()
+                wonProduct.auctionTitle(),
+                wonProduct.thumbnailKey()
         );
 
         order.addItem(
-                command.productId(),
-                command.sellerId(),
-                command.auctionTitle(),
-                command.orderPrice(),
+                wonProduct.productId(),
+                wonProduct.sellerId(),
+                wonProduct.auctionTitle(),
+                wonProduct.orderPrice(),
                 1,
-                command.thumbnailKey()
+                wonProduct.thumbnailKey()
         );
 
         orderRepository.save(order);

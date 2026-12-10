@@ -103,7 +103,7 @@ public class ReturnInspectService {
         claim.complete();
 
         orderEventPort.announceReturnCompleted(order, returnRequest, orderItem, refundResult.refundedAmount());
-        orderEventPort.announceOrderCanceled(order, List.of(orderItem), refundResult.canceledAt());
+        orderEventPort.announceReturnedItemCanceled(order, orderItem, refundResult.canceledAt());
 
         return new ReturnInspectResult(
                 returnRequest.getReturnRequestId(),

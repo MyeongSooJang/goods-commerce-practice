@@ -29,11 +29,20 @@ public class AuctionEventConsumer {
         }
     }
 
+    /** payload가 비어 있어도 예외를 내지 않는다. 중복 주문이면 Service가 기존처럼 경고만 남기고 넘어간다. */
     private AuctionOrderCreateCommand toCommand(EventEnvelope<AuctionWonEvent> envelope) {
-        AuctionWonEvent event = envelope.payload();
         return new AuctionOrderCreateCommand(
                 envelope.aggregateId(),
                 envelope.recipientId(),
+                toWonProduct(envelope.payload())
+        );
+    }
+
+    private AuctionOrderCreateCommand.WonProduct toWonProduct(AuctionWonEvent event) {
+        if (event == null) {
+            return null;
+        }
+        return new AuctionOrderCreateCommand.WonProduct(
                 event.productId(),
                 event.sellerId(),
                 event.auctionTitle(),

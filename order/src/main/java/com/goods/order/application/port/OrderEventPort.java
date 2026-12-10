@@ -27,6 +27,9 @@ public interface OrderEventPort {
     /** 주문 상품 취소(재고 복원 대상)를 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void announceOrderCanceled(Order order, List<OrderItem> canceledItems, Instant canceledAt);
 
+    /** 반품 검수 통과로 취소된 주문 상품(재고 복원 대상)을 알린다. 메시지는 announceOrderCanceled와 같다. */
+    void announceReturnedItemCanceled(Order order, OrderItem returnedItem, Instant canceledAt);
+
     /** 반품 신청을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void announceReturnRequested(Order order, List<OrderItem> returnItems);
 
