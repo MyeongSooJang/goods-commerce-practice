@@ -15,12 +15,12 @@ import com.goods.member.domain.exception.RefreshTokenNotFoundException;
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.entity.MemberRestriction;
 import com.goods.member.domain.enumtype.MemberStatus;
-import com.goods.member.infrastructure.redis.auth.AuthSession;
-import com.goods.member.infrastructure.redis.auth.ParsedAccessToken;
-import com.goods.member.infrastructure.redis.auth.ParsedRefreshToken;
-import com.goods.member.infrastructure.redis.auth.RefreshTokenStore;
-import com.goods.member.infrastructure.redis.auth.TokenBlacklistStore;
-import com.goods.member.infrastructure.jwt.JwtTokenProvider;
+import com.goods.member.application.port.dto.AuthSession;
+import com.goods.member.application.port.dto.ParsedAccessToken;
+import com.goods.member.application.port.dto.ParsedRefreshToken;
+import com.goods.member.application.port.AuthSessionPort;
+import com.goods.member.application.port.TokenBlacklistPort;
+import com.goods.member.application.port.AuthTokenPort;
 import com.goods.common.security.exception.InvalidTokenException;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,9 +40,9 @@ public class AuthService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final RefreshTokenStore refreshTokenStore;
-    private final TokenBlacklistStore tokenBlacklistStore;
+    private final AuthTokenPort authTokenPort;
+    private final AuthSessionPort authSessionPort;
+    private final TokenBlacklistPort tokenBlacklistPort;
     private final MemberRestrictionService memberRestrictionService;
 
     public AuthTokenResult login(LoginCommand command, AuthSessionMetadata metadata) {
@@ -72,8 +72,7 @@ public class AuthService {
         validateRefreshCommand(command);
 
         String refreshToken = normalizeRequired(command.refreshToken(), "refreshToken");
-        jwtTokenProvider.validateRefreshToken(refreshToken);
-        ParsedRefreshToken parsedRefreshToken = jwtTokenProvider.parseRefreshToken(refreshToken);
+        ParsedRefreshToken parsedRefreshToken = authTokenPort.parseRefreshToken(refreshToken);
 
         MemberRestriction memberRestriction = memberRestrictionService.getActiveLoginRestriction(
                 parsedRefreshToken.memberId(),
@@ -83,12 +82,12 @@ public class AuthService {
             throw new MemberRestrictedException(memberRestriction.getEndAt());
         }
 
-        AuthSession authSession = refreshTokenStore.findBySessionId(parsedRefreshToken.sessionId())
+        AuthSession authSession = authSessionPort.findBySessionId(parsedRefreshToken.sessionId())
                 .orElseThrow(RefreshTokenNotFoundException::new);
 
         if (!Objects.equals(authSession.memberId(), parsedRefreshToken.memberId())
                 || !Objects.equals(authSession.refreshTokenId(), parsedRefreshToken.refreshTokenId())) {
-            refreshTokenStore.deleteSession(parsedRefreshToken.memberId(), parsedRefreshToken.sessionId());
+            authSessionPort.deleteSession(parsedRefreshToken.memberId(), parsedRefreshToken.sessionId());
             throw new InvalidTokenException();
         }
 
@@ -96,13 +95,13 @@ public class AuthService {
                 .orElseThrow(InvalidTokenException::new);
         validateActiveMember(member);
 
-        String newAccessToken = jwtTokenProvider.createAccessToken(member, parsedRefreshToken.sessionId());
-        String newRefreshToken = jwtTokenProvider.createRefreshToken(member, parsedRefreshToken.sessionId());
-        ParsedRefreshToken rotatedRefreshToken = jwtTokenProvider.parseRefreshToken(newRefreshToken);
-        refreshTokenStore.updateRefreshTokenId(
+        String newAccessToken = authTokenPort.createAccessToken(member, parsedRefreshToken.sessionId());
+        String newRefreshToken = authTokenPort.createRefreshToken(member, parsedRefreshToken.sessionId());
+        ParsedRefreshToken rotatedRefreshToken = authTokenPort.parseRefreshToken(newRefreshToken);
+        authSessionPort.updateRefreshTokenId(
                 parsedRefreshToken.sessionId(),
                 rotatedRefreshToken.refreshTokenId(),
-                Duration.ofMillis(jwtTokenProvider.getRefreshExpiration()),
+                Duration.ofMillis(authTokenPort.getRefreshExpiration()),
                 metadataOrEmpty(metadata)
         );
 
@@ -110,14 +109,14 @@ public class AuthService {
                 newAccessToken,
                 newRefreshToken,
                 "Bearer",
-                jwtTokenProvider.getAccessExpiration(),
-                jwtTokenProvider.getRefreshExpiration(),
+                authTokenPort.getAccessExpiration(),
+                authTokenPort.getRefreshExpiration(),
                 parsedRefreshToken.sessionId()
         );
     }
 
     public AuthSessionListResult getSessions(UUID memberId, UUID currentSessionId) {
-        List<AuthSessionResult> sessions = refreshTokenStore.findSessionsByMemberId(memberId).stream()
+        List<AuthSessionResult> sessions = authSessionPort.findSessionsByMemberId(memberId).stream()
                 .sorted(Comparator.comparing(AuthSession::lastAccessedAt).reversed()
                         .thenComparing(AuthSession::createdAt, Comparator.reverseOrder()))
                 .map(session -> new AuthSessionResult(
@@ -144,51 +143,51 @@ public class AuthService {
             return;
         }
 
-        AuthSession authSession = refreshTokenStore.findBySessionId(targetSessionId)
+        AuthSession authSession = authSessionPort.findBySessionId(targetSessionId)
                 .orElseThrow(RefreshTokenNotFoundException::new);
 
         if (!Objects.equals(authSession.memberId(), memberId)) {
             throw new RefreshTokenNotFoundException();
         }
 
-        refreshTokenStore.deleteSession(memberId, targetSessionId);
-        tokenBlacklistStore.blacklistSession(
+        authSessionPort.deleteSession(memberId, targetSessionId);
+        tokenBlacklistPort.blacklistSession(
                 targetSessionId,
-                Duration.ofMillis(jwtTokenProvider.getRefreshExpiration())
+                Duration.ofMillis(authTokenPort.getRefreshExpiration())
         );
     }
 
     public void logoutCurrentSession(String accessToken) {
         ParsedAccessToken parsedAccessToken = parseRequiredAccessToken(accessToken);
-        refreshTokenStore.deleteSession(parsedAccessToken.memberId(), parsedAccessToken.sessionId());
-        tokenBlacklistStore.blacklistAccessToken(
+        authSessionPort.deleteSession(parsedAccessToken.memberId(), parsedAccessToken.sessionId());
+        tokenBlacklistPort.blacklistAccessToken(
                 parsedAccessToken.accessTokenId(),
                 remainingTtl(parsedAccessToken.expiresAt())
         );
-        tokenBlacklistStore.blacklistSession(
+        tokenBlacklistPort.blacklistSession(
                 parsedAccessToken.sessionId(),
-                Duration.ofMillis(jwtTokenProvider.getRefreshExpiration())
+                Duration.ofMillis(authTokenPort.getRefreshExpiration())
         );
     }
 
     public void logoutAllSessions(String accessToken) {
         ParsedAccessToken parsedAccessToken = parseRequiredAccessToken(accessToken);
-        Set<UUID> sessionIds = refreshTokenStore.findSessionIdsByMemberId(parsedAccessToken.memberId());
+        Set<UUID> sessionIds = authSessionPort.findSessionIdsByMemberId(parsedAccessToken.memberId());
         for (UUID sessionId : sessionIds) {
-            tokenBlacklistStore.blacklistSession(
+            tokenBlacklistPort.blacklistSession(
                     sessionId,
-                    Duration.ofMillis(jwtTokenProvider.getRefreshExpiration())
+                    Duration.ofMillis(authTokenPort.getRefreshExpiration())
             );
         }
-        refreshTokenStore.deleteAllSessions(parsedAccessToken.memberId());
-        tokenBlacklistStore.blacklistAccessToken(
+        authSessionPort.deleteAllSessions(parsedAccessToken.memberId());
+        tokenBlacklistPort.blacklistAccessToken(
                 parsedAccessToken.accessTokenId(),
                 remainingTtl(parsedAccessToken.expiresAt())
         );
     }
 
     public void logout(UUID memberId) {
-        refreshTokenStore.deleteAllSessions(memberId);
+        authSessionPort.deleteAllSessions(memberId);
     }
 
     private ParsedAccessToken parseRequiredAccessToken(String accessToken) {
@@ -196,7 +195,7 @@ public class AuthService {
             throw new IllegalArgumentException("Authorization 헤더는 필수입니다.");
         }
         String token = accessToken.startsWith("Bearer ") ? accessToken.substring(7) : accessToken;
-        return jwtTokenProvider.parseAccessToken(token);
+        return authTokenPort.parseAccessToken(token);
     }
 
     private Duration remainingTtl(Instant expiresAt) {
@@ -245,15 +244,15 @@ public class AuthService {
 
     private AuthTokenResult issueLoginResponse(Member member, AuthSessionMetadata metadata) {
         UUID sessionId = UUID.randomUUID();
-        String accessToken = jwtTokenProvider.createAccessToken(member, sessionId);
-        String refreshToken = jwtTokenProvider.createRefreshToken(member, sessionId);
-        ParsedRefreshToken parsedRefreshToken = jwtTokenProvider.parseRefreshToken(refreshToken);
+        String accessToken = authTokenPort.createAccessToken(member, sessionId);
+        String refreshToken = authTokenPort.createRefreshToken(member, sessionId);
+        ParsedRefreshToken parsedRefreshToken = authTokenPort.parseRefreshToken(refreshToken);
 
-        refreshTokenStore.createSession(
+        authSessionPort.createSession(
                 member.getMemberId(),
                 sessionId,
                 parsedRefreshToken.refreshTokenId(),
-                Duration.ofMillis(jwtTokenProvider.getRefreshExpiration()),
+                Duration.ofMillis(authTokenPort.getRefreshExpiration()),
                 metadataOrEmpty(metadata)
         );
 
@@ -261,8 +260,8 @@ public class AuthService {
                 accessToken,
                 refreshToken,
                 "Bearer",
-                jwtTokenProvider.getAccessExpiration(),
-                jwtTokenProvider.getRefreshExpiration(),
+                authTokenPort.getAccessExpiration(),
+                authTokenPort.getRefreshExpiration(),
                 sessionId
         );
     }

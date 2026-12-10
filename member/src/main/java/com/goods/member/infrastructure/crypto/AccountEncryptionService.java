@@ -1,5 +1,6 @@
 package com.goods.member.infrastructure.crypto;
 
+import com.goods.member.application.port.AccountEncryptionPort;
 import com.goods.member.config.AccountVerificationCryptoProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-public class AccountEncryptionService {
+public class AccountEncryptionService implements AccountEncryptionPort {
 
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int IV_LENGTH_BYTES = 12;
@@ -23,6 +24,7 @@ public class AccountEncryptionService {
     private final AccountVerificationCryptoProperties properties;
     private final SecureRandom secureRandom = new SecureRandom();
 
+    @Override
     public String encrypt(String plainText) {
         try {
             byte[] iv = new byte[IV_LENGTH_BYTES];
@@ -38,6 +40,7 @@ public class AccountEncryptionService {
         }
     }
 
+    @Override
     public String decrypt(String encryptedValue) {
         try {
             String[] parts = encryptedValue.split(":", 2);

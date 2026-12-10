@@ -1,5 +1,7 @@
 package com.goods.member.infrastructure.redis.seller;
 
+import com.goods.member.application.port.SellerDraftPort;
+import com.goods.member.application.port.dto.SellerDraft;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -11,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisSellerDraftStore implements SellerDraftStore {
+public class RedisSellerDraftStore implements SellerDraftPort {
 
     private static final String DRAFT_KEY_PREFIX = "seller-draft:draft:";
     private static final String MEMBER_CURRENT_KEY_PREFIX = "seller-draft:member:";

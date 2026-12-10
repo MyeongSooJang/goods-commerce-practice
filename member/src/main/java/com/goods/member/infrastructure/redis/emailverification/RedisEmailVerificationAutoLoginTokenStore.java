@@ -1,5 +1,7 @@
 package com.goods.member.infrastructure.redis.emailverification;
 
+import com.goods.member.application.port.EmailVerificationAutoLoginTokenPort;
+import com.goods.member.application.port.dto.EmailVerificationAutoLoginToken;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -10,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisEmailVerificationAutoLoginTokenStore {
+public class RedisEmailVerificationAutoLoginTokenStore implements EmailVerificationAutoLoginTokenPort {
 
     private static final String KEY_PREFIX = "auth:email-verification:auto-login:";
     private static final String FIELD_MEMBER_ID = "memberId";
@@ -18,6 +20,7 @@ public class RedisEmailVerificationAutoLoginTokenStore {
 
     private final StringRedisTemplate stringRedisTemplate;
 
+    @Override
     public Optional<String> create(EmailVerificationAutoLoginToken token, Duration ttl) {
         String key = buildKey(token.token());
         stringRedisTemplate.opsForHash().put(key, FIELD_MEMBER_ID, token.memberId().toString());
@@ -26,6 +29,7 @@ public class RedisEmailVerificationAutoLoginTokenStore {
         return Optional.of(token.token());
     }
 
+    @Override
     public Optional<EmailVerificationAutoLoginToken> consume(String token) {
         String key = buildKey(token);
         var entries = stringRedisTemplate.opsForHash().entries(key);

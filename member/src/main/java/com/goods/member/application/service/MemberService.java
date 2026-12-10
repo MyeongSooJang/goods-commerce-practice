@@ -11,9 +11,9 @@ import com.goods.member.application.dto.result.MemberResult;
 import com.goods.member.application.dto.result.WithdrawMemberResult;
 import com.goods.member.domain.repository.MemberOauthAccountRepository;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.client.MemberWithdrawalCheckFeignAdapter;
-import com.goods.member.infrastructure.messaging.MemberEventPublisher;
-import com.goods.member.infrastructure.storage.s3.ProfileImageUrlResolver;
+import com.goods.member.application.port.MemberWithdrawalCheckPort;
+import com.goods.member.application.port.MemberEventPort;
+import com.goods.member.application.port.ProfileImageUrlPort;
 import com.goods.member.domain.exception.DuplicateMemberEmailException;
 import com.goods.member.domain.exception.InvalidCurrentPasswordException;
 import com.goods.member.domain.exception.MemberWithdrawalException;
@@ -39,10 +39,10 @@ public class MemberService {
 
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
-    private final MemberEventPublisher memberEventPort;
-    private final MemberWithdrawalCheckFeignAdapter memberWithdrawalCheckPort;
+    private final MemberEventPort memberEventPort;
+    private final MemberWithdrawalCheckPort memberWithdrawalCheckPort;
     private final MemberOauthAccountRepository memberOauthAccountRepository;
-    private final ProfileImageUrlResolver profileImageUrlPort;
+    private final ProfileImageUrlPort profileImageUrlPort;
     private final EmailVerificationService emailVerificationService;
     private final KakaoOAuthService kakaoOAuthService;
     private final MemberSignupProperties memberSignupProperties;

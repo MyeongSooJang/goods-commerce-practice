@@ -1,12 +1,11 @@
-package com.goods.member.infrastructure.redis.passwordreset;
+package com.goods.member.application.port.dto;
 
 import java.time.Instant;
 import java.util.UUID;
 
-public record PasswordResetToken(
+public record EmailVerificationAutoLoginToken(
         String token,
         UUID memberId,
-        String email,
         Instant createdAt
 ) {
 }

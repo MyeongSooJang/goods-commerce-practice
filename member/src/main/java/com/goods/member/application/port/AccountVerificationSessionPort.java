@@ -1,10 +1,11 @@
-package com.goods.member.infrastructure.redis.accountverification;
+package com.goods.member.application.port;
 
+import com.goods.member.application.port.dto.AccountVerificationSession;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface AccountVerificationSessionStore {
+public interface AccountVerificationSessionPort {
 
     void saveSession(AccountVerificationSession session, Duration ttl);
 

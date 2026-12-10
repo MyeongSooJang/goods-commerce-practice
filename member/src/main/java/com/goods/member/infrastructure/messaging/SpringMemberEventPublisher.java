@@ -1,5 +1,6 @@
 package com.goods.member.infrastructure.messaging;
 
+import com.goods.member.application.port.MemberEventPort;
 import com.goods.member.application.event.AccountVerificationExpiredEvent;
 import com.goods.member.application.event.AccountVerificationFailedEvent;
 import com.goods.member.application.event.MemberOauthLinkedEvent;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class SpringMemberEventPublisher implements MemberEventPublisher {
+public class SpringMemberEventPublisher implements MemberEventPort {
 
     private final ApplicationEventPublisher applicationEventPublisher;
 

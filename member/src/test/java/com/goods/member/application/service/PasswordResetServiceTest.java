@@ -14,10 +14,10 @@ import com.goods.member.domain.exception.InvalidPasswordResetTokenException;
 import com.goods.member.config.PasswordResetProperties;
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.enumtype.MemberStatus;
-import com.goods.member.infrastructure.email.EmailSender;
+import com.goods.member.application.port.EmailSendPort;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.redis.passwordreset.PasswordResetToken;
-import com.goods.member.infrastructure.redis.passwordreset.PasswordResetTokenStore;
+import com.goods.member.application.port.dto.PasswordResetToken;
+import com.goods.member.application.port.PasswordResetTokenPort;
 import com.goods.common.security.auth.enumtype.MemberRole;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,10 +39,10 @@ class PasswordResetServiceTest {
     private MemberRepository memberPersistencePort;
 
     @Mock
-    private PasswordResetTokenStore passwordResetTokenStore;
+    private PasswordResetTokenPort passwordResetTokenStore;
 
     @Mock
-    private EmailSender emailSender;
+    private EmailSendPort emailSender;
 
     @Mock
     private PasswordEncoder passwordEncoder;

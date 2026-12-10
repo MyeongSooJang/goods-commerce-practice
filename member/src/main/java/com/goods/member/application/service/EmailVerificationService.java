@@ -4,7 +4,7 @@ import com.goods.member.application.dto.result.EmailVerificationAutoLoginTokenRe
 import com.goods.member.application.dto.result.EmailVerificationConfirmResult;
 import com.goods.member.domain.repository.EmailVerificationRepository;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.email.EmailSender;
+import com.goods.member.application.port.EmailSendPort;
 import com.goods.member.domain.exception.EmailVerificationNotAllowedException;
 import com.goods.member.domain.exception.ExpiredEmailVerificationException;
 import com.goods.member.domain.exception.InvalidEmailVerificationTokenException;
@@ -27,7 +27,7 @@ public class EmailVerificationService {
 
     private final EmailVerificationRepository emailVerificationRepository;
     private final MemberRepository memberRepository;
-    private final EmailSender emailSender;
+    private final EmailSendPort emailSendPort;
     private final EmailVerificationProperties emailVerificationProperties;
     private final EmailVerificationAutoLoginService emailVerificationAutoLoginService;
 
@@ -49,7 +49,7 @@ public class EmailVerificationService {
         );
 
         EmailVerification saved = emailVerificationRepository.save(emailVerification);
-        emailSender.send(
+        emailSendPort.send(
                 targetMember.getEmail(),
                 buildSignupVerificationSubject(),
                 buildSignupVerificationBody(targetMember.getEmail(), saved.getToken()),

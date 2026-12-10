@@ -1,4 +1,4 @@
-package com.goods.member.infrastructure.redis.accountverification;
+package com.goods.member.application.port.dto;
 
 import com.goods.member.domain.enumtype.AccountVerificationStatus;
 import java.time.LocalDateTime;

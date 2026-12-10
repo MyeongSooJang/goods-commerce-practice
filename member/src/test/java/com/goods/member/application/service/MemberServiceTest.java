@@ -16,9 +16,9 @@ import com.goods.member.application.dto.result.MemberResult;
 import com.goods.member.application.dto.result.WithdrawMemberResult;
 import com.goods.member.domain.repository.MemberOauthAccountRepository;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.client.MemberWithdrawalCheckFeignAdapter;
-import com.goods.member.infrastructure.messaging.MemberEventPublisher;
-import com.goods.member.infrastructure.storage.s3.ProfileImageUrlResolver;
+import com.goods.member.application.port.MemberWithdrawalCheckPort;
+import com.goods.member.application.port.MemberEventPort;
+import com.goods.member.application.port.ProfileImageUrlPort;
 import com.goods.member.domain.exception.DuplicateMemberEmailException;
 import com.goods.member.domain.exception.InvalidCurrentPasswordException;
 import com.goods.member.domain.exception.MemberWithdrawalException;
@@ -50,10 +50,10 @@ class MemberServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private MemberEventPublisher memberEventPort;
+    private MemberEventPort memberEventPort;
 
     @Mock
-    private ProfileImageUrlResolver profileImageUrlPort;
+    private ProfileImageUrlPort profileImageUrlPort;
 
     @Mock
     private EmailVerificationService emailVerificationService;
@@ -68,7 +68,7 @@ class MemberServiceTest {
     private AuthService authService;
 
     @Mock
-    private MemberWithdrawalCheckFeignAdapter memberWithdrawalCheckPort;
+    private MemberWithdrawalCheckPort memberWithdrawalCheckPort;
 
     @Mock
     private MemberOauthAccountRepository memberOauthAccountPersistencePort;

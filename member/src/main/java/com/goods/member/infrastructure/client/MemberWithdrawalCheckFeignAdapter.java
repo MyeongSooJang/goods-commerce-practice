@@ -1,5 +1,6 @@
 package com.goods.member.infrastructure.client;
 
+import com.goods.member.application.port.MemberWithdrawalCheckPort;
 import com.goods.member.domain.exception.MemberWithdrawalException;
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.enumtype.MemberStatus;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class MemberWithdrawalCheckFeignAdapter {
+public class MemberWithdrawalCheckFeignAdapter implements MemberWithdrawalCheckPort {
 
     private static final String CHECK_UNAVAILABLE_MESSAGE =
             "회원 탈퇴 가능 여부를 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.";
@@ -32,6 +33,7 @@ public class MemberWithdrawalCheckFeignAdapter {
     private final PaymentWithdrawalClient paymentWithdrawalClient;
     private final SettlementWithdrawalClient settlementWithdrawalClient;
 
+    @Override
     public void validateWithdrawable(Member member, String authorizationHeader) {
         if (member.getStatus() != MemberStatus.ACTIVE) {
             return;

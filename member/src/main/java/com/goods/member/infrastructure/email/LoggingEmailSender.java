@@ -1,9 +1,10 @@
 package com.goods.member.infrastructure.email;
 
+import com.goods.member.application.port.EmailSendPort;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class LoggingEmailSender implements EmailSender {
+public class LoggingEmailSender implements EmailSendPort {
 
     @Override
     public void send(String to, String subject, String body, boolean html) {

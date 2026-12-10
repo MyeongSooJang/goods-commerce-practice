@@ -1,9 +1,10 @@
-package com.goods.member.infrastructure.redis.passwordreset;
+package com.goods.member.application.port;
 
+import com.goods.member.application.port.dto.PasswordResetToken;
 import java.time.Duration;
 import java.util.Optional;
 
-public interface PasswordResetTokenStore {
+public interface PasswordResetTokenPort {
 
     Optional<String> create(PasswordResetToken passwordResetToken, Duration ttl);
 

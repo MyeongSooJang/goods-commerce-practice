@@ -1,11 +1,11 @@
-package com.goods.member.infrastructure.messaging;
+package com.goods.member.application.port;
 
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.entity.Seller;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public interface MemberEventPublisher {
+public interface MemberEventPort {
 
     void publishMemberSignedUp(Member member);
 

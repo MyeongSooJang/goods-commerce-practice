@@ -1,10 +1,11 @@
-package com.goods.member.infrastructure.redis.seller;
+package com.goods.member.application.port;
 
+import com.goods.member.application.port.dto.SellerDraft;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface SellerDraftStore {
+public interface SellerDraftPort {
 
     void saveDraft(SellerDraft draft, Duration ttl);
 

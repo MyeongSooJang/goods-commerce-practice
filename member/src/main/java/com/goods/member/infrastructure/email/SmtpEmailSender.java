@@ -1,5 +1,6 @@
 package com.goods.member.infrastructure.email;
 
+import com.goods.member.application.port.EmailSendPort;
 import com.goods.member.domain.exception.EmailSendFailedException;
 import com.goods.member.config.EmailProperties;
 import jakarta.mail.MessagingException;
@@ -14,7 +15,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
 @RequiredArgsConstructor
-public class SmtpEmailSender implements EmailSender {
+public class SmtpEmailSender implements EmailSendPort {
 
     private static final Logger log = LoggerFactory.getLogger(SmtpEmailSender.class);
 

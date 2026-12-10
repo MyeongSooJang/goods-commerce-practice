@@ -1,4 +1,4 @@
-package com.goods.member.infrastructure.redis.seller;
+package com.goods.member.application.port.dto;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;

@@ -1,5 +1,9 @@
 package com.goods.member.infrastructure.redis.oauth;
 
+import com.goods.member.application.port.KakaoOAuthStatePort;
+import com.goods.member.application.port.dto.KakaoOAuthAuthorizeState;
+import com.goods.member.application.port.dto.KakaoOAuthFlowType;
+import com.goods.member.application.port.dto.KakaoOAuthPendingLink;
 import com.goods.member.application.dto.result.KakaoOAuthResult;
 import com.goods.member.application.dto.result.KakaoOAuthResultStatus;
 import java.time.Duration;
@@ -12,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisKakaoOAuthAuthorizeStateStore implements KakaoOAuthAuthorizeStateStore {
+public class RedisKakaoOAuthAuthorizeStateStore implements KakaoOAuthStatePort {
 
     private static final String STATE_KEY_PREFIX = "oauth:kakao:state:";
     private static final String PENDING_LINK_KEY_PREFIX = "oauth:kakao:pending-link:";

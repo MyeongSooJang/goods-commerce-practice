@@ -1,10 +1,12 @@
-package com.goods.member.infrastructure.redis.oauth;
+package com.goods.member.application.port;
 
 import com.goods.member.application.dto.result.KakaoOAuthResult;
+import com.goods.member.application.port.dto.KakaoOAuthAuthorizeState;
+import com.goods.member.application.port.dto.KakaoOAuthPendingLink;
 import java.time.Duration;
 import java.util.Optional;
 
-public interface KakaoOAuthAuthorizeStateStore {
+public interface KakaoOAuthStatePort {
 
     Optional<String> createAuthorizeState(KakaoOAuthAuthorizeState authorizeState, Duration ttl);
 

@@ -4,7 +4,7 @@ import com.goods.member.application.dto.command.AuthSessionMetadata;
 import com.goods.member.application.dto.result.AuthTokenResult;
 import com.goods.member.application.dto.result.EmailVerificationAutoLoginTokenResult;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.redis.emailverification.RedisEmailVerificationAutoLoginTokenStore;
+import com.goods.member.application.port.EmailVerificationAutoLoginTokenPort;
 import com.goods.member.domain.exception.InvalidEmailVerificationAutoLoginTokenException;
 import com.goods.member.domain.entity.Member;
 import java.time.Instant;
@@ -12,14 +12,14 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.goods.member.infrastructure.redis.emailverification.EmailVerificationAutoLoginToken;
+import com.goods.member.application.port.dto.EmailVerificationAutoLoginToken;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class EmailVerificationAutoLoginService {
 
-    private final RedisEmailVerificationAutoLoginTokenStore emailVerificationAutoLoginTokenStore;
+    private final EmailVerificationAutoLoginTokenPort emailVerificationAutoLoginTokenPort;
     private final MemberRepository memberRepository;
     private final AuthService authService;
     private final com.goods.member.config.EmailVerificationProperties emailVerificationProperties;
@@ -32,7 +32,7 @@ public class EmailVerificationAutoLoginService {
         }
 
         String token = UUID.randomUUID().toString();
-        emailVerificationAutoLoginTokenStore.create(
+        emailVerificationAutoLoginTokenPort.create(
                 new EmailVerificationAutoLoginToken(token, memberId, Instant.now()),
                 emailVerificationProperties.autoLoginExpiration()
         );
@@ -46,7 +46,7 @@ public class EmailVerificationAutoLoginService {
     @Transactional
     public AuthTokenResult authenticate(String autoLoginToken, AuthSessionMetadata metadata) {
         String normalizedToken = normalizeRequired(autoLoginToken, "autoLoginToken");
-        EmailVerificationAutoLoginToken storedToken = emailVerificationAutoLoginTokenStore.consume(normalizedToken)
+        EmailVerificationAutoLoginToken storedToken = emailVerificationAutoLoginTokenPort.consume(normalizedToken)
                 .orElseThrow(InvalidEmailVerificationAutoLoginTokenException::new);
 
         Member member = memberRepository.findById(storedToken.memberId())

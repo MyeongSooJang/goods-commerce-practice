@@ -1,5 +1,7 @@
 package com.goods.member.infrastructure.redis.passwordreset;
 
+import com.goods.member.application.port.PasswordResetTokenPort;
+import com.goods.member.application.port.dto.PasswordResetToken;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -10,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisPasswordResetTokenStore implements PasswordResetTokenStore {
+public class RedisPasswordResetTokenStore implements PasswordResetTokenPort {
 
     private static final String KEY_PREFIX = "auth:password-reset:";
     

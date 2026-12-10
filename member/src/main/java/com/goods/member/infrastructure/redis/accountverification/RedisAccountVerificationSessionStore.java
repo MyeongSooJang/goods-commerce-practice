@@ -1,5 +1,7 @@
 package com.goods.member.infrastructure.redis.accountverification;
 
+import com.goods.member.application.port.AccountVerificationSessionPort;
+import com.goods.member.application.port.dto.AccountVerificationSession;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
@@ -11,7 +13,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisAccountVerificationSessionStore implements AccountVerificationSessionStore {
+public class RedisAccountVerificationSessionStore implements AccountVerificationSessionPort {
 
     private static final String SESSION_KEY_PREFIX = "account-verification:session:";
     private static final String MEMBER_CURRENT_KEY_PREFIX = "account-verification:member:";

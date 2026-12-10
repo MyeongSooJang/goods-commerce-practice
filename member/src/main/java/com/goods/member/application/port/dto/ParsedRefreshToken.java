@@ -1,4 +1,4 @@
-package com.goods.member.infrastructure.redis.auth;
+package com.goods.member.application.port.dto;
 
 import java.util.UUID;
 

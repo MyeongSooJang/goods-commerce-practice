@@ -1,5 +1,7 @@
 package com.goods.member.infrastructure.redis.auth;
 
+import com.goods.member.application.port.AuthSessionPort;
+import com.goods.member.application.port.dto.AuthSession;
 import com.goods.member.application.dto.command.AuthSessionMetadata;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,7 +19,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisRefreshTokenStore implements RefreshTokenStore {
+public class RedisRefreshTokenStore implements AuthSessionPort {
 
     private static final String SESSION_KEY_PREFIX = "auth:session:";
     private static final String MEMBER_SESSIONS_KEY_PREFIX = "auth:member-sessions:";

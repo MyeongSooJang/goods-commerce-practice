@@ -5,12 +5,12 @@ import com.goods.member.application.dto.command.PasswordResetSendCommand;
 import com.goods.member.application.dto.result.PasswordResetConfirmResult;
 import com.goods.member.application.dto.result.PasswordResetSendResult;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.email.EmailSender;
+import com.goods.member.application.port.EmailSendPort;
 import com.goods.member.domain.exception.InvalidPasswordResetTokenException;
 import com.goods.member.config.PasswordResetProperties;
 import com.goods.member.domain.entity.Member;
-import com.goods.member.infrastructure.redis.passwordreset.PasswordResetToken;
-import com.goods.member.infrastructure.redis.passwordreset.PasswordResetTokenStore;
+import com.goods.member.application.port.dto.PasswordResetToken;
+import com.goods.member.application.port.PasswordResetTokenPort;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -25,8 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class PasswordResetService {
 
     private final MemberRepository memberRepository;
-    private final PasswordResetTokenStore passwordResetTokenStore;
-    private final EmailSender emailSender;
+    private final PasswordResetTokenPort passwordResetTokenPort;
+    private final EmailSendPort emailSendPort;
     private final PasswordResetProperties passwordResetProperties;
     private final PasswordEncoder passwordEncoder;
 
@@ -47,14 +47,14 @@ public class PasswordResetService {
         String newPassword = normalizeRequired(command.newPassword(), "newPassword");
         validateNewPassword(newPassword);
 
-        PasswordResetToken passwordResetToken = passwordResetTokenStore.find(token)
+        PasswordResetToken passwordResetToken = passwordResetTokenPort.find(token)
                 .orElseThrow(InvalidPasswordResetTokenException::new);
 
         Member member = memberRepository.findById(passwordResetToken.memberId())
                 .orElseThrow(InvalidPasswordResetTokenException::new);
 
         member.changePassword(passwordEncoder.encode(newPassword), LocalDateTime.now());
-        passwordResetTokenStore.delete(token);
+        passwordResetTokenPort.delete(token);
 
         return new PasswordResetConfirmResult("비밀번호가 재설정되었습니다.");
     }
@@ -67,9 +67,9 @@ public class PasswordResetService {
                 member.getEmail(),
                 LocalDateTime.now().toInstant(ZoneOffset.UTC)
         );
-        passwordResetTokenStore.create(passwordResetToken, passwordResetProperties.expiration());
+        passwordResetTokenPort.create(passwordResetToken, passwordResetProperties.expiration());
 
-        emailSender.send(
+        emailSendPort.send(
                 member.getEmail(),
                 buildSubject(),
                 buildBody(member.getEmail(), token),

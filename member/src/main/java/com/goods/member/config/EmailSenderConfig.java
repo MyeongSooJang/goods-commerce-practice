@@ -1,6 +1,6 @@
 package com.goods.member.config;
 
-import com.goods.member.infrastructure.email.EmailSender;
+import com.goods.member.application.port.EmailSendPort;
 import com.goods.member.infrastructure.email.LoggingEmailSender;
 import com.goods.member.infrastructure.email.SmtpEmailSender;
 import org.springframework.context.annotation.Bean;
@@ -11,7 +11,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 public class EmailSenderConfig {
 
     @Bean
-    public EmailSender emailSender(JavaMailSender javaMailSender, EmailProperties emailProperties) {
+    public EmailSendPort emailSender(JavaMailSender javaMailSender, EmailProperties emailProperties) {
         if (emailProperties.usesSmtp()) {
             return new SmtpEmailSender(javaMailSender, emailProperties);
         }

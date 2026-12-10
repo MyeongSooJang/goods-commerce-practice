@@ -21,11 +21,11 @@ import com.goods.member.domain.entity.MemberRestriction;
 import com.goods.member.domain.enumtype.MemberStatus;
 import com.goods.member.domain.enumtype.RestrictionType;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.redis.auth.AuthSession;
-import com.goods.member.infrastructure.redis.auth.ParsedRefreshToken;
-import com.goods.member.infrastructure.redis.auth.RefreshTokenStore;
-import com.goods.member.infrastructure.redis.auth.TokenBlacklistStore;
-import com.goods.member.infrastructure.jwt.JwtTokenProvider;
+import com.goods.member.application.port.dto.AuthSession;
+import com.goods.member.application.port.dto.ParsedRefreshToken;
+import com.goods.member.application.port.AuthSessionPort;
+import com.goods.member.application.port.TokenBlacklistPort;
+import com.goods.member.application.port.AuthTokenPort;
 import com.goods.common.security.auth.enumtype.MemberRole;
 import com.goods.common.security.exception.InvalidTokenException;
 import java.time.Duration;
@@ -51,13 +51,13 @@ class AuthServiceTest {
     private PasswordEncoder passwordEncoder;
 
     @Mock
-    private JwtTokenProvider jwtTokenProvider;
+    private AuthTokenPort jwtTokenProvider;
 
     @Mock
-    private RefreshTokenStore refreshTokenStore;
+    private AuthSessionPort refreshTokenStore;
 
     @Mock
-    private TokenBlacklistStore tokenBlacklistStore;
+    private TokenBlacklistPort tokenBlacklistStore;
 
     @Mock
     private MemberRestrictionService memberRestrictionService;
@@ -300,7 +300,7 @@ class AuthServiceTest {
         String token = "access-token";
 
         when(jwtTokenProvider.parseAccessToken(token))
-                .thenReturn(new com.goods.member.infrastructure.redis.auth.ParsedAccessToken(
+                .thenReturn(new com.goods.member.application.port.dto.ParsedAccessToken(
                         memberId,
                         currentSessionId,
                         accessTokenId.toString(),
@@ -323,7 +323,7 @@ class AuthServiceTest {
         String token = "access-token";
 
         when(jwtTokenProvider.parseAccessToken(token))
-                .thenReturn(new com.goods.member.infrastructure.redis.auth.ParsedAccessToken(
+                .thenReturn(new com.goods.member.application.port.dto.ParsedAccessToken(
                         memberId,
                         sessionId,
                         accessTokenId.toString(),
@@ -347,7 +347,7 @@ class AuthServiceTest {
         String token = "access-token";
 
         when(jwtTokenProvider.parseAccessToken(token))
-                .thenReturn(new com.goods.member.infrastructure.redis.auth.ParsedAccessToken(
+                .thenReturn(new com.goods.member.application.port.dto.ParsedAccessToken(
                         memberId,
                         sessionId1,
                         accessTokenId.toString(),

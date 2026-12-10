@@ -8,7 +8,7 @@ import com.goods.member.application.dto.result.AccountVerificationConfirmResult;
 import com.goods.member.application.dto.result.AccountVerificationCurrentResult;
 import com.goods.member.application.dto.result.AccountVerificationSendResult;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.messaging.MemberEventPublisher;
+import com.goods.member.application.port.MemberEventPort;
 import com.goods.member.domain.exception.AccountVerificationAttemptLimitExceededException;
 import com.goods.member.domain.exception.AccountVerificationNotAllowedException;
 import com.goods.member.domain.exception.AccountVerificationNotFoundException;
@@ -18,14 +18,14 @@ import com.goods.member.domain.exception.InvalidAccountVerificationCodeException
 import com.goods.member.config.AccountVerificationProperties;
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.enumtype.AccountVerificationStatus;
-import com.goods.member.infrastructure.crypto.AccountEncryptionService;
-import com.goods.member.infrastructure.redis.accountverification.AccountVerificationSession;
-import com.goods.member.infrastructure.redis.accountverification.AccountVerificationSessionStore;
-import com.goods.member.infrastructure.redis.auth.ParsedRefreshToken;
-import com.goods.member.infrastructure.redis.auth.RefreshTokenStore;
-import com.goods.member.infrastructure.redis.seller.SellerDraft;
-import com.goods.member.infrastructure.redis.seller.SellerDraftStore;
-import com.goods.member.infrastructure.jwt.JwtTokenProvider;
+import com.goods.member.application.port.AccountEncryptionPort;
+import com.goods.member.application.port.dto.AccountVerificationSession;
+import com.goods.member.application.port.AccountVerificationSessionPort;
+import com.goods.member.application.port.dto.ParsedRefreshToken;
+import com.goods.member.application.port.AuthSessionPort;
+import com.goods.member.application.port.dto.SellerDraft;
+import com.goods.member.application.port.SellerDraftPort;
+import com.goods.member.application.port.AuthTokenPort;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -47,14 +47,14 @@ public class AccountVerificationService {
     private static final Duration LOCK_TTL = Duration.ofSeconds(5);
 
     private final MemberRepository memberRepository;
-    private final AccountVerificationSessionStore sessionStore;
-    private final SellerDraftStore sellerDraftStore;
-    private final AccountEncryptionService accountEncryptionService;
+    private final AccountVerificationSessionPort accountVerificationSessionPort;
+    private final SellerDraftPort sellerDraftPort;
+    private final AccountEncryptionPort accountEncryptionPort;
     private final SellerPromotionService sellerPromotionService;
-    private final JwtTokenProvider jwtTokenProvider;
-    private final RefreshTokenStore refreshTokenStore;
+    private final AuthTokenPort authTokenPort;
+    private final AuthSessionPort authSessionPort;
     private final AccountVerificationProperties properties;
-    private final MemberEventPublisher memberEventPort;
+    private final MemberEventPort memberEventPort;
 
     @Transactional
     public AccountVerificationSendResult createAccountVerification(
@@ -75,7 +75,7 @@ public class AccountVerificationService {
         String maskedAccountNumber = maskAccountNumber(normalizedAccount);
         LocalDateTime expiresAt = now.plus(properties.expiration());
 
-        String encryptedAccountNumber = accountEncryptionService.encrypt(normalizedAccount);
+        String encryptedAccountNumber = accountEncryptionPort.encrypt(normalizedAccount);
         SellerDraft draft = SellerDraft.create(
                 draftId,
                 member.getMemberId(),
@@ -86,8 +86,8 @@ public class AccountVerificationService {
                 now
         );
 
-        sellerDraftStore.saveDraft(draft, properties.expiration());
-        sellerDraftStore.saveCurrentDraft(memberId, draftId, properties.expiration());
+        sellerDraftPort.saveDraft(draft, properties.expiration());
+        sellerDraftPort.saveCurrentDraft(memberId, draftId, properties.expiration());
 
         AccountVerificationSession session = AccountVerificationSession.create(
                 sessionId,
@@ -99,11 +99,11 @@ public class AccountVerificationService {
         );
 
         try {
-            sessionStore.saveSession(session, properties.expiration());
-            sessionStore.saveCurrentSession(memberId, sessionId, properties.expiration());
+            accountVerificationSessionPort.saveSession(session, properties.expiration());
+            accountVerificationSessionPort.saveCurrentSession(memberId, sessionId, properties.expiration());
         } catch (RuntimeException exception) {
-            sellerDraftStore.deleteDraft(draftId);
-            sellerDraftStore.deleteCurrentDraft(memberId);
+            sellerDraftPort.deleteDraft(draftId);
+            sellerDraftPort.deleteCurrentDraft(memberId);
             throw exception;
         }
 
@@ -133,7 +133,7 @@ public class AccountVerificationService {
 
             if (session.isExpired(now)) {
                 expireSession(session, "SESSION_EXPIRED");
-                sessionStore.saveSession(session, Duration.ZERO);
+                accountVerificationSessionPort.saveSession(session, Duration.ZERO);
                 throw new ExpiredAccountVerificationException();
             }
 
@@ -151,7 +151,7 @@ public class AccountVerificationService {
                 session.markFailed("계좌 인증 코드가 일치하지 않습니다.");
                 if (session.getAttemptCount() >= properties.maxAttempts()) {
                     session.markExpired("ATTEMPT_LIMIT_EXCEEDED");
-                    sessionStore.saveSession(session, Duration.ZERO);
+                    accountVerificationSessionPort.saveSession(session, Duration.ZERO);
                     memberEventPort.publishAccountVerificationFailed(
                             memberId,
                             session.getSessionId(),
@@ -159,37 +159,37 @@ public class AccountVerificationService {
                     );
                     throw new AccountVerificationAttemptLimitExceededException();
                 }
-                sessionStore.saveSession(session, properties.expiration());
+                accountVerificationSessionPort.saveSession(session, properties.expiration());
                 throw new InvalidAccountVerificationCodeException();
             }
 
             session.markVerified(now);
-            sessionStore.saveSession(session, properties.expiration());
+            accountVerificationSessionPort.saveSession(session, properties.expiration());
             sellerPromotionService.promoteAfterAccountVerified(memberId, sessionId);
             return buildConfirmResponse(session, issuePromotedTokens(memberId, authSessionId));
         } finally {
-            sessionStore.releaseLock(sessionId);
+            accountVerificationSessionPort.releaseLock(sessionId);
         }
     }
 
     public AccountVerificationCurrentResult getCurrentAccountVerification(UUID memberId) {
         getMember(memberId);
-        Optional<String> currentSessionId = sessionStore.findCurrentSessionId(memberId);
+        Optional<String> currentSessionId = accountVerificationSessionPort.findCurrentSessionId(memberId);
         if (currentSessionId.isEmpty()) {
             return emptyCurrentResponse();
         }
 
-        Optional<AccountVerificationSession> session = sessionStore.findSession(currentSessionId.get());
+        Optional<AccountVerificationSession> session = accountVerificationSessionPort.findSession(currentSessionId.get());
         if (session.isEmpty()) {
-            sessionStore.deleteCurrentSession(memberId);
-            sellerDraftStore.deleteCurrentDraft(memberId);
+            accountVerificationSessionPort.deleteCurrentSession(memberId);
+            sellerDraftPort.deleteCurrentDraft(memberId);
             return emptyCurrentResponse();
         }
 
         AccountVerificationSession current = session.get();
         if (current.isExpired(LocalDateTime.now()) && current.getStatus() == AccountVerificationStatus.PENDING) {
             expireSession(current, "SESSION_EXPIRED");
-            sessionStore.saveSession(current, Duration.ZERO);
+            accountVerificationSessionPort.saveSession(current, Duration.ZERO);
         }
 
         return buildCurrentResponse(current);
@@ -204,7 +204,7 @@ public class AccountVerificationService {
 
             if (session.isExpired(now)) {
                 expireSession(session, "SESSION_EXPIRED");
-                sessionStore.saveSession(session, Duration.ZERO);
+                accountVerificationSessionPort.saveSession(session, Duration.ZERO);
                 throw new ExpiredAccountVerificationException();
             }
             if (!session.canResend()) {
@@ -219,8 +219,8 @@ public class AccountVerificationService {
             String codeHash = hashCode(verificationCode);
             LocalDateTime expiresAt = now.plus(properties.expiration());
             session.resend(codeHash, now, expiresAt);
-            sessionStore.saveSession(session, properties.expiration());
-            sessionStore.saveCurrentSession(memberId, sessionId, properties.expiration());
+            accountVerificationSessionPort.saveSession(session, properties.expiration());
+            accountVerificationSessionPort.saveCurrentSession(memberId, sessionId, properties.expiration());
 
             return new AccountVerificationSendResult(
                     session.getSessionId(),
@@ -232,7 +232,7 @@ public class AccountVerificationService {
                     session.getResendCount()
             );
         } finally {
-            sessionStore.releaseLock(sessionId);
+            accountVerificationSessionPort.releaseLock(sessionId);
         }
     }
 
@@ -243,36 +243,36 @@ public class AccountVerificationService {
             AccountVerificationSession session = getOwnedSession(memberId, sessionId);
             LocalDateTime now = LocalDateTime.now();
             session.markCancelled(now);
-            sessionStore.saveSession(session, properties.expiration());
-            sellerDraftStore.deleteDraft(session.getDraftId());
-            sellerDraftStore.deleteCurrentDraft(memberId);
+            accountVerificationSessionPort.saveSession(session, properties.expiration());
+            sellerDraftPort.deleteDraft(session.getDraftId());
+            sellerDraftPort.deleteCurrentDraft(memberId);
             return new AccountVerificationCancelResult(
                     session.getSessionId(),
                     session.getStatus().name(),
                     session.getCancelledAt()
             );
         } finally {
-            sessionStore.releaseLock(sessionId);
+            accountVerificationSessionPort.releaseLock(sessionId);
         }
     }
 
     private void cleanupExistingCurrentSession(UUID memberId) {
-        Optional<String> currentSessionId = sessionStore.findCurrentSessionId(memberId);
+        Optional<String> currentSessionId = accountVerificationSessionPort.findCurrentSessionId(memberId);
         if (currentSessionId.isPresent()) {
-            sessionStore.findSession(currentSessionId.get()).ifPresent(session ->
-                    sellerDraftStore.deleteDraft(session.getDraftId())
+            accountVerificationSessionPort.findSession(currentSessionId.get()).ifPresent(session ->
+                    sellerDraftPort.deleteDraft(session.getDraftId())
             );
-            sessionStore.deleteCurrentSession(memberId);
-            sessionStore.deleteSession(currentSessionId.get());
+            accountVerificationSessionPort.deleteCurrentSession(memberId);
+            accountVerificationSessionPort.deleteSession(currentSessionId.get());
         }
 
-        Optional<String> currentDraftId = sellerDraftStore.findCurrentDraftId(memberId);
-        currentDraftId.ifPresent(sellerDraftStore::deleteDraft);
-        sellerDraftStore.deleteCurrentDraft(memberId);
+        Optional<String> currentDraftId = sellerDraftPort.findCurrentDraftId(memberId);
+        currentDraftId.ifPresent(sellerDraftPort::deleteDraft);
+        sellerDraftPort.deleteCurrentDraft(memberId);
     }
 
     private AccountVerificationSession getOwnedSession(UUID memberId, String sessionId) {
-        AccountVerificationSession session = sessionStore.findSession(sessionId)
+        AccountVerificationSession session = accountVerificationSessionPort.findSession(sessionId)
                 .orElseThrow(AccountVerificationNotFoundException::new);
         if (!session.belongsTo(memberId)) {
             throw new AccountVerificationNotAllowedException("계좌 인증 세션이 현재 회원에게 속하지 않습니다.");
@@ -326,20 +326,20 @@ public class AccountVerificationService {
 
     private AccountVerificationConfirmResult.AuthTokens issuePromotedTokens(UUID memberId, UUID authSessionId) {
         Member member = getMember(memberId);
-        String accessToken = jwtTokenProvider.createAccessToken(member, authSessionId);
-        String refreshToken = jwtTokenProvider.createRefreshToken(member, authSessionId);
-        ParsedRefreshToken parsedRefreshToken = jwtTokenProvider.parseRefreshToken(refreshToken);
-        Duration refreshTtl = Duration.ofMillis(jwtTokenProvider.getRefreshExpiration());
+        String accessToken = authTokenPort.createAccessToken(member, authSessionId);
+        String refreshToken = authTokenPort.createRefreshToken(member, authSessionId);
+        ParsedRefreshToken parsedRefreshToken = authTokenPort.parseRefreshToken(refreshToken);
+        Duration refreshTtl = Duration.ofMillis(authTokenPort.getRefreshExpiration());
 
-        if (refreshTokenStore.findBySessionId(authSessionId).isPresent()) {
-            refreshTokenStore.updateRefreshTokenId(
+        if (authSessionPort.findBySessionId(authSessionId).isPresent()) {
+            authSessionPort.updateRefreshTokenId(
                     authSessionId,
                     parsedRefreshToken.refreshTokenId(),
                     refreshTtl,
                     AuthSessionMetadata.empty()
             );
         } else {
-            refreshTokenStore.createSession(
+            authSessionPort.createSession(
                     memberId,
                     authSessionId,
                     parsedRefreshToken.refreshTokenId(),
@@ -352,18 +352,18 @@ public class AccountVerificationService {
                 accessToken,
                 refreshToken,
                 "Bearer",
-                jwtTokenProvider.getAccessExpiration(),
-                jwtTokenProvider.getRefreshExpiration(),
+                authTokenPort.getAccessExpiration(),
+                authTokenPort.getRefreshExpiration(),
                 authSessionId
         );
     }
 
     private Optional<SellerDraft> getDraftBySessionOptional(AccountVerificationSession session) {
-        return sellerDraftStore.findDraft(session.getDraftId());
+        return sellerDraftPort.findDraft(session.getDraftId());
     }
 
     private SellerDraft getDraftBySession(AccountVerificationSession session) {
-        return sellerDraftStore.findDraft(session.getDraftId()).orElse(null);
+        return sellerDraftPort.findDraft(session.getDraftId()).orElse(null);
     }
 
     private void validateCreateRequest(AccountVerificationCreateCommand command) {
@@ -402,7 +402,7 @@ public class AccountVerificationService {
     }
 
     private void acquireLockOrThrow(String sessionId) {
-        if (!sessionStore.acquireLock(sessionId, LOCK_TTL)) {
+        if (!accountVerificationSessionPort.acquireLock(sessionId, LOCK_TTL)) {
             throw new AccountVerificationNotAllowedException("다른 계좌 인증 요청이 이미 진행 중입니다.");
         }
     }

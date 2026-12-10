@@ -1,13 +1,17 @@
-package com.goods.member.infrastructure.redis.auth;
+package com.goods.member.application.port;
 
 import com.goods.member.application.dto.command.AuthSessionMetadata;
+import com.goods.member.application.port.dto.AuthSession;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-public interface RefreshTokenStore {
+/**
+ * 로그인 세션과 세션마다 현재 유효한 refresh token id를 저장한다.
+ */
+public interface AuthSessionPort {
 
     void createSession(
             UUID memberId,
@@ -22,9 +26,9 @@ public interface RefreshTokenStore {
     List<AuthSession> findSessionsByMemberId(UUID memberId);
 
     void updateRefreshTokenId(
-        UUID sessionId, 
-        String refreshTokenId, 
-        Duration ttl, 
+        UUID sessionId,
+        String refreshTokenId,
+        Duration ttl,
         AuthSessionMetadata metadata
     );
 

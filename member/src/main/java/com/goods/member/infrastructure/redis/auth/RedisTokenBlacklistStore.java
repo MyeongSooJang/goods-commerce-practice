@@ -1,5 +1,6 @@
 package com.goods.member.infrastructure.redis.auth;
 
+import com.goods.member.application.port.TokenBlacklistPort;
 import java.time.Duration;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -8,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class RedisTokenBlacklistStore implements TokenBlacklistStore {
+public class RedisTokenBlacklistStore implements TokenBlacklistPort {
 
     private static final String ACCESS_TOKEN_PREFIX = "auth:blacklist:access:";
     private static final String SESSION_PREFIX = "auth:blacklist:session:";
@@ -23,16 +24,6 @@ public class RedisTokenBlacklistStore implements TokenBlacklistStore {
     @Override
     public void blacklistSession(UUID sessionId, Duration ttl) {
         stringRedisTemplate.opsForValue().set(buildSessionKey(sessionId), "1", ttl);
-    }
-
-    @Override
-    public boolean isAccessTokenBlacklisted(String accessTokenId) {
-        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(buildAccessTokenKey(accessTokenId)));
-    }
-
-    @Override
-    public boolean isSessionBlacklisted(UUID sessionId) {
-        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(buildSessionKey(sessionId)));
     }
 
     private String buildAccessTokenKey(String accessTokenId) {

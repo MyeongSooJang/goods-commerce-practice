@@ -1,5 +1,6 @@
 package com.goods.member.infrastructure.storage.s3;
 
+import com.goods.member.application.port.ProfileImageUrlPort;
 import com.goods.member.config.S3Properties;
 import java.time.Duration;
 import org.springframework.stereotype.Component;
@@ -8,7 +9,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
 @Component
-public class ProfileImageUrlResolver {
+public class ProfileImageUrlResolver implements ProfileImageUrlPort {
 
     private final String profileImagePrefix;
     private final S3Presigner s3Presigner;
@@ -20,12 +21,14 @@ public class ProfileImageUrlResolver {
         this.profileImagePrefix = trimTrailingSlash(s3Properties.getProfileImagePrefix());
     }
 
+    @Override
     public boolean isSupportedKey(String objectKey) {
         return objectKey != null
                 && !objectKey.isBlank()
                 && objectKey.startsWith(profileImagePrefix + "/");
     }
 
+    @Override
     public String resolve(String objectKey) {
         if (objectKey == null || objectKey.isBlank()) {
             return null;

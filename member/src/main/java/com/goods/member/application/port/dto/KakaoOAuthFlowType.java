@@ -1,4 +1,4 @@
-package com.goods.member.infrastructure.redis.oauth;
+package com.goods.member.application.port.dto;
 
 public enum KakaoOAuthFlowType {
     LOGIN,

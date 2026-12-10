@@ -1,8 +1,9 @@
 package com.goods.member.infrastructure.jwt;
 
+import com.goods.member.application.port.AuthTokenPort;
 import com.goods.member.domain.entity.Member;
-import com.goods.member.infrastructure.redis.auth.ParsedAccessToken;
-import com.goods.member.infrastructure.redis.auth.ParsedRefreshToken;
+import com.goods.member.application.port.dto.ParsedAccessToken;
+import com.goods.member.application.port.dto.ParsedRefreshToken;
 import com.goods.common.security.exception.InvalidTokenException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -15,7 +16,7 @@ import javax.crypto.SecretKey;
 import org.springframework.stereotype.Component;
 
 @Component
-public class JwtTokenProvider {
+public class JwtTokenProvider implements AuthTokenPort {
 
     private static final String TOKEN_TYPE_CLAIM = "tokenType";
     private static final String MEMBER_ID_CLAIM = "memberId";
@@ -37,6 +38,7 @@ public class JwtTokenProvider {
         this.secretKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
+    @Override
     public String createAccessToken(Member member, UUID sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
@@ -54,6 +56,7 @@ public class JwtTokenProvider {
                 .compact();
     }
 
+    @Override
     public String createRefreshToken(Member member, UUID sessionId) {
         Instant now = Instant.now();
         return Jwts.builder()
@@ -69,22 +72,7 @@ public class JwtTokenProvider {
                 .compact();
     }
 
-    public UUID extractMemberId(String token) {
-        return UUID.fromString(parseClaims(token).get(MEMBER_ID_CLAIM, String.class));
-    }
-
-    public UUID extractSessionId(String token) {
-        return UUID.fromString(parseClaims(token).get(SESSION_ID_CLAIM, String.class));
-    }
-
-    public String extractTokenId(String token) {
-        String tokenId = parseClaims(token).getId();
-        if (tokenId == null || tokenId.isBlank()) {
-            throw new InvalidTokenException();
-        }
-        return tokenId;
-    }
-
+    @Override
     public ParsedAccessToken parseAccessToken(String token) {
         Claims claims = parseClaims(token);
         if (!ACCESS.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))) {
@@ -107,6 +95,7 @@ public class JwtTokenProvider {
         );
     }
 
+    @Override
     public ParsedRefreshToken parseRefreshToken(String token) {
         Claims claims = parseClaims(token);
         if (!REFRESH.equals(claims.get(TOKEN_TYPE_CLAIM, String.class))) {
@@ -127,14 +116,12 @@ public class JwtTokenProvider {
         );
     }
 
-    public void validateRefreshToken(String token) {
-        parseRefreshToken(token);
-    }
-
+    @Override
     public long getAccessExpiration() {
         return jwtProperties.accessExpiration();
     }
 
+    @Override
     public long getRefreshExpiration() {
         return jwtProperties.refreshExpiration();
     }

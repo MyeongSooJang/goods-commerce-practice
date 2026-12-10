@@ -21,15 +21,15 @@ import com.goods.member.domain.exception.InvalidAccountVerificationCodeException
 import com.goods.member.config.AccountVerificationProperties;
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.crypto.AccountEncryptionService;
-import com.goods.member.infrastructure.messaging.MemberEventPublisher;
-import com.goods.member.infrastructure.redis.accountverification.AccountVerificationSession;
-import com.goods.member.infrastructure.redis.accountverification.AccountVerificationSessionStore;
-import com.goods.member.infrastructure.redis.auth.ParsedRefreshToken;
-import com.goods.member.infrastructure.redis.auth.RefreshTokenStore;
-import com.goods.member.infrastructure.redis.seller.SellerDraft;
-import com.goods.member.infrastructure.redis.seller.SellerDraftStore;
-import com.goods.member.infrastructure.jwt.JwtTokenProvider;
+import com.goods.member.application.port.AccountEncryptionPort;
+import com.goods.member.application.port.MemberEventPort;
+import com.goods.member.application.port.dto.AccountVerificationSession;
+import com.goods.member.application.port.AccountVerificationSessionPort;
+import com.goods.member.application.port.dto.ParsedRefreshToken;
+import com.goods.member.application.port.AuthSessionPort;
+import com.goods.member.application.port.dto.SellerDraft;
+import com.goods.member.application.port.SellerDraftPort;
+import com.goods.member.application.port.AuthTokenPort;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -47,25 +47,25 @@ class AccountVerificationServiceTest {
     private MemberRepository memberPersistencePort;
 
     @Mock
-    private AccountVerificationSessionStore sessionStore;
+    private AccountVerificationSessionPort sessionStore;
 
     @Mock
-    private SellerDraftStore sellerDraftStore;
+    private SellerDraftPort sellerDraftStore;
 
     @Mock
-    private AccountEncryptionService accountEncryptionService;
+    private AccountEncryptionPort accountEncryptionService;
 
     @Mock
     private SellerPromotionService sellerPromotionService;
 
     @Mock
-    private JwtTokenProvider jwtTokenProvider;
+    private AuthTokenPort jwtTokenProvider;
 
     @Mock
-    private RefreshTokenStore refreshTokenStore;
+    private AuthSessionPort refreshTokenStore;
 
     @Mock
-    private MemberEventPublisher memberEventPort;
+    private MemberEventPort memberEventPort;
 
     private final AccountVerificationProperties properties = new AccountVerificationProperties(
             Duration.ofMinutes(5),

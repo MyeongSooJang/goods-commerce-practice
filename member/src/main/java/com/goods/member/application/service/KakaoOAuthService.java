@@ -5,19 +5,18 @@ import com.goods.member.application.dto.result.KakaoOAuthLinkResult;
 import com.goods.member.application.dto.result.KakaoOAuthResult;
 import com.goods.member.domain.repository.MemberOauthAccountRepository;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.messaging.MemberEventPublisher;
+import com.goods.member.application.port.MemberEventPort;
 import com.goods.member.domain.exception.InvalidLoginException;
 import com.goods.member.config.KakaoOAuthProperties;
 import com.goods.member.domain.entity.Member;
 import com.goods.member.domain.entity.MemberOauthAccount;
 import com.goods.member.domain.enumtype.OAuthProvider;
-import com.goods.member.infrastructure.kakao.KakaoOAuthClient;
-import com.goods.member.infrastructure.kakao.KakaoTokenResponse;
-import com.goods.member.infrastructure.kakao.KakaoUserProfileResponse;
-import com.goods.member.infrastructure.redis.oauth.KakaoOAuthAuthorizeState;
-import com.goods.member.infrastructure.redis.oauth.KakaoOAuthAuthorizeStateStore;
-import com.goods.member.infrastructure.redis.oauth.KakaoOAuthFlowType;
-import com.goods.member.infrastructure.redis.oauth.KakaoOAuthPendingLink;
+import com.goods.member.application.port.KakaoOAuthPort;
+import com.goods.member.application.port.dto.KakaoUserProfile;
+import com.goods.member.application.port.dto.KakaoOAuthAuthorizeState;
+import com.goods.member.application.port.KakaoOAuthStatePort;
+import com.goods.member.application.port.dto.KakaoOAuthFlowType;
+import com.goods.member.application.port.dto.KakaoOAuthPendingLink;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -32,16 +31,16 @@ public class KakaoOAuthService {
     private static final OAuthProvider PROVIDER = OAuthProvider.KAKAO;
 
     private final KakaoOAuthProperties kakaoOAuthProperties;
-    private final KakaoOAuthClient kakaoOAuthClient;
-    private final KakaoOAuthAuthorizeStateStore kakaoOAuthAuthorizeStateStore;
+    private final KakaoOAuthPort kakaoOAuthPort;
+    private final KakaoOAuthStatePort kakaoOAuthStatePort;
     private final MemberRepository memberRepository;
     private final MemberOauthAccountRepository memberOauthAccountRepository;
     private final AuthService authService;
-    private final MemberEventPublisher memberEventPort;
+    private final MemberEventPort memberEventPort;
 
     public String createLoginAuthorizeState() {
         String state = UUID.randomUUID().toString();
-        kakaoOAuthAuthorizeStateStore.createAuthorizeState(
+        kakaoOAuthStatePort.createAuthorizeState(
                 new KakaoOAuthAuthorizeState(state, KakaoOAuthFlowType.LOGIN, null, Instant.now()),
                 kakaoOAuthProperties.stateTtl()
         );
@@ -50,7 +49,7 @@ public class KakaoOAuthService {
 
     public String createLinkAuthorizeState(UUID memberId) {
         String state = UUID.randomUUID().toString();
-        kakaoOAuthAuthorizeStateStore.createAuthorizeState(
+        kakaoOAuthStatePort.createAuthorizeState(
                 new KakaoOAuthAuthorizeState(state, KakaoOAuthFlowType.LINK, memberId, Instant.now()),
                 kakaoOAuthProperties.stateTtl()
         );
@@ -58,33 +57,33 @@ public class KakaoOAuthService {
     }
 
     public KakaoOAuthAuthorizeState consumeAuthorizeState(String state) {
-        return kakaoOAuthAuthorizeStateStore.consumeAuthorizeState(normalizeRequired(state, "state"))
+        return kakaoOAuthStatePort.consumeAuthorizeState(normalizeRequired(state, "state"))
                 .orElseThrow(() -> new IllegalArgumentException("유효하지 않거나 만료된 카카오 OAuth state입니다."));
     }
 
     public String buildAuthorizeUrl(String state) {
-        return kakaoOAuthClient.buildAuthorizeUrl(state);
+        return kakaoOAuthPort.buildAuthorizeUrl(state);
     }
 
     @Transactional
     public KakaoOAuthResult loginByCode(String code, AuthSessionMetadata metadata) {
-        KakaoUserProfileResponse profile = fetchProfile(code);
+        KakaoUserProfile profile = fetchProfile(code);
         return loginByProfile(profile, metadata);
     }
 
     @Transactional
     public KakaoOAuthResult linkByCode(UUID memberId, String code) {
-        KakaoUserProfileResponse profile = fetchProfile(code);
+        KakaoUserProfile profile = fetchProfile(code);
         return linkByCurrentMember(memberId, profile);
     }
 
     public String createOAuthResultKey(KakaoOAuthResult result) {
-        return kakaoOAuthAuthorizeStateStore.createOAuthResult(result, kakaoOAuthProperties.resultTtl())
+        return kakaoOAuthStatePort.createOAuthResult(result, kakaoOAuthProperties.resultTtl())
                 .orElseThrow(() -> new IllegalStateException("카카오 OAuth 결과를 저장하지 못했습니다."));
     }
 
     public KakaoOAuthResult consumeOAuthResult(String resultKey) {
-        return kakaoOAuthAuthorizeStateStore.consumeOAuthResult(normalizeRequired(resultKey, "resultKey"))
+        return kakaoOAuthStatePort.consumeOAuthResult(normalizeRequired(resultKey, "resultKey"))
                 .orElseThrow(() -> new IllegalStateException("카카오 OAuth 결과가 없거나 만료되었습니다."));
     }
 
@@ -157,10 +156,10 @@ public class KakaoOAuthService {
         return new KakaoOAuthLinkResult(true, PROVIDER.name(), pendingLink.providerUserId());
     }
 
-    private KakaoOAuthResult loginByProfile(KakaoUserProfileResponse profile, AuthSessionMetadata metadata) {
+    private KakaoOAuthResult loginByProfile(KakaoUserProfile profile, AuthSessionMetadata metadata) {
         String providerUserId = profile.id().toString();
-        String email = kakaoEmail(profile);
-        String nickname = kakaoNickname(profile);
+        String email = profile.email();
+        String nickname = profile.nickname();
 
         return memberOauthAccountRepository.findByProviderAndProviderUserId(PROVIDER, providerUserId)
                 .map(linkedAccount -> {
@@ -186,10 +185,10 @@ public class KakaoOAuthService {
                 .orElseGet(() -> createPendingLink(profile));
     }
 
-    private KakaoOAuthResult linkByCurrentMember(UUID memberId, KakaoUserProfileResponse profile) {
+    private KakaoOAuthResult linkByCurrentMember(UUID memberId, KakaoUserProfile profile) {
         String providerUserId = profile.id().toString();
-        String email = kakaoEmail(profile);
-        String nickname = kakaoNickname(profile);
+        String email = profile.email();
+        String nickname = profile.nickname();
 
         Member member = memberRepository.findById(memberId).orElseThrow(InvalidLoginException::new);
         if (!member.isActive()) {
@@ -237,30 +236,30 @@ public class KakaoOAuthService {
         );
     }
 
-    private KakaoUserProfileResponse fetchProfile(String code) {
-        KakaoTokenResponse tokenResponse = kakaoOAuthClient.exchangeCode(normalizeRequired(code, "code"));
-        if (tokenResponse == null || tokenResponse.accessToken() == null || tokenResponse.accessToken().isBlank()) {
+    private KakaoUserProfile fetchProfile(String code) {
+        String accessToken = kakaoOAuthPort.exchangeCodeForAccessToken(normalizeRequired(code, "code"));
+        if (accessToken == null || accessToken.isBlank()) {
             throw new IllegalStateException("KAKAO_TOKEN_EXCHANGE_FAILED");
         }
-        KakaoUserProfileResponse profile = kakaoOAuthClient.fetchUserProfile(tokenResponse.accessToken());
+        KakaoUserProfile profile = kakaoOAuthPort.fetchUserProfile(accessToken);
         if (profile == null || profile.id() == null) {
             throw new IllegalStateException("KAKAO_PROFILE_FETCH_FAILED");
         }
         return profile;
     }
 
-    private KakaoOAuthResult createPendingLink(KakaoUserProfileResponse profile) {
+    private KakaoOAuthResult createPendingLink(KakaoUserProfile profile) {
         String linkToken = UUID.randomUUID().toString();
         String providerUserId = profile.id().toString();
         KakaoOAuthPendingLink pendingLink = new KakaoOAuthPendingLink(
                 linkToken,
                 providerUserId,
-                kakaoEmail(profile),
-                kakaoNickname(profile),
-                kakaoProfileImageUrl(profile),
+                profile.email(),
+                profile.nickname(),
+                profile.profileImageUrl(),
                 Instant.now()
         );
-        kakaoOAuthAuthorizeStateStore.createPendingLink(
+        kakaoOAuthStatePort.createPendingLink(
                 pendingLink,
                 kakaoOAuthProperties.pendingLinkTtl()
         );
@@ -274,7 +273,7 @@ public class KakaoOAuthService {
     }
 
     private KakaoOAuthPendingLink consumePendingLink(String linkToken) {
-        return kakaoOAuthAuthorizeStateStore
+        return kakaoOAuthStatePort
                 .consumePendingLink(normalizeRequired(linkToken, "linkToken"))
                 .orElseThrow(() -> new IllegalStateException("대기 중인 카카오 연동 토큰을 찾을 수 없습니다."));
     }
@@ -324,22 +323,6 @@ public class KakaoOAuthService {
                 nickname,
                 linkedAt
         );
-    }
-
-    private String kakaoEmail(KakaoUserProfileResponse profile) {
-        return profile.kakaoAccount() == null ? null : profile.kakaoAccount().email();
-    }
-
-    private String kakaoNickname(KakaoUserProfileResponse profile) {
-        return profile.kakaoAccount() == null || profile.kakaoAccount().profile() == null
-                ? null
-                : profile.kakaoAccount().profile().nickname();
-    }
-
-    private String kakaoProfileImageUrl(KakaoUserProfileResponse profile) {
-        return profile.kakaoAccount() == null || profile.kakaoAccount().profile() == null
-                ? null
-                : profile.kakaoAccount().profile().profileImageUrl();
     }
 
     private String normalizeRequired(String value, String fieldName) {

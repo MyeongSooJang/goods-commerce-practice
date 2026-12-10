@@ -16,12 +16,11 @@ import com.goods.member.domain.enumtype.MemberStatus;
 import com.goods.member.domain.enumtype.OAuthProvider;
 import com.goods.member.domain.repository.MemberOauthAccountRepository;
 import com.goods.member.domain.repository.MemberRepository;
-import com.goods.member.infrastructure.kakao.KakaoOAuthClient;
-import com.goods.member.infrastructure.kakao.KakaoTokenResponse;
-import com.goods.member.infrastructure.kakao.KakaoUserProfileResponse;
-import com.goods.member.infrastructure.messaging.MemberEventPublisher;
-import com.goods.member.infrastructure.redis.oauth.KakaoOAuthAuthorizeStateStore;
-import com.goods.member.infrastructure.redis.oauth.KakaoOAuthPendingLink;
+import com.goods.member.application.port.KakaoOAuthPort;
+import com.goods.member.application.port.dto.KakaoUserProfile;
+import com.goods.member.application.port.MemberEventPort;
+import com.goods.member.application.port.KakaoOAuthStatePort;
+import com.goods.member.application.port.dto.KakaoOAuthPendingLink;
 import com.goods.common.security.auth.enumtype.MemberRole;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -41,10 +40,10 @@ class KakaoOAuthServiceTest {
     private KakaoOAuthProperties kakaoOAuthProperties;
 
     @Mock
-    private KakaoOAuthClient kakaoOAuthClient;
+    private KakaoOAuthPort kakaoOAuthClient;
 
     @Mock
-    private KakaoOAuthAuthorizeStateStore kakaoOAuthAuthorizeStateStore;
+    private KakaoOAuthStatePort kakaoOAuthAuthorizeStateStore;
 
     @Mock
     private MemberRepository memberPersistencePort;
@@ -56,7 +55,7 @@ class KakaoOAuthServiceTest {
     private AuthService authService;
 
     @Mock
-    private MemberEventPublisher memberEventPort;
+    private MemberEventPort memberEventPort;
 
     @InjectMocks
     private KakaoOAuthService kakaoOAuthService;
@@ -104,18 +103,12 @@ class KakaoOAuthServiceTest {
     }
 
     @Test
-    void linkByCode_success_savesOauthAccountAndPublishesEvent() {
+    void 연동되지_않은_카카오_계정을_코드로_연동하면_연동_계정을_저장하고_연동_이벤트를_발행한다() {
         UUID memberId = UUID.randomUUID();
         Member member = createActiveMember(memberId);
-        KakaoUserProfileResponse profile = new KakaoUserProfileResponse(
-                12345L,
-                new KakaoUserProfileResponse.KakaoAccount(
-                        "member@test.com",
-                        new KakaoUserProfileResponse.KakaoProfile("tester", null)
-                )
-        );
+        KakaoUserProfile profile = new KakaoUserProfile(12345L, "member@test.com", "tester", null);
 
-        when(kakaoOAuthClient.exchangeCode("valid-code")).thenReturn(new KakaoTokenResponse("access-token", "Bearer", "refresh-token", 3600));
+        when(kakaoOAuthClient.exchangeCodeForAccessToken("valid-code")).thenReturn("access-token");
         when(kakaoOAuthClient.fetchUserProfile("access-token")).thenReturn(profile);
         when(memberPersistencePort.findById(memberId)).thenReturn(Optional.of(member));
         when(memberOauthAccountPersistencePort.findByProviderAndProviderUserId(OAuthProvider.KAKAO, "12345")).thenReturn(Optional.empty());
@@ -141,16 +134,10 @@ class KakaoOAuthServiceTest {
     }
 
     @Test
-    void linkByCode_whenAlreadyLinkedToSameMember_doesNotPublishEvent() {
+    void 이미_같은_회원에_연동된_카카오_계정을_코드로_연동하면_저장도_이벤트_발행도_하지_않는다() {
         UUID memberId = UUID.randomUUID();
         Member member = createActiveMember(memberId);
-        KakaoUserProfileResponse profile = new KakaoUserProfileResponse(
-                12345L,
-                new KakaoUserProfileResponse.KakaoAccount(
-                        "member@test.com",
-                        new KakaoUserProfileResponse.KakaoProfile("tester", null)
-                )
-        );
+        KakaoUserProfile profile = new KakaoUserProfile(12345L, "member@test.com", "tester", null);
         MemberOauthAccount existingAccount = MemberOauthAccount.create(
                 UUID.randomUUID(),
                 memberId,
@@ -162,7 +149,7 @@ class KakaoOAuthServiceTest {
                 LocalDateTime.now().minusDays(1)
         );
 
-        when(kakaoOAuthClient.exchangeCode("valid-code")).thenReturn(new KakaoTokenResponse("access-token", "Bearer", "refresh-token", 3600));
+        when(kakaoOAuthClient.exchangeCodeForAccessToken("valid-code")).thenReturn("access-token");
         when(kakaoOAuthClient.fetchUserProfile("access-token")).thenReturn(profile);
         when(memberPersistencePort.findById(memberId)).thenReturn(Optional.of(member));
         when(memberOauthAccountPersistencePort.findByProviderAndProviderUserId(OAuthProvider.KAKAO, "12345"))
