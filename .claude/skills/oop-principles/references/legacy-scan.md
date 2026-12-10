@@ -7,7 +7,7 @@
 | 수정 대상 | 함께 읽을 클래스 |
 |---|---|
 | `XxxService` | `Xxx` 엔티티, 관련 enum(`domain/enumtype`), Service가 쓰는 다른 도메인 객체 |
-| `XxxController` | 호출하는 Service(또는 UseCase 구현체), Request/Response DTO |
+| `XxxController` | 호출하는 Service, Request/Response DTO |
 | `Xxx` 엔티티 | 이 엔티티를 쓰는 Service들 (`grep -rl "Xxx" application/`) |
 
 ## Step 2: 이 패턴을 찾는다 (수정하는 메서드와 그 메서드가 부르는 코드 범위)
@@ -53,4 +53,3 @@ if (auction.getEndedAt().isAfter(LocalDateTime.now())) { ... }
 
 - **if/else·switch 타입 분기에 새 타입 추가**: 이미 변형이 둘 이상이고 하나가 더 확정된 상황이다. 값만 다르면 enum 필드로, 협력 객체가 다르면 전략으로 바꾸는 안을 **보고에 포함해 먼저 묻는다.** 동의하면 전환 후 추가하고, 아니면 기존 방식으로 추가한다.
 - **`abstract class` 상속 구조에 새 하위 클래스 추가**: 합성으로 바꾸는 안을 보고에 포함해 먼저 묻는다.
-- **기존 `UseCase` 인터페이스가 있는 Service에 메서드 추가**: 기존 구조를 따라 인터페이스에도 추가한다. 인터페이스를 없애는 건 별도 요청이 있을 때만.

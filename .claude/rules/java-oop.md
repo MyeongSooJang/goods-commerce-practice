@@ -71,7 +71,7 @@ paths:
 
 **예외 — 바깥으로 나가는 Port**: 위 '의존성'의 `~Port`는 구현체가 하나여도 만든다. 변형을 위한 추상화가 아니라 의존 방향을 뒤집기 위한 것이기 때문이다.
 
-**새 기능에 `UseCase` 인터페이스를 만들지 않는다.** Controller → Service는 원래 흐르는 방향이라 인터페이스를 끼워도 얻는 게 없다. Controller는 Service 구체 클래스를 주입받는다. 기존 `application/usecase`의 인터페이스는 그대로 두고, 그 인터페이스에 메서드를 추가하는 수정은 기존 구조를 따른다.
+**새 기능에 `UseCase` 인터페이스를 만들지 않는다.** Controller → Service는 원래 흐르는 방향이라 인터페이스를 끼워도 얻는 게 없다. Controller는 Service 구체 클래스를 주입받는다. 모든 모듈에서 UseCase 인터페이스를 제거했으므로 Controller·Consumer·Scheduler는 Service를 직접 주입받는다.
 
 원칙에 어긋나는 설계를 발견하면 코드 생성 전에 알리고 대안을 제시한다. 원칙을 타협해야 하면 이유를 밝히고 승인을 받는다.
 
