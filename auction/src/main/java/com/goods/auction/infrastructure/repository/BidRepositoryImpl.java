@@ -3,6 +3,7 @@ package com.goods.auction.infrastructure.repository;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
 import com.goods.auction.domain.repository.BidRepository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +28,11 @@ public class BidRepositoryImpl implements BidRepository {
     @Override
     public Optional<Bid> findById(UUID bidId) {
         return jpaRepository.findById(bidId);
+    }
+
+    @Override
+    public List<Bid> findAllByBidIds(Collection<UUID> bidIds) {
+        return jpaRepository.findAllById(bidIds);
     }
 
     @Override

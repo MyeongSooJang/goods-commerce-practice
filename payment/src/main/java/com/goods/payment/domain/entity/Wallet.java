@@ -79,6 +79,13 @@ public class Wallet {
     }
 
     /**
+     * 곧 환불될 금액(pendingRefund)을 더했을 때 amount를 차감할 수 있는지 판단한다.
+     */
+    public boolean canCover(BigDecimal amount, BigDecimal pendingRefund) {
+        return balance.add(pendingRefund).compareTo(amount) >= 0;
+    }
+
+    /**
      * wallet 잔액을 차감하고 반영 후 balance를 반환한다.
      * 부족한 잔액으로는 차감할 수 없다.
      */

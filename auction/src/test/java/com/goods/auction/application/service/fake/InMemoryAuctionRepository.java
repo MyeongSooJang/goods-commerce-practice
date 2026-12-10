@@ -1,0 +1,58 @@
+package com.goods.auction.application.service.fake;
+
+import com.goods.auction.domain.entity.Auction;
+import com.goods.auction.domain.enumtype.AuctionStatus;
+import com.goods.auction.domain.repository.AuctionRepository;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+public class InMemoryAuctionRepository implements AuctionRepository {
+
+    private final Map<UUID, Auction> auctions = new HashMap<>();
+
+    @Override
+    public Auction save(Auction auction) {
+        auctions.put(auction.getAuctionId(), auction);
+        return auction;
+    }
+
+    @Override
+    public Auction findById(UUID auctionId) {
+        return auctions.get(auctionId);
+    }
+
+    @Override
+    public Auction findByIdWithLock(UUID auctionId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Page<Auction> findAllByStatus(AuctionStatus status, Pageable pageable) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public boolean existsBySellerIdAndStatus(UUID sellerId, AuctionStatus status) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<Auction> findStartable(LocalDateTime now) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<Auction> findEndable(LocalDateTime now) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<Auction> findActiveByProductId(UUID productId) {
+        throw new UnsupportedOperationException();
+    }
+}

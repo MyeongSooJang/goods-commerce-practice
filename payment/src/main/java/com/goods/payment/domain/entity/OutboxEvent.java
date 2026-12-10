@@ -57,6 +57,10 @@ public class OutboxEvent {
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
+    /** PROCESSING으로 선점된 시각. 선점 쿼리가 DB에서 직접 기록한다. */
+    @Column(name = "processing_started_at")
+    private LocalDateTime processingStartedAt;
+
     private OutboxEvent(
             UUID id,
             String topic,

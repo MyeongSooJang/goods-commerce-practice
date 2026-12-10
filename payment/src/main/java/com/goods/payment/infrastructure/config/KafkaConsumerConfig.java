@@ -8,6 +8,8 @@ import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
 import com.goods.common.messaging.kafka.KafkaConsumerProps;
 import com.goods.payment.infrastructure.messaging.kafka.contract.MemberCreatedMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPurchaseConfirmedMessage;
+import java.util.Map;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -98,9 +100,12 @@ public class KafkaConsumerConfig {
      */
     @Bean
     public ConsumerFactory<String, String> auctionBidFeeChargeRequestedConsumerFactory(
-            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers,
+            @Value("${kafka.consumer.auction-bid-fee.max-batch-size:500}") int maxBatchSize
     ) {
-        return createConsumerFactory(bootstrapServers, KafkaConsumerGroups.PAYMENT_SERVICE, String.class);
+        Map<String, Object> props = KafkaConsumerProps.defaults(bootstrapServers, KafkaConsumerGroups.PAYMENT_SERVICE);
+        props.put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, maxBatchSize);
+        return new DefaultKafkaConsumerFactory<>(props);
     }
 
     /**
@@ -117,6 +122,7 @@ public class KafkaConsumerConfig {
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(auctionBidFeeChargeRequestedConsumerFactory);
         factory.setConcurrency(concurrency);
+        factory.setBatchListener(true);
         factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
                 kafkaTemplate,
                 KafkaTopics.AUCTION_BID_FEE_CHARGE_REQUESTED_DLQ,
