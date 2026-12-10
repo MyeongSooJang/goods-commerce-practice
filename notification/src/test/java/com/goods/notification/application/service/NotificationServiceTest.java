@@ -13,9 +13,9 @@ import com.goods.notification.domain.enumtype.NotificationChannel;
 import com.goods.notification.domain.enumtype.NotificationReferenceType;
 import com.goods.notification.domain.enumtype.NotificationStatus;
 import com.goods.notification.domain.enumtype.NotificationType;
-import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
-import com.goods.notification.infrastructure.messaging.kafka.contract.PayoutFailureReason;
-import com.goods.notification.infrastructure.repository.NotificationJpaRepository;
+import com.goods.notification.domain.enumtype.OrderPaymentFailureReason;
+import com.goods.notification.domain.enumtype.PayoutFailureReason;
+import com.goods.notification.domain.repository.NotificationRepository;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -30,7 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class NotificationServiceTest {
 
     @Mock
-    private NotificationJpaRepository notificationJpaRepository;
+    private NotificationRepository notificationRepository;
 
     @Mock
     private NotificationPushService notificationPushService;
@@ -43,14 +43,14 @@ class NotificationServiceTest {
     @BeforeEach
     void setUp() {
         notificationService = new NotificationService(
-                notificationJpaRepository,
+                notificationRepository,
                 notificationPushService,
                 notificationMetricsRecorder
         );
     }
 
     @Test
-    void createAutoPurchaseConfirmedNotification_savesNotification() {
+    void 자동_구매_확정_이벤트를_받으면_구매자_알림을_저장한다() {
         assertThat(NotificationType.BUYER_AUTO_PURCHASE_CONFIRMED.supportsChannel(NotificationChannel.INBOX)).isTrue();
         assertThat(NotificationType.BUYER_AUTO_PURCHASE_CONFIRMED.supportsChannel(NotificationChannel.PUSH)).isTrue();
 
@@ -59,13 +59,13 @@ class NotificationServiceTest {
         UUID buyerMemberId = UUID.randomUUID();
         LocalDateTime confirmedAt = LocalDateTime.of(2026, 3, 29, 9, 49, 58);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createAutoPurchaseConfirmedNotification(eventId, null, orderId, buyerMemberId, confirmedAt);
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getEventId()).isEqualTo(eventId);
@@ -84,18 +84,18 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createMemberSignedUpNotification_savesNotification() {
+    void 회원가입_이벤트를_받으면_가입_완료_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID memberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 3, 29, 18, 49, 58);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createMemberSignedUpNotification(eventId, "trace-id", memberId, occurredAt);
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getEventId()).isEqualTo(eventId);
@@ -108,13 +108,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createAutoPurchaseConfirmedNotification_recordsDuplicateMetricWhenEventAlreadyExists() {
+    void 이미_처리한_이벤트면_알림을_다시_저장하지_않는다() {
         UUID eventId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         UUID buyerMemberId = UUID.randomUUID();
         LocalDateTime confirmedAt = LocalDateTime.of(2026, 3, 29, 9, 49, 58);
 
-        when(notificationJpaRepository.existsByEventIdAndMemberIdAndType(
+        when(notificationRepository.existsByEventIdAndMemberIdAndType(
                 eventId,
                 buyerMemberId,
                 NotificationType.BUYER_AUTO_PURCHASE_CONFIRMED
@@ -124,12 +124,12 @@ class NotificationServiceTest {
 
         verify(notificationMetricsRecorder).recordEventReceived(NotificationType.BUYER_AUTO_PURCHASE_CONFIRMED);
         verify(notificationMetricsRecorder).recordDuplicateEvent(NotificationType.BUYER_AUTO_PURCHASE_CONFIRMED);
-        verify(notificationJpaRepository, never()).save(any(Notification.class));
+        verify(notificationRepository, never()).save(any(Notification.class));
         verify(notificationPushService, never()).push(any());
     }
 
     @Test
-    void createOrderCreatedNotifications_createsBuyerAndDistinctSellerNotifications() {
+    void 주문_생성_이벤트는_구매자와_중복을_뺀_판매자마다_알림을_만든다() {
         assertThat(NotificationType.BUYER_ORDER_CREATED.supportsChannel(NotificationChannel.INBOX)).isTrue();
         assertThat(NotificationType.BUYER_ORDER_CREATED.supportsChannel(NotificationChannel.PUSH)).isFalse();
         assertThat(NotificationType.SELLER_ORDER_RECEIVED.supportsChannel(NotificationChannel.PUSH)).isTrue();
@@ -141,7 +141,7 @@ class NotificationServiceTest {
         UUID sellerB = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 22, 11, 15, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createOrderCreatedNotifications(
@@ -155,7 +155,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository, org.mockito.Mockito.times(3)).save(captor.capture());
+        verify(notificationRepository, org.mockito.Mockito.times(3)).save(captor.capture());
 
         List<Notification> savedNotifications = captor.getAllValues();
         assertThat(savedNotifications).hasSize(3);
@@ -183,17 +183,17 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createOrderCreatedNotifications_skipsDuplicatePerMemberAndType() {
+    void 주문_생성_알림이_회원과_유형별로_이미_있으면_건너뛴다() {
         UUID eventId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         UUID buyerMemberId = UUID.randomUUID();
         UUID sellerMemberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 22, 11, 30, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
-        when(notificationJpaRepository.existsByEventIdAndMemberIdAndType(
+        when(notificationRepository.existsByEventIdAndMemberIdAndType(
                 eventId,
                 buyerMemberId,
                 NotificationType.BUYER_ORDER_CREATED
@@ -210,7 +210,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getMemberId()).isEqualTo(sellerMemberId);
@@ -221,7 +221,7 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createOrderCanceledNotifications_createsBuyerAndDistinctSellerNotifications() {
+    void 주문_취소_이벤트는_구매자와_중복을_뺀_판매자마다_알림을_만든다() {
         assertThat(NotificationType.BUYER_ORDER_CANCELED.supportsChannel(NotificationChannel.INBOX)).isTrue();
         assertThat(NotificationType.BUYER_ORDER_CANCELED.supportsChannel(NotificationChannel.PUSH)).isTrue();
         assertThat(NotificationType.SELLER_ORDER_CANCELED.supportsChannel(NotificationChannel.PUSH)).isTrue();
@@ -233,7 +233,7 @@ class NotificationServiceTest {
         UUID sellerB = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 24, 10, 5, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createOrderCanceledNotifications(
@@ -246,7 +246,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository, org.mockito.Mockito.times(3)).save(captor.capture());
+        verify(notificationRepository, org.mockito.Mockito.times(3)).save(captor.capture());
 
         List<Notification> savedNotifications = captor.getAllValues();
         assertThat(savedNotifications)
@@ -267,7 +267,7 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createAutoPurchaseConfirmedNotification_throwsWhenBuyerMemberIdIsNull() {
+    void 구매자_ID가_없으면_자동_구매_확정_알림을_만들_수_없다() {
         UUID eventId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         LocalDateTime confirmedAt = LocalDateTime.of(2026, 3, 29, 9, 49, 58);
@@ -279,19 +279,19 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createOrderPaymentSucceededNotification_savesNotification() {
+    void 결제_성공_이벤트를_받으면_결제_완료_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         UUID buyerMemberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 3, 29, 9, 10, 2);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createOrderPaymentSucceededNotification(eventId, null, orderId, buyerMemberId, 30000L, occurredAt);
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getEventId()).isEqualTo(eventId);
@@ -309,13 +309,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createOrderPaymentFailedNotification_savesNotification() {
+    void 결제_실패_알림에는_실패_사유에_맞는_문구가_담긴다() {
         UUID eventId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         UUID buyerMemberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 3, 29, 9, 10, 2);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createOrderPaymentFailedNotification(
@@ -328,27 +328,27 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getEventId()).isEqualTo(eventId);
         assertThat(saved.getStatus()).isEqualTo(NotificationStatus.STORED);
         assertThat(saved.getType()).isEqualTo(NotificationType.BUYER_ORDER_PAYMENT_FAILED);
         assertThat(saved.getTitle()).isNotBlank();
-        assertThat(saved.getContent()).isNotBlank();
+        assertThat(saved.getContent()).isEqualTo("잔액이 부족해 결제에 실패했어요.");
         verify(notificationMetricsRecorder).recordEventReceived(NotificationType.BUYER_ORDER_PAYMENT_FAILED);
         verify(notificationMetricsRecorder).recordSaved(NotificationType.BUYER_ORDER_PAYMENT_FAILED);
         verify(notificationPushService).push(any());
     }
 
     @Test
-    void createSellerSettlementPayoutSucceededNotification_savesNotification() {
+    void 정산_지급_성공_이벤트를_받으면_지급_완료_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID settlementId = UUID.randomUUID();
         UUID sellerMemberId = UUID.randomUUID();
         LocalDateTime processedAt = LocalDateTime.of(2026, 3, 29, 10, 20, 4);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createSellerSettlementPayoutSucceededNotification(
@@ -361,7 +361,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getEventId()).isEqualTo(eventId);
@@ -379,13 +379,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createSellerSettlementPayoutFailedNotification_savesNotification() {
+    void 정산_지급_실패_알림에는_실패_사유에_맞는_문구가_담긴다() {
         UUID eventId = UUID.randomUUID();
         UUID settlementId = UUID.randomUUID();
         UUID sellerMemberId = UUID.randomUUID();
         LocalDateTime processedAt = LocalDateTime.of(2026, 3, 29, 10, 20, 4);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createSellerSettlementPayoutFailedNotification(
@@ -398,27 +398,27 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getEventId()).isEqualTo(eventId);
         assertThat(saved.getStatus()).isEqualTo(NotificationStatus.STORED);
         assertThat(saved.getType()).isEqualTo(NotificationType.SELLER_SETTLEMENT_PAYOUT_FAILED);
         assertThat(saved.getTitle()).isNotBlank();
-        assertThat(saved.getContent()).isNotBlank();
+        assertThat(saved.getContent()).isEqualTo("지갑 정보를 찾을 수 없어 정산 지급에 실패했어요.");
         verify(notificationMetricsRecorder).recordEventReceived(NotificationType.SELLER_SETTLEMENT_PAYOUT_FAILED);
         verify(notificationMetricsRecorder).recordSaved(NotificationType.SELLER_SETTLEMENT_PAYOUT_FAILED);
         verify(notificationPushService).push(any());
     }
 
     @Test
-    void createAuctionWonNotification_savesNotification() {
+    void 낙찰_이벤트를_받으면_낙찰자_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID auctionId = UUID.randomUUID();
         UUID winnerMemberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 23, 12, 0, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createAuctionWonNotification(
@@ -432,7 +432,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getMemberId()).isEqualTo(winnerMemberId);
@@ -445,13 +445,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createAuctionOutbidNotification_savesNotification() {
+    void 입찰이_밀리면_밀린_입찰자_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID auctionId = UUID.randomUUID();
         UUID outbidBidderId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 23, 11, 55, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createAuctionOutbidNotification(
@@ -463,7 +463,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getMemberId()).isEqualTo(outbidBidderId);
@@ -476,13 +476,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createAuctionClosedSoldNotification_savesNotification() {
+    void 경매가_낙찰로_끝나면_판매자_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID auctionId = UUID.randomUUID();
         UUID sellerMemberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 23, 12, 5, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createAuctionClosedSoldNotification(
@@ -496,7 +496,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getMemberId()).isEqualTo(sellerMemberId);
@@ -509,13 +509,13 @@ class NotificationServiceTest {
     }
 
     @Test
-    void createAuctionClosedUnsoldNotification_savesNotificationWithoutBidCount() {
+    void 경매가_유찰되면_판매자_알림을_저장한다() {
         UUID eventId = UUID.randomUUID();
         UUID auctionId = UUID.randomUUID();
         UUID sellerMemberId = UUID.randomUUID();
         LocalDateTime occurredAt = LocalDateTime.of(2026, 4, 23, 12, 10, 0);
 
-        when(notificationJpaRepository.save(any(Notification.class)))
+        when(notificationRepository.save(any(Notification.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         notificationService.createAuctionClosedUnsoldNotification(
@@ -528,7 +528,7 @@ class NotificationServiceTest {
         );
 
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
-        verify(notificationJpaRepository).save(captor.capture());
+        verify(notificationRepository).save(captor.capture());
 
         Notification saved = captor.getValue();
         assertThat(saved.getMemberId()).isEqualTo(sellerMemberId);

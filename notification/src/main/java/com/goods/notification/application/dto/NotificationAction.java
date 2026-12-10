@@ -1,4 +1,4 @@
-package com.goods.notification.presentation.dto;
+package com.goods.notification.application.dto;
 
 import java.util.UUID;
 

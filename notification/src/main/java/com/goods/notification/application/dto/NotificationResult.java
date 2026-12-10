@@ -1,4 +1,4 @@
-package com.goods.notification.presentation.dto;
+package com.goods.notification.application.dto;
 
 import com.goods.notification.domain.entity.Notification;
 import com.goods.notification.domain.enumtype.NotificationReferenceType;
@@ -9,7 +9,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-public record NotificationResponse(
+/**
+ * 알림 한 건을 화면에 보여 줄 모양이다.
+ * HTTP 응답과 SSE "notification" 이벤트가 같은 JSON으로 내보낸다.
+ */
+public record NotificationResult(
         UUID notificationId,
         @JsonIgnore UUID memberId,
         NotificationType type,
@@ -26,12 +30,12 @@ public record NotificationResponse(
         String traceId
 ) {
 
-    public static NotificationResponse from(Notification notification) {
+    public static NotificationResult from(Notification notification) {
         return from(notification, LocalDateTime.now());
     }
 
-    public static NotificationResponse from(Notification notification, LocalDateTime now) {
-        return new NotificationResponse(
+    public static NotificationResult from(Notification notification, LocalDateTime now) {
+        return new NotificationResult(
                 notification.getNotificationId(),
                 notification.getMemberId(),
                 notification.getType(),

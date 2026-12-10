@@ -23,10 +23,6 @@ public class NotificationSseEmitterRegistry {
         return Optional.ofNullable(emitters.get(memberId));
     }
 
-    public void remove(UUID memberId) {
-        emitters.remove(memberId);
-    }
-
     public void remove(UUID memberId, SseEmitter emitter) {
         emitters.computeIfPresent(memberId, (key, currentEmitter) ->
                 currentEmitter == emitter ? null : currentEmitter

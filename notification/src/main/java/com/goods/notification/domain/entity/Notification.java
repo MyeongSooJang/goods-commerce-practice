@@ -126,31 +126,6 @@ public class Notification {
         );
     }
 
-    public static Notification create(
-            UUID notificationId,
-            UUID memberId,
-            NotificationType type,
-            String title,
-            String content,
-            UUID referenceId,
-            NotificationReferenceType referenceType,
-            LocalDateTime createdAt
-    ) {
-        return create(
-                notificationId,
-                UUID.randomUUID(),
-                null,
-                memberId,
-                type,
-                title,
-                content,
-                referenceId,
-                referenceType,
-                NotificationStatus.STORED,
-                createdAt
-        );
-    }
-
     public void markAsRead() {
         if (this.read) {
             return;

@@ -1,7 +1,7 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
 import com.goods.notification.application.service.NotificationService;
-import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
+import com.goods.notification.domain.enumtype.OrderPaymentFailureReason;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentResultMessage;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentResultStatus;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
@@ -65,7 +65,7 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
                 typedEvent.traceId(),
                 payload.orderId(),
                 payload.buyerMemberId(),
-                mapFailureReason(payload.reasonCode()),
+                convertFailureReason(payload),
                 occurredAt
         );
     }
@@ -115,8 +115,9 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
         }
     }
 
-    private OrderPaymentFailureReason mapFailureReason(OrderPaymentFailureReason failureReason) {
-        return switch (failureReason) {
+    /** 메시지의 실패 사유(contract enum)를 같은 이름의 도메인 enum으로 바꾼다. */
+    private OrderPaymentFailureReason convertFailureReason(OrderPaymentResultMessage payload) {
+        return switch (payload.reasonCode()) {
             case DUPLICATE_ORDER_PAYMENT -> OrderPaymentFailureReason.DUPLICATE_ORDER_PAYMENT;
             case WALLET_NOT_FOUND -> OrderPaymentFailureReason.WALLET_NOT_FOUND;
             case INSUFFICIENT_BALANCE -> OrderPaymentFailureReason.INSUFFICIENT_BALANCE;

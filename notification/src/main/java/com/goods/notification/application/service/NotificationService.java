@@ -1,5 +1,6 @@
 package com.goods.notification.application.service;
 
+import com.goods.notification.application.dto.NotificationResult;
 import com.goods.notification.application.monitoring.NotificationMetricsRecorder;
 import com.goods.notification.common.exception.NotificationNotFoundException;
 import com.goods.notification.domain.entity.Notification;
@@ -8,12 +9,9 @@ import com.goods.notification.domain.enumtype.NotificationMetricReason;
 import com.goods.notification.domain.enumtype.NotificationReferenceType;
 import com.goods.notification.domain.enumtype.NotificationStatus;
 import com.goods.notification.domain.enumtype.NotificationType;
-import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
-import com.goods.notification.infrastructure.messaging.kafka.contract.PayoutFailureReason;
-import com.goods.notification.infrastructure.repository.NotificationJpaRepository;
-import com.goods.notification.presentation.dto.NotificationResponse;
-import com.goods.notification.presentation.dto.NotificationUnreadCountResponse;
-import com.goods.notification.presentation.dto.PagedResponse;
+import com.goods.notification.domain.enumtype.OrderPaymentFailureReason;
+import com.goods.notification.domain.enumtype.PayoutFailureReason;
+import com.goods.notification.domain.repository.NotificationRepository;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -21,6 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -34,34 +33,22 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final NotificationJpaRepository notificationJpaRepository;
+    private final NotificationRepository notificationRepository;
     private final NotificationPushService notificationPushService;
     private final NotificationMetricsRecorder notificationMetricsRecorder;
 
-    public PagedResponse<NotificationResponse> getMyNotifications(UUID memberId, int page, int size) {
+    public Page<Notification> findMyNotifications(UUID memberId, int page, int size) {
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        var result = notificationJpaRepository.findAllByMemberIdOrderByCreatedAtDesc(memberId, pageable);
-        var items = result.getContent().stream()
-                .map(NotificationResponse::from)
-                .toList();
-
-        return new PagedResponse<>(
-                items,
-                result.getNumber(),
-                result.getSize(),
-                result.getTotalElements(),
-                result.getTotalPages(),
-                result.hasNext()
-        );
+        return notificationRepository.findAllByMemberId(memberId, pageable);
     }
 
-    public NotificationUnreadCountResponse getUnreadNotificationCount(UUID memberId) {
-        return new NotificationUnreadCountResponse(notificationJpaRepository.countByMemberIdAndReadFalse(memberId));
+    public long countUnreadNotifications(UUID memberId) {
+        return notificationRepository.countUnreadByMemberId(memberId);
     }
 
     @Transactional
-    public NotificationResponse markAsRead(UUID memberId, UUID notificationId) {
-        Notification notification = notificationJpaRepository.findById(notificationId)
+    public Notification markAsRead(UUID memberId, UUID notificationId) {
+        Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new NotificationNotFoundException(notificationId));
 
         if (!notification.getMemberId().equals(memberId)) {
@@ -71,7 +58,7 @@ public class NotificationService {
         boolean alreadyRead = notification.isRead();
         notification.markAsRead();
         notificationMetricsRecorder.recordMarkRead(alreadyRead);
-        return NotificationResponse.from(notification);
+        return notification;
     }
 
     @Transactional
@@ -343,7 +330,7 @@ public class NotificationService {
                 buyerMemberId,
                 NotificationType.BUYER_ORDER_PAYMENT_FAILED,
                 "결제에 실패했어요",
-                mapFailureReasonToContent(failureReason),
+                failureReason.getNotificationContent(),
                 orderId,
                 NotificationReferenceType.ORDER,
                 occurredAt
@@ -403,7 +390,7 @@ public class NotificationService {
                 sellerMemberId,
                 NotificationType.SELLER_SETTLEMENT_PAYOUT_FAILED,
                 "정산 지급에 실패했어요",
-                mapPayoutFailureReasonToContent(failureReason),
+                failureReason.getNotificationContent(),
                 settlementId,
                 NotificationReferenceType.SETTLEMENT,
                 processedAt
@@ -532,7 +519,7 @@ public class NotificationService {
 
         notificationMetricsRecorder.recordEventReceived(type);
 
-        if (notificationJpaRepository.existsByEventIdAndMemberIdAndType(eventId, memberId, type)) {
+        if (notificationRepository.existsByEventIdAndMemberIdAndType(eventId, memberId, type)) {
             notificationMetricsRecorder.recordDuplicateEvent(type);
             log.info("Duplicate notification ignored. eventId={} memberId={} type={}", eventId, memberId, type);
             return;
@@ -553,11 +540,11 @@ public class NotificationService {
                     occurredAt
             );
 
-            Notification savedNotification = notificationJpaRepository.save(notification);
+            Notification savedNotification = notificationRepository.save(notification);
             notificationMetricsRecorder.recordSaved(type);
 
             if (type.supportsChannel(NotificationChannel.PUSH)) {
-                pushAfterCommit(NotificationResponse.from(savedNotification));
+                pushAfterCommit(NotificationResult.from(savedNotification));
             }
         } catch (RuntimeException e) {
             notificationMetricsRecorder.recordSaveFailed(type, NotificationMetricReason.DB_ERROR.name());
@@ -565,18 +552,18 @@ public class NotificationService {
         }
     }
 
-    private void pushAfterCommit(NotificationResponse notificationResponse) {
+    private void pushAfterCommit(NotificationResult notificationResult) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    notificationPushService.push(notificationResponse);
+                    notificationPushService.push(notificationResult);
                 }
             });
             return;
         }
 
-        notificationPushService.push(notificationResponse);
+        notificationPushService.push(notificationResult);
     }
 
     private void validateCommonArguments(UUID eventId, UUID memberId, LocalDateTime occurredAt) {
@@ -627,27 +614,5 @@ public class NotificationService {
         }
 
         return distinctSellerMemberIds;
-    }
-
-    private String mapFailureReasonToContent(OrderPaymentFailureReason failureReason) {
-        return switch (failureReason) {
-            case INSUFFICIENT_BALANCE -> "잔액이 부족해 결제에 실패했어요.";
-            case WALLET_NOT_FOUND -> "지갑 정보를 찾을 수 없어 결제에 실패했어요.";
-            case INVALID_REQUEST -> "요청 정보가 올바르지 않아 결제에 실패했어요.";
-            case DUPLICATE_ORDER_PAYMENT -> "이미 처리된 주문 결제예요.";
-            case INTERNAL_ERROR -> "일시적인 내부 오류로 결제에 실패했어요.";
-        };
-    }
-
-    private String mapPayoutFailureReasonToContent(PayoutFailureReason failureReason) {
-        return switch (failureReason) {
-            case WALLET_NOT_FOUND -> "지갑 정보를 찾을 수 없어 정산 지급에 실패했어요.";
-            case INVALID_PAYOUT_AMOUNT -> "지급 금액이 올바르지 않아 정산 지급에 실패했어요.";
-            case DUPLICATE_PAYOUT -> "이미 처리된 정산 지급이에요.";
-            case SETTLEMENT_NOT_FOUND -> "정산 정보를 찾을 수 없어 정산 지급에 실패했어요.";
-            case TEMPORARY_DB_ERROR -> "일시적인 데이터베이스 오류로 정산 지급에 실패했어요.";
-            case KAFKA_PUBLISH_ERROR -> "이벤트 발행 중 오류가 발생해 정산 지급에 실패했어요.";
-            case INTERNAL_ERROR -> "일시적인 내부 오류로 정산 지급에 실패했어요.";
-        };
     }
 }

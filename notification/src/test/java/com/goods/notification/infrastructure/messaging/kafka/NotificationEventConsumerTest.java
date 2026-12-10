@@ -404,7 +404,7 @@ class NotificationEventConsumerTest {
     }
 
     @Test
-    void listenSellerSettlementPayoutResult_dispatchesFailureEvent() throws Exception {
+    void 정산_지급_실패_메시지는_같은_실패_사유로_실패_알림_생성을_요청한다() throws Exception {
         UUID eventId = UUID.randomUUID();
         UUID settlementId = UUID.randomUUID();
         UUID sellerMemberId = UUID.randomUUID();
@@ -437,7 +437,7 @@ class NotificationEventConsumerTest {
                 "mock-trace-id",
                 settlementId,
                 sellerMemberId,
-                PayoutFailureReason.WALLET_NOT_FOUND,
+                com.goods.notification.domain.enumtype.PayoutFailureReason.WALLET_NOT_FOUND,
                 LocalDateTime.of(2026, 4, 22, 9, 45, 0)
         );
     }

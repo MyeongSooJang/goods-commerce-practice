@@ -1,7 +1,7 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
 import com.goods.notification.application.service.NotificationService;
-import com.goods.notification.infrastructure.messaging.kafka.contract.PayoutFailureReason;
+import com.goods.notification.domain.enumtype.PayoutFailureReason;
 import com.goods.notification.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
 import com.goods.notification.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultStatus;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
@@ -64,9 +64,22 @@ public class SellerSettlementPayoutResultNotificationEventHandler implements Not
                 typedEvent.traceId(),
                 payload.settlementId(),
                 payload.sellerMemberId(),
-                payload.failureReason(),
+                convertFailureReason(payload),
                 processedAt
         );
+    }
+
+    /** 메시지의 실패 사유(contract enum)를 같은 이름의 도메인 enum으로 바꾼다. */
+    private PayoutFailureReason convertFailureReason(SellerSettlementPayoutResultMessage payload) {
+        return switch (payload.failureReason()) {
+            case WALLET_NOT_FOUND -> PayoutFailureReason.WALLET_NOT_FOUND;
+            case INVALID_PAYOUT_AMOUNT -> PayoutFailureReason.INVALID_PAYOUT_AMOUNT;
+            case DUPLICATE_PAYOUT -> PayoutFailureReason.DUPLICATE_PAYOUT;
+            case SETTLEMENT_NOT_FOUND -> PayoutFailureReason.SETTLEMENT_NOT_FOUND;
+            case TEMPORARY_DB_ERROR -> PayoutFailureReason.TEMPORARY_DB_ERROR;
+            case KAFKA_PUBLISH_ERROR -> PayoutFailureReason.KAFKA_PUBLISH_ERROR;
+            case INTERNAL_ERROR -> PayoutFailureReason.INTERNAL_ERROR;
+        };
     }
 
     private void validateSellerSettlementPayoutResultEvent(EventEnvelope<SellerSettlementPayoutResultMessage> event) {

@@ -2,37 +2,40 @@ package com.goods.notification.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.goods.notification.application.dto.NotificationResult;
 import com.goods.notification.application.monitoring.NotificationMetricsRecorder;
+import com.goods.notification.application.port.NotificationPushPort;
+import com.goods.notification.application.port.NotificationSubscriber;
 import com.goods.notification.domain.entity.Notification;
 import com.goods.notification.domain.enumtype.NotificationStatus;
 import com.goods.notification.domain.enumtype.NotificationType;
-import com.goods.notification.infrastructure.repository.NotificationJpaRepository;
-import com.goods.notification.infrastructure.sse.NotificationSseEmitterRegistry;
-import com.goods.notification.presentation.dto.NotificationResponse;
+import com.goods.notification.domain.repository.NotificationRepository;
+import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationPushServiceTest {
 
     @Mock
-    private NotificationJpaRepository notificationJpaRepository;
+    private NotificationRepository notificationRepository;
 
     @Mock
-    private NotificationSseEmitterRegistry emitterRegistry;
+    private NotificationPushPort notificationPushPort;
 
     @Mock
-    private SseEmitter emitter;
+    private NotificationSubscriber subscriber;
 
     @Mock
     private NotificationMetricsRecorder notificationMetricsRecorder;
@@ -42,98 +45,91 @@ class NotificationPushServiceTest {
     @BeforeEach
     void setUp() {
         notificationPushService = new NotificationPushService(
-                notificationJpaRepository,
-                emitterRegistry,
+                notificationRepository,
+                notificationPushPort,
                 notificationMetricsRecorder
         );
     }
 
-    @Test
-    void push_updatesStatusToPushedWhenEmitterExists() throws Exception {
-        UUID notificationId = UUID.randomUUID();
-        UUID memberId = UUID.randomUUID();
-        Notification notification = Notification.create(
-                notificationId,
+    private Notification notificationIn(NotificationStatus status) {
+        return Notification.create(
+                UUID.randomUUID(),
                 UUID.randomUUID(),
                 "trace-id",
-                memberId,
+                UUID.randomUUID(),
                 NotificationType.BUYER_SIGNUP_COMPLETED,
                 "Welcome",
                 "Hello",
                 null,
                 null,
-                NotificationStatus.STORED,
+                status,
                 LocalDateTime.of(2026, 4, 16, 10, 0, 0)
         );
-        NotificationResponse response = NotificationResponse.from(notification);
+    }
 
-        when(emitterRegistry.find(memberId)).thenReturn(java.util.Optional.of(emitter));
-        when(notificationJpaRepository.findById(notificationId)).thenReturn(java.util.Optional.of(notification));
+    @Test
+    void 접속_중인_회원에게_보내면_알림이_PUSHED_상태가_된다() throws Exception {
+        // given
+        Notification notification = notificationIn(NotificationStatus.STORED);
+        NotificationResult result = NotificationResult.from(notification);
+        when(notificationRepository.findById(notification.getNotificationId())).thenReturn(Optional.of(notification));
+        when(notificationPushPort.findSubscriber(notification.getMemberId())).thenReturn(Optional.of(subscriber));
 
-        notificationPushService.push(response);
+        // when
+        notificationPushService.push(result);
 
-        verify(emitter).send(any(SseEmitter.SseEventBuilder.class));
-        verify(notificationMetricsRecorder).recordPushAttempt(NotificationType.BUYER_SIGNUP_COMPLETED);
+        // then
+        verify(subscriber).send(result);
         verify(notificationMetricsRecorder).recordPushSuccess(NotificationType.BUYER_SIGNUP_COMPLETED);
         assertThat(notification.getStatus()).isEqualTo(NotificationStatus.PUSHED);
     }
 
     @Test
-    void push_doesNothingWhenEmitterMissing() {
-        UUID notificationId = UUID.randomUUID();
-        UUID memberId = UUID.randomUUID();
-        Notification notification = Notification.create(
-                notificationId,
-                UUID.randomUUID(),
-                "trace-id",
-                memberId,
-                NotificationType.BUYER_SIGNUP_COMPLETED,
-                "Welcome",
-                "Hello",
-                null,
-                null,
-                NotificationStatus.STORED,
-                LocalDateTime.of(2026, 4, 16, 10, 0, 0)
-        );
-        NotificationResponse response = NotificationResponse.from(notification);
+    void 접속하지_않은_회원의_알림은_STORED_상태로_남는다() {
+        // given
+        Notification notification = notificationIn(NotificationStatus.STORED);
+        when(notificationRepository.findById(notification.getNotificationId())).thenReturn(Optional.of(notification));
+        when(notificationPushPort.findSubscriber(notification.getMemberId())).thenReturn(Optional.empty());
 
-        when(notificationJpaRepository.findById(notificationId)).thenReturn(java.util.Optional.of(notification));
-        when(emitterRegistry.find(memberId)).thenReturn(java.util.Optional.empty());
+        // when
+        notificationPushService.push(NotificationResult.from(notification));
 
-        notificationPushService.push(response);
-
-        verify(notificationMetricsRecorder).recordPushAttempt(NotificationType.BUYER_SIGNUP_COMPLETED);
+        // then
         verify(notificationMetricsRecorder).recordEmitterMissing(NotificationType.BUYER_SIGNUP_COMPLETED);
         assertThat(notification.getStatus()).isEqualTo(NotificationStatus.STORED);
     }
 
     @Test
-    void push_skipsWhenNotificationAlreadyPushed() {
-        UUID notificationId = UUID.randomUUID();
-        UUID memberId = UUID.randomUUID();
-        Notification notification = Notification.create(
-                notificationId,
-                UUID.randomUUID(),
-                "trace-id",
-                memberId,
-                NotificationType.BUYER_SIGNUP_COMPLETED,
-                "Welcome",
-                "Hello",
-                null,
-                null,
-                NotificationStatus.PUSHED,
-                LocalDateTime.of(2026, 4, 16, 10, 0, 0)
-        );
-        NotificationResponse response = NotificationResponse.from(notification);
+    void 전송에_실패하면_알림이_FAILED_상태가_되고_연결을_끊는다() throws Exception {
+        // given
+        Notification notification = notificationIn(NotificationStatus.STORED);
+        NotificationResult result = NotificationResult.from(notification);
+        IOException sendFailure = new IOException("broken pipe");
+        when(notificationRepository.findById(notification.getNotificationId())).thenReturn(Optional.of(notification));
+        when(notificationPushPort.findSubscriber(notification.getMemberId())).thenReturn(Optional.of(subscriber));
+        doThrow(sendFailure).when(subscriber).send(result);
 
-        when(notificationJpaRepository.findById(notificationId)).thenReturn(java.util.Optional.of(notification));
+        // when
+        notificationPushService.push(result);
 
-        notificationPushService.push(response);
+        // then
+        assertThat(notification.getStatus()).isEqualTo(NotificationStatus.FAILED);
+        verify(subscriber).disconnect(sendFailure);
+    }
 
-        verify(notificationMetricsRecorder).recordPushAttempt(NotificationType.BUYER_SIGNUP_COMPLETED);
+    @Test
+    void 이미_PUSHED인_알림은_다시_보내지_않는다() {
+        // given
+        Notification notification = notificationIn(NotificationStatus.PUSHED);
+        when(notificationRepository.findById(notification.getNotificationId())).thenReturn(Optional.of(notification));
+
+        // when
+        notificationPushService.push(NotificationResult.from(notification));
+
+        // then
         verify(notificationMetricsRecorder).recordPushSkippedAlreadyPushed(NotificationType.BUYER_SIGNUP_COMPLETED);
-        verify(emitterRegistry, never()).find(memberId);
-        verify(notificationJpaRepository, never()).saveAndFlush(any());
+        verify(notificationPushPort, never()).findSubscriber(any());
+        verify(notificationRepository, never()).saveAndFlush(any());
         assertThat(notification.getStatus()).isEqualTo(NotificationStatus.PUSHED);
     }
 }
