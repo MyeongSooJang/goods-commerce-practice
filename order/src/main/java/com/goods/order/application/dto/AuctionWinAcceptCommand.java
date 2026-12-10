@@ -1,11 +1,12 @@
-package com.goods.order.presentation.dto.request;
+package com.goods.order.application.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-public record AuctionWinAcceptRequest(
+/** 낙찰 주문 수락 입력. Controller가 요청 본문으로 그대로 받는다. */
+public record AuctionWinAcceptCommand(
 
         @NotNull(message = "주문 ID를 입력해주세요.")
         UUID orderId,

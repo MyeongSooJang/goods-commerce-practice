@@ -1,13 +1,13 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.OrderDetailResult;
+import com.goods.order.application.dto.OrderListItemResult;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderType;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
-import com.goods.order.presentation.dto.response.OrderDetailResponse;
-import com.goods.order.presentation.dto.response.OrderSummaryResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -44,8 +44,8 @@ class OrderSearchServiceTest {
     private OrderSearchService orderSearchService;
 
     @Test
-    @DisplayName("회원 ID로 주문 목록을 조회하면 OrderSummaryResponse 페이지로 반환한다")
-    void findByMemberId_success() {
+    @DisplayName("회원 ID로 주문 목록을 조회하면 주문마다 목록 항목 하나로 바꾼 페이지를 반환한다")
+    void 회원_주문_목록을_조회하면_주문마다_목록_항목_하나를_반환한다() {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
@@ -56,36 +56,32 @@ class OrderSearchServiceTest {
 
         when(orderRepository.findByBuyerIdAndOrderType(memberId, null, null, DEFAULT_FROM, DEFAULT_TO, pageable)).thenReturn(orderPage);
 
-        Page<OrderSummaryResponse> result = orderSearchService.findByMemberId(memberId, null, null, null, null, pageable);
+        Page<OrderListItemResult> result = orderSearchService.findByMemberId(memberId, null, null, null, null, pageable);
 
         assertThat(result).isNotNull();
         assertThat(result.getContent()).hasSize(2);
         assertThat(result.getTotalElements()).isEqualTo(2);
-
-        verify(orderRepository).findByBuyerIdAndOrderType(memberId, null, null, DEFAULT_FROM, DEFAULT_TO, pageable);
     }
 
     @Test
     @DisplayName("회원 주문 목록이 없으면 빈 페이지를 반환한다")
-    void findByMemberId_empty() {
+    void 회원_주문이_없으면_빈_페이지를_반환한다() {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
         when(orderRepository.findByBuyerIdAndOrderType(memberId, null, null, DEFAULT_FROM, DEFAULT_TO, pageable))
                 .thenReturn(Page.empty(pageable));
 
-        Page<OrderSummaryResponse> result = orderSearchService.findByMemberId(memberId, null, null, null, null, pageable);
+        Page<OrderListItemResult> result = orderSearchService.findByMemberId(memberId, null, null, null, null, pageable);
 
         assertThat(result).isNotNull();
         assertThat(result.getContent()).isEmpty();
         assertThat(result.getTotalElements()).isZero();
-
-        verify(orderRepository).findByBuyerIdAndOrderType(memberId, null, null, DEFAULT_FROM, DEFAULT_TO, pageable);
     }
 
     @Test
     @DisplayName("orderType 필터로 조회하면 해당 타입의 주문만 반환한다")
-    void findByMemberId_withOrderTypeFilter() {
+    void 주문_유형을_지정하면_그_유형으로_조회한_주문만_반환한다() {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
@@ -94,15 +90,14 @@ class OrderSearchServiceTest {
 
         when(orderRepository.findByBuyerIdAndOrderType(memberId, OrderType.AUCTION, null, DEFAULT_FROM, DEFAULT_TO, pageable)).thenReturn(orderPage);
 
-        Page<OrderSummaryResponse> result = orderSearchService.findByMemberId(memberId, OrderType.AUCTION, null, null, null, pageable);
+        Page<OrderListItemResult> result = orderSearchService.findByMemberId(memberId, OrderType.AUCTION, null, null, null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
-        verify(orderRepository).findByBuyerIdAndOrderType(memberId, OrderType.AUCTION, null, DEFAULT_FROM, DEFAULT_TO, pageable);
     }
 
     @Test
     @DisplayName("keyword로 검색하면 해당 상품명을 포함한 주문만 반환한다")
-    void findByMemberId_withKeyword() {
+    void 검색어를_지정하면_그_검색어로_조회한_주문만_반환한다() {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
@@ -111,10 +106,9 @@ class OrderSearchServiceTest {
 
         when(orderRepository.findByBuyerIdAndOrderType(memberId, null, "닭갈비", DEFAULT_FROM, DEFAULT_TO, pageable)).thenReturn(orderPage);
 
-        Page<OrderSummaryResponse> result = orderSearchService.findByMemberId(memberId, null, "닭갈비", null, null, pageable);
+        Page<OrderListItemResult> result = orderSearchService.findByMemberId(memberId, null, "닭갈비", null, null, pageable);
 
         assertThat(result.getContent()).hasSize(1);
-        verify(orderRepository).findByBuyerIdAndOrderType(memberId, null, "닭갈비", DEFAULT_FROM, DEFAULT_TO, pageable);
     }
 
     @Nested
@@ -123,7 +117,7 @@ class OrderSearchServiceTest {
 
         @Test
         @DisplayName("주문이 존재하면 상세 정보를 반환한다")
-        void getOrderDetail_success() {
+        void 본인_주문이_있으면_그_주문의_상세를_반환한다() {
             UUID orderId = UUID.randomUUID();
             UUID memberId = UUID.randomUUID();
 
@@ -131,14 +125,13 @@ class OrderSearchServiceTest {
 
             when(orderRepository.findByOrderIdAndBuyerId(orderId, memberId))
                     .thenReturn(Optional.of(order));
-
+            when(order.getOrderId()).thenReturn(orderId);
             when(order.getItems()).thenReturn(List.of());
 
-            OrderDetailResponse result = orderSearchService.getOrderDetail(orderId, memberId);
+            OrderDetailResult result = orderSearchService.getOrderDetail(orderId, memberId);
 
-            assertThat(result).isNotNull();
-            verify(orderRepository).findByOrderIdAndBuyerId(orderId, memberId);
-            verify(order).getItems();
+            assertThat(result.orderId()).isEqualTo(orderId);
+            assertThat(result.items()).isEmpty();
         }
 
         @Test

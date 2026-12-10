@@ -1,9 +1,9 @@
 package com.goods.order.presentation.controller;
 
+import com.goods.order.application.dto.DeliveryStatusCountResult;
 import com.goods.order.application.service.DeliverySellerService;
 import com.goods.order.application.service.OrderSearchService;
 import com.goods.order.presentation.dto.response.ApiResponse;
-import com.goods.order.presentation.dto.response.DeliveryStatusCountResponse;
 import com.goods.order.presentation.dto.response.MemberOrderWithdrawalSummaryResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,11 +25,12 @@ public class OrderInternalController {
     public ResponseEntity<ApiResponse<MemberOrderWithdrawalSummaryResponse>> getMemberWithdrawalSummary(
             @PathVariable UUID memberId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(orderSearchService.getWithdrawalSummary(memberId)));
+        boolean hasActiveOrder = orderSearchService.hasActiveOrder(memberId);
+        return ResponseEntity.ok(ApiResponse.success(new MemberOrderWithdrawalSummaryResponse(hasActiveOrder)));
     }
 
     @GetMapping("/deliveries/sellers/{sellerId}/status-counts")
-    public ResponseEntity<ApiResponse<DeliveryStatusCountResponse>> getSellerDeliveryStatusCounts(
+    public ResponseEntity<ApiResponse<DeliveryStatusCountResult>> getSellerDeliveryStatusCounts(
             @PathVariable UUID sellerId
     ) {
         return ResponseEntity.ok(ApiResponse.success(deliverySellerService.getStatusCounts(sellerId)));

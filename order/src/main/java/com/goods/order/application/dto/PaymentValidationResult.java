@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
@@ -7,12 +7,12 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-public record PaymentValidationResponse(
+public record PaymentValidationResult(
         BigDecimal totalAmount,
         List<OrderLine> items
 ) {
-    public static PaymentValidationResponse from(Order order) {
-        return new PaymentValidationResponse(
+    public static PaymentValidationResult from(Order order) {
+        return new PaymentValidationResult(
                 order.getTotalPrice(),
                 order.getItems().stream()
                         .map(OrderLine::from)

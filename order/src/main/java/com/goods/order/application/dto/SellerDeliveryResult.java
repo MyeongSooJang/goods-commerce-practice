@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
@@ -8,7 +8,7 @@ import com.goods.order.domain.enumtype.DeliveryStatus;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record SellerDeliveryResponse(
+public record SellerDeliveryResult(
         UUID deliveryId,
         UUID orderId,
         String orderNumber,
@@ -27,10 +27,10 @@ public record SellerDeliveryResponse(
         LocalDateTime deliveredAt,
         LocalDateTime createdAt
 ) {
-    public static SellerDeliveryResponse from(Delivery delivery, String courierName) {
+    public static SellerDeliveryResult from(Delivery delivery, String courierName) {
         OrderItem item = delivery.getOrderItem();
         Order order = item.getOrder();
-        return new SellerDeliveryResponse(
+        return new SellerDeliveryResult(
                 delivery.getDeliveryId(),
                 order.getOrderId(),
                 order.getOrderNumber(),

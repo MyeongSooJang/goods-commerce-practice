@@ -1,5 +1,8 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.ReturnInspectCommand;
+import com.goods.order.application.dto.ReturnInspectResult;
+import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.application.port.dto.response.PaymentRefundResult;
 import com.goods.order.application.processor.PaymentProcessor;
 import com.goods.order.common.exception.CustomException;
@@ -8,25 +11,17 @@ import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
-import com.goods.order.domain.entity.OutboxEvent;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.PaymentStatus;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import com.goods.order.domain.repository.DeliveryRepository;
-import com.goods.order.domain.repository.OutboxRepository;
 import com.goods.order.domain.repository.ReturnRequestRepository;
-import com.goods.order.infrastructure.kafka.KafkaTopics;
-import com.goods.order.infrastructure.kafka.event.OrderCanceledEvent;
-import com.goods.order.infrastructure.kafka.event.OrderReturnCompletedEvent;
-import com.goods.order.presentation.dto.request.ReturnInspectRequest;
-import com.goods.order.presentation.dto.response.ReturnInspectResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -42,12 +37,11 @@ public class ReturnInspectService {
     private final ReturnRequestRepository returnRequestRepository;
     private final DeliveryRepository deliveryRepository;
     private final PaymentProcessor paymentProcessor;
-    private final OutboxRepository outboxRepository;
-    private final ObjectMapper objectMapper;
+    private final OrderEventPort orderEventPort;
 
     @Transactional
-    public ReturnInspectResponse inspect(UUID returnRequestId, UUID sellerMemberId, ReturnInspectRequest request) {
-        validateRequest(request);
+    public ReturnInspectResult inspect(UUID returnRequestId, UUID sellerMemberId, ReturnInspectCommand command) {
+        validateRequest(command);
 
         ReturnRequest returnRequest = returnRequestRepository.findById(returnRequestId)
                 .orElseThrow(() -> new CustomException(ErrorCode.RETURN_REQUEST_NOT_FOUND));
@@ -55,18 +49,18 @@ public class ReturnInspectService {
         validateSellerAuthority(returnRequest, sellerMemberId);
         validateInspectable(returnRequest);
 
-        if (request.inspectionResult() == InspectionResult.PASS) {
-            return processPass(returnRequest, request);
+        if (command.inspectionResult() == InspectionResult.PASS) {
+            return processPass(returnRequest, command);
         }
-        return processFail(returnRequest, request);
+        return processFail(returnRequest, command);
     }
 
-    private void validateRequest(ReturnInspectRequest request) {
-        if (request.inspectionResult() == InspectionResult.PASS && request.responsibilityType() == null) {
+    private void validateRequest(ReturnInspectCommand command) {
+        if (command.inspectionResult() == InspectionResult.PASS && command.responsibilityType() == null) {
             throw new CustomException(ErrorCode.INVALID_INSPECTION_REQUEST);
         }
-        if (request.inspectionResult() == InspectionResult.FAIL
-                && (request.rejectReason() == null || request.rejectReason().isBlank())) {
+        if (command.inspectionResult() == InspectionResult.FAIL
+                && (command.rejectReason() == null || command.rejectReason().isBlank())) {
             throw new CustomException(ErrorCode.INVALID_INSPECTION_REQUEST);
         }
     }
@@ -83,12 +77,12 @@ public class ReturnInspectService {
         }
     }
 
-    private ReturnInspectResponse processPass(ReturnRequest returnRequest, ReturnInspectRequest request) {
+    private ReturnInspectResult processPass(ReturnRequest returnRequest, ReturnInspectCommand command) {
         Claim claim = returnRequest.getClaim();
         OrderItem orderItem = returnRequest.getOrderItem();
         Order order = orderItem.getOrder();
 
-        claim.assignResponsibility(request.responsibilityType());
+        claim.assignResponsibility(command.responsibilityType());
 
         PaymentRefundResult refundResult = paymentProcessor.sellerRefund(
                 order,
@@ -108,10 +102,10 @@ public class ReturnInspectService {
         returnRequest.complete();
         claim.complete();
 
-        publishReturnCompletedEvent(order, returnRequest, orderItem, refundResult.refundedAmount());
-        publishCanceledEventForReturn(order, orderItem, refundResult);
+        orderEventPort.announceReturnCompleted(order, returnRequest, orderItem, refundResult.refundedAmount());
+        orderEventPort.announceOrderCanceled(order, List.of(orderItem), refundResult.canceledAt());
 
-        return new ReturnInspectResponse(
+        return new ReturnInspectResult(
                 returnRequest.getReturnRequestId(),
                 returnRequest.getStatus(),
                 InspectionResult.PASS,
@@ -120,23 +114,23 @@ public class ReturnInspectService {
         );
     }
 
-    private ReturnInspectResponse processFail(ReturnRequest returnRequest, ReturnInspectRequest request) {
+    private ReturnInspectResult processFail(ReturnRequest returnRequest, ReturnInspectCommand command) {
         Claim claim = returnRequest.getClaim();
         OrderItem orderItem = returnRequest.getOrderItem();
 
-        if (request.responsibilityType() != null) {
-            claim.assignResponsibility(request.responsibilityType());
+        if (command.responsibilityType() != null) {
+            claim.assignResponsibility(command.responsibilityType());
         }
 
         returnRequest.completeInspection(InspectionResult.FAIL);
-        returnRequest.fail(request.rejectReason());
-        claim.reject(request.rejectReason());
+        returnRequest.fail(command.rejectReason());
+        claim.reject(command.rejectReason());
 
         if (orderItem.getStatus() == OrderItemStatus.RETURN_REQUESTED) {
             orderItem.cancelReturn();
         }
 
-        return new ReturnInspectResponse(
+        return new ReturnInspectResult(
                 returnRequest.getReturnRequestId(),
                 returnRequest.getStatus(),
                 InspectionResult.FAIL,
@@ -153,41 +147,5 @@ public class ReturnInspectService {
 
     private boolean isCanceled(OrderItem item) {
         return item.getStatus() == OrderItemStatus.CANCELED;
-    }
-
-    private void publishCanceledEventForReturn(Order order, OrderItem orderItem, PaymentRefundResult refundResult) {
-        try {
-            String payload = objectMapper.writeValueAsString(
-                    OrderCanceledEvent.envelopeOf(order, List.of(orderItem), refundResult.canceledAt())
-            );
-            outboxRepository.save(OutboxEvent.create(
-                    KafkaTopics.ORDER_CANCELED,
-                    order.getOrderId().toString(),
-                    payload
-            ));
-        } catch (Exception e) {
-            log.error("반품 완료 재고 복원 이벤트 저장 실패. orderId={}", order.getOrderId(), e);
-        }
-    }
-
-    private void publishReturnCompletedEvent(
-            Order order,
-            ReturnRequest returnRequest,
-            OrderItem orderItem,
-            BigDecimal refundedAmount
-    ) {
-        try {
-            String payload = objectMapper.writeValueAsString(
-                    OrderReturnCompletedEvent.envelopeOf(order, returnRequest, orderItem, refundedAmount)
-            );
-            outboxRepository.save(OutboxEvent.create(
-                    KafkaTopics.ORDER_RETURN_COMPLETED,
-                    order.getOrderId().toString(),
-                    payload
-            ));
-        } catch (Exception e) {
-            log.error("OrderReturnCompletedEvent Outbox 저장 실패. orderId={}, returnRequestId={}",
-                    order.getOrderId(), returnRequest.getReturnRequestId(), e);
-        }
     }
 }

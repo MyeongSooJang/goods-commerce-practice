@@ -1,11 +1,11 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.DeliveryTrackingResult;
 import com.goods.order.application.port.TrackingPort;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.repository.DeliveryRepository;
-import com.goods.order.presentation.dto.response.DeliveryTrackingResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +20,7 @@ public class DeliveryTrackingService {
     private final TrackingPort trackingPort;
     private final DeliveryRepository deliveryRepository;
 
-    public DeliveryTrackingResponse getTrackingInfo(UUID deliveryId, UUID memberId) {
+    public DeliveryTrackingResult getTrackingInfo(UUID deliveryId, UUID memberId) {
         Delivery delivery = deliveryRepository.findByDeliveryIdAndBuyerId(deliveryId, memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DELIVERY_NOT_FOUND));
 

@@ -1,11 +1,11 @@
-package com.goods.order.presentation.dto.request;
+package com.goods.order.application.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-public record ClaimItemRequest(
+public record ClaimItemCommand(
         @NotNull(message = "주문 상품 ID를 입력해주세요.")
         UUID orderItemId,
 

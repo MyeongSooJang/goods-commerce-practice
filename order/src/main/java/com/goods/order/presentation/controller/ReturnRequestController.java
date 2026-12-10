@@ -1,12 +1,12 @@
 package com.goods.order.presentation.controller;
 
+import com.goods.order.application.dto.ReturnInspectCommand;
+import com.goods.order.application.dto.ReturnInspectResult;
+import com.goods.order.application.dto.ReturnRequestListItemResult;
 import com.goods.order.application.service.ReturnInspectService;
 import com.goods.order.application.service.ReturnRequestSearchService;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
-import com.goods.order.presentation.dto.request.ReturnInspectRequest;
 import com.goods.order.presentation.dto.response.ApiResponse;
-import com.goods.order.presentation.dto.response.ReturnInspectResponse;
-import com.goods.order.presentation.dto.response.ReturnRequestSummaryResponse;
 import com.goods.common.security.auth.annotation.CurrentMember;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
 import jakarta.validation.Valid;
@@ -34,25 +34,25 @@ public class ReturnRequestController {
     private final ReturnRequestSearchService returnRequestSearchService;
 
     @GetMapping("/seller")
-    public ResponseEntity<ApiResponse<Page<ReturnRequestSummaryResponse>>> findForSeller(
+    public ResponseEntity<ApiResponse<Page<ReturnRequestListItemResult>>> findForSeller(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @RequestParam(required = false) ReturnRequestStatus status,
             @ParameterObject Pageable pageable
     ) {
         UUID sellerMemberId = authenticatedMember.memberId();
-        Page<ReturnRequestSummaryResponse> response =
+        Page<ReturnRequestListItemResult> response =
                 returnRequestSearchService.findForSeller(sellerMemberId, status, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @PostMapping("/{returnRequestId}/inspect")
-    public ResponseEntity<ApiResponse<ReturnInspectResponse>> inspect(
+    public ResponseEntity<ApiResponse<ReturnInspectResult>> inspect(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable UUID returnRequestId,
-            @Valid @RequestBody ReturnInspectRequest request
+            @Valid @RequestBody ReturnInspectCommand command
     ) {
         UUID sellerMemberId = authenticatedMember.memberId();
-        ReturnInspectResponse response = returnInspectService.inspect(returnRequestId, sellerMemberId, request);
+        ReturnInspectResult response = returnInspectService.inspect(returnRequestId, sellerMemberId, command);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

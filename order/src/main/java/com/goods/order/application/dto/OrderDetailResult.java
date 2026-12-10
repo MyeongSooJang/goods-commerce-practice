@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderItemStatus;
@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
-public record OrderDetailResponse(
+public record OrderDetailResult(
         UUID orderId,
         String orderNumber,
         BigDecimal totalPrice,
@@ -22,16 +22,16 @@ public record OrderDetailResponse(
         Integer itemCount,
         OrderStatus status,
         boolean hasOngoingReturn,
-        List<OrderItemDetailResponse> items
+        List<OrderItemDetailResult> items
 ) {
 
-    public static OrderDetailResponse from(
+    public static OrderDetailResult from(
             Order order,
-            List<OrderItemDetailResponse> items
+            List<OrderItemDetailResult> items
     ) {
         boolean hasOngoingReturn = items.stream()
                 .anyMatch(item -> item.status() == OrderItemStatus.RETURN_REQUESTED);
-        return new OrderDetailResponse(
+        return new OrderDetailResult(
                 order.getOrderId(),
                 order.getOrderNumber(),
                 order.getTotalPrice(),

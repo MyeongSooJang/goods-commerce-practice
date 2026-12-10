@@ -1,12 +1,12 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.DeliveryStatusCountResult;
+import com.goods.order.application.dto.SellerDeliveryResult;
 import com.goods.order.domain.entity.CourierCompany;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.enumtype.DeliveryStatus;
 import com.goods.order.domain.repository.CourierRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
-import com.goods.order.presentation.dto.response.DeliveryStatusCountResponse;
-import com.goods.order.presentation.dto.response.SellerDeliveryResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,7 +29,7 @@ public class DeliverySellerService {
     private final CourierRepository courierRepository;
 
     @Transactional(readOnly = true)
-    public Page<SellerDeliveryResponse> getDeliveries(
+    public Page<SellerDeliveryResult> getDeliveries(
             UUID sellerId,
             DeliveryStatus status,
             String orderNumber,
@@ -68,7 +68,7 @@ public class DeliverySellerService {
                 : courierRepository.findNamesByCode(codes);
 
         return page.map(delivery ->
-                SellerDeliveryResponse.from(
+                SellerDeliveryResult.from(
                         delivery,
                         delivery.getCourierCode() == null ? null : courierNames.get(delivery.getCourierCode())
                 )
@@ -76,9 +76,9 @@ public class DeliverySellerService {
     }
 
     @Transactional(readOnly = true)
-    public DeliveryStatusCountResponse getStatusCounts(UUID sellerId) {
+    public DeliveryStatusCountResult getStatusCounts(UUID sellerId) {
         Map<DeliveryStatus, Long> map = deliveryRepository.countByStatus(sellerId);
-        return new DeliveryStatusCountResponse(
+        return new DeliveryStatusCountResult(
                 map.getOrDefault(DeliveryStatus.PREPARING, 0L),
                 map.getOrDefault(DeliveryStatus.SHIPPED, 0L),
                 map.getOrDefault(DeliveryStatus.DELIVERED, 0L)

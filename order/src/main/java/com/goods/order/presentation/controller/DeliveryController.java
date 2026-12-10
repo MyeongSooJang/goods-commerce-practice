@@ -1,14 +1,14 @@
 package com.goods.order.presentation.controller;
 
+import com.goods.order.application.dto.DeliveryShipResult;
+import com.goods.order.application.dto.DeliveryStatusCountResult;
+import com.goods.order.application.dto.DeliveryTrackingResult;
+import com.goods.order.application.dto.SellerDeliveryResult;
 import com.goods.order.application.service.DeliverySellerService;
 import com.goods.order.application.service.DeliveryShipService;
 import com.goods.order.application.service.DeliveryTrackingService;
 import com.goods.order.presentation.dto.request.DeliveryShipRequest;
 import com.goods.order.presentation.dto.response.ApiResponse;
-import com.goods.order.presentation.dto.response.DeliveryShipResponse;
-import com.goods.order.presentation.dto.response.DeliveryStatusCountResponse;
-import com.goods.order.presentation.dto.response.DeliveryTrackingResponse;
-import com.goods.order.presentation.dto.response.SellerDeliveryResponse;
 import com.goods.common.security.auth.annotation.CurrentMember;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
 import jakarta.validation.Valid;
@@ -41,7 +41,7 @@ public class DeliveryController {
     private final DeliverySellerService deliverySellerService;
 
     @GetMapping("/{deliveryId}/tracking")
-    public ResponseEntity<ApiResponse<DeliveryTrackingResponse>> getTrackingInfo(
+    public ResponseEntity<ApiResponse<DeliveryTrackingResult>> getTrackingInfo(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable UUID deliveryId
     ) {
@@ -50,7 +50,7 @@ public class DeliveryController {
     }
 
     @GetMapping("/seller")
-    public ResponseEntity<ApiResponse<Page<SellerDeliveryResponse>>> getDeliveries(
+    public ResponseEntity<ApiResponse<Page<SellerDeliveryResult>>> getDeliveries(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @RequestParam(required = false) DeliveryStatus status,
             @RequestParam(required = false) String orderNumber,
@@ -70,7 +70,7 @@ public class DeliveryController {
     }
 
     @GetMapping("/seller/counts")
-    public ResponseEntity<ApiResponse<DeliveryStatusCountResponse>> getStatusCounts(
+    public ResponseEntity<ApiResponse<DeliveryStatusCountResult>> getStatusCounts(
             @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         UUID sellerId = authenticatedMember.memberId();
@@ -78,13 +78,13 @@ public class DeliveryController {
     }
 
     @PostMapping("/{deliveryId}/ship")
-    public ResponseEntity<ApiResponse<DeliveryShipResponse>> ship(
+    public ResponseEntity<ApiResponse<DeliveryShipResult>> ship(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable UUID deliveryId,
             @Valid @RequestBody DeliveryShipRequest request
     ) {
         UUID sellerId = authenticatedMember.memberId();
-        DeliveryShipResponse response = deliveryShipService.startShip(deliveryId, sellerId, request);
+        DeliveryShipResult response = deliveryShipService.startShip(deliveryId, sellerId, request.courier(), request.invoiceNumber());
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

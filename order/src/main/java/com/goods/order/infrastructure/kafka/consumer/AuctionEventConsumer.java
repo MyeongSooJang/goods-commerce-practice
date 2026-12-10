@@ -1,5 +1,6 @@
 package com.goods.order.infrastructure.kafka.consumer;
 
+import com.goods.order.application.dto.AuctionOrderCreateCommand;
 import com.goods.order.application.service.OrderAuctionCreateService;
 import com.goods.order.infrastructure.kafka.KafkaTopics;
 import com.goods.order.infrastructure.kafka.event.AuctionWonEvent;
@@ -20,11 +21,24 @@ public class AuctionEventConsumer {
     public void consume(EventEnvelope<AuctionWonEvent> envelope) {
         log.info("auction.won 이벤트 수신. auctionId={}, winnerId={}", envelope.aggregateId(), envelope.recipientId());
         try {
-            orderAuctionCreateService.createFromAuctionWon(envelope.aggregateId(), envelope.recipientId(), envelope.payload());
+            orderAuctionCreateService.createFromAuctionWon(toCommand(envelope));
         } catch (Exception e) {
             log.error("auction.won 처리 실패. auctionId={}, winnerId={}, payload={}",
                     envelope.aggregateId(), envelope.recipientId(), envelope.payload(), e);
             throw e;
         }
+    }
+
+    private AuctionOrderCreateCommand toCommand(EventEnvelope<AuctionWonEvent> envelope) {
+        AuctionWonEvent event = envelope.payload();
+        return new AuctionOrderCreateCommand(
+                envelope.aggregateId(),
+                envelope.recipientId(),
+                event.productId(),
+                event.sellerId(),
+                event.auctionTitle(),
+                event.thumbnailKey(),
+                event.orderPrice()
+        );
     }
 }

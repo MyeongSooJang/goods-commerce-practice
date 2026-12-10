@@ -6,7 +6,7 @@ import com.goods.order.application.port.dto.response.ProductInfo;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.ProductOrderStatus;
-import com.goods.order.presentation.dto.request.OrderCreateRequest;
+import com.goods.order.application.dto.OrderCreateCommand;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -43,8 +43,8 @@ public class ProductProcessor {
                 .collect(Collectors.toMap(ProductInfo::productId, p -> p));
     }
 
-    public void validateStatus(Map<UUID, ProductInfo> productMap, OrderCreateRequest request) {
-        request.orderItemRequest().forEach(item -> {
+    public void validateStatus(Map<UUID, ProductInfo> productMap, OrderCreateCommand command) {
+        command.orderItemRequest().forEach(item -> {
             ProductInfo product = productMap.get(item.productId());
             ProductOrderStatus status = product.productOrderStatus();
 

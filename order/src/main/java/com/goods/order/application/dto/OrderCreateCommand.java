@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.request;
+package com.goods.order.application.dto;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -6,7 +6,8 @@ import jakarta.validation.constraints.NotEmpty;
 
 import java.util.List;
 
-public record OrderCreateRequest(
+/** 일반 주문 생성 입력. Controller가 요청 본문으로 그대로 받는다. */
+public record OrderCreateCommand(
 
         @NotBlank(message = "주소를 입력해주세요.")
         String address,
@@ -25,6 +26,6 @@ public record OrderCreateRequest(
 
         @NotEmpty(message = "주문 상품은 최소 1개 이상이어야 합니다.")
         @Valid
-        List<OrderItemCreateRequest> orderItemRequest
+        List<OrderItemCreateCommand> orderItemRequest
 ) {
 }

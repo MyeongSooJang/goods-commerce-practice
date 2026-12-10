@@ -1,10 +1,10 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record OrderCancelResponse(
+public record OrderCancelResult(
         UUID orderId,
         BigDecimal refundedAmount,
         int canceledItemCount,

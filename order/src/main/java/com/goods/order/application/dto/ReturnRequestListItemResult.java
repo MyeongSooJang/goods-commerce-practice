@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.OrderItem;
@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record ReturnRequestSummaryResponse(
+public record ReturnRequestListItemResult(
         UUID returnRequestId,
         UUID orderId,
         UUID orderItemId,
@@ -31,7 +31,7 @@ public record ReturnRequestSummaryResponse(
         String rejectReason
 ) {
 
-    public static ReturnRequestSummaryResponse from(ReturnRequest returnRequest) {
+    public static ReturnRequestListItemResult from(ReturnRequest returnRequest) {
         OrderItem item = returnRequest.getOrderItem();
         Claim claim = returnRequest.getClaim();
         BigDecimal refundable = item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(item.getQuantity()));
@@ -39,7 +39,7 @@ public record ReturnRequestSummaryResponse(
         boolean isCompleted = returnRequest.getStatus() == ReturnRequestStatus.COMPLETED;
         boolean isFailed = returnRequest.getStatus() == ReturnRequestStatus.FAILED;
 
-        return new ReturnRequestSummaryResponse(
+        return new ReturnRequestListItemResult(
                 returnRequest.getReturnRequestId(),
                 item.getOrder().getOrderId(),
                 item.getOrderItemId(),

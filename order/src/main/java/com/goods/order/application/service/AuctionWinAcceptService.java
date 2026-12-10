@@ -1,23 +1,16 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.AuctionWinAcceptCommand;
+import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.application.processor.PaymentProcessor;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
-import com.goods.order.domain.entity.OutboxEvent;
 import com.goods.order.domain.repository.OrderRepository;
-import com.goods.order.domain.repository.OutboxRepository;
-import com.goods.order.infrastructure.kafka.KafkaTopics;
-import com.goods.order.infrastructure.kafka.OutboxEventSaver;
-import com.goods.order.infrastructure.kafka.event.OrderConfirmedEvent;
-import com.goods.order.infrastructure.kafka.event.PaymentFailedEvent;
-import com.goods.order.presentation.dto.request.AuctionWinAcceptRequest;
-import com.goods.order.presentation.dto.response.OrderCreateResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
 
 import java.util.UUID;
 
@@ -27,50 +20,48 @@ import java.util.UUID;
 public class AuctionWinAcceptService {
 
     private final OrderRepository orderRepository;
-    private final OutboxRepository outboxRepository;
-    private final OutboxEventSaver outboxEventSaver;
-    private final ObjectMapper objectMapper;
+    private final OrderEventPort orderEventPort;
     private final PaymentProcessor paymentProcessor;
     private final DeliveryCreateService deliveryCreateService;
 
     @Transactional
-    public OrderCreateResponse acceptWinByDeposit(UUID memberId, AuctionWinAcceptRequest request) {
-        Order order = findAndValidate(memberId, request.orderId());
+    public Order acceptWinByDeposit(UUID memberId, AuctionWinAcceptCommand command) {
+        Order order = findAndValidate(memberId, command.orderId());
 
         order.assignShippingInfo(
-                request.address(),
-                request.addressDetail(),
-                request.zipCode(),
-                request.receiver(),
-                request.receiverPhone()
+                command.address(),
+                command.addressDetail(),
+                command.zipCode(),
+                command.receiver(),
+                command.receiverPhone()
         );
 
         try {
             paymentProcessor.process(order);
         } catch (CustomException e) {
             log.warn("경매 결제 실패. orderId={}", order.getOrderId());
-            savePaymentFailedOutbox(order);
+            orderEventPort.announcePaymentFailed(order);
             throw e;
         }
 
         order.confirm();
         deliveryCreateService.create(order);
-        saveOrderConfirmedOutbox(order);
-        return OrderCreateResponse.from(order);
+        orderEventPort.announceOrderConfirmed(order);
+        return order;
     }
 
     @Transactional
-    public OrderCreateResponse acceptWinByPg(UUID memberId, AuctionWinAcceptRequest request) {
-        Order order = findAndValidate(memberId, request.orderId());
+    public Order acceptWinByPg(UUID memberId, AuctionWinAcceptCommand command) {
+        Order order = findAndValidate(memberId, command.orderId());
 
         order.assignShippingInfo(
-                request.address(),
-                request.addressDetail(),
-                request.zipCode(),
-                request.receiver(),
-                request.receiverPhone()
+                command.address(),
+                command.addressDetail(),
+                command.zipCode(),
+                command.receiver(),
+                command.receiverPhone()
         );
-        return OrderCreateResponse.from(order);
+        return order;
     }
 
     private Order findAndValidate(UUID memberId, UUID orderId) {
@@ -82,23 +73,5 @@ public class AuctionWinAcceptService {
         }
 
         return order;
-    }
-
-    private void saveOrderConfirmedOutbox(Order order) {
-        try {
-            String payload = objectMapper.writeValueAsString(OrderConfirmedEvent.envelopeOf(order));
-            outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_CONFIRMED, order.getOrderId().toString(), payload));
-        } catch (Exception e) {
-            log.error("OrderConfirmedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
-        }
-    }
-
-    private void savePaymentFailedOutbox(Order order) {
-        try {
-            String payload = objectMapper.writeValueAsString(PaymentFailedEvent.envelopeOf(order));
-            outboxEventSaver.save(OutboxEvent.create(KafkaTopics.PAYMENT_FAILED, order.getOrderId().toString(), payload));
-        } catch (Exception e) {
-            log.error("PaymentFailedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
-        }
     }
 }

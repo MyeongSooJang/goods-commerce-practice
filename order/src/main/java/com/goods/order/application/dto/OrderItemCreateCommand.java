@@ -1,11 +1,11 @@
-package com.goods.order.presentation.dto.request;
+package com.goods.order.application.dto;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.UUID;
 
-public record OrderItemCreateRequest(
+public record OrderItemCreateCommand(
 
         @NotNull(message = "상품 ID는 필수입니다.")
         UUID productId,

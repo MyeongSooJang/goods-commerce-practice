@@ -1,5 +1,8 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.OrderCreateCommand;
+import com.goods.order.application.dto.OrderItemCreateCommand;
+import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.application.port.dto.request.ProductStockDeductRequest;
 import com.goods.order.application.port.dto.response.ProductInfo;
 import com.goods.order.application.processor.PaymentProcessor;
@@ -7,14 +10,9 @@ import com.goods.order.application.processor.ProductProcessor;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.ProductOrderStatus;
 import com.goods.order.domain.repository.OrderRepository;
-import com.goods.order.domain.repository.OutboxRepository;
-import com.goods.order.infrastructure.kafka.OutboxEventSaver;
-import com.goods.order.presentation.dto.request.OrderCreateRequest;
-import com.goods.order.presentation.dto.request.OrderItemCreateRequest;
-import com.goods.order.presentation.dto.response.OrderCreateResponse;
-import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -51,13 +49,7 @@ class OrderCreateServiceTest {
     private DeliveryCreateService deliveryCreateService;
 
     @Mock
-    private OutboxRepository outboxRepository;
-
-    @Mock
-    private OutboxEventSaver outboxEventSaver;
-
-    @Mock
-    private ObjectMapper objectMapper;
+    private OrderEventPort orderEventPort;
 
     @Mock
     private OrderNumberGenerator orderNumberGenerator;
@@ -82,13 +74,13 @@ class OrderCreateServiceTest {
     }
 
     @Nested
-    @DisplayName("주문 생성 실패")
-    class CreateFail {
+    @DisplayName("예치금 결제 주문 생성")
+    class CreateByDeposit {
 
         @Test
         @DisplayName("주문 항목이 비어있으면 예외가 발생한다")
-        void create_fail_when_order_items_empty() {
-            OrderCreateRequest request = new OrderCreateRequest(
+        void 주문_항목이_비어있으면_INVALID_INPUT_VALUE_예외가_나고_상품_재고를_건드리지_않는다() {
+            OrderCreateCommand command = new OrderCreateCommand(
                     "서울시 강남구",
                     "101동 101호",
                     "12345",
@@ -97,7 +89,7 @@ class OrderCreateServiceTest {
                     List.of()
             );
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
+            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.INVALID_INPUT_VALUE);
@@ -107,71 +99,68 @@ class OrderCreateServiceTest {
 
         @Test
         @DisplayName("중복 상품 요청이면 예외가 발생한다")
-        void create_fail_when_duplicate_product_request() {
-            OrderCreateRequest request = new OrderCreateRequest(
+        void 같은_상품을_두_번_담으면_DUPLICATE_PRODUCT_REQUEST_예외가_나고_주문이_저장되지_않는다() {
+            OrderCreateCommand command = new OrderCreateCommand(
                     "서울시 강남구",
                     "101동 101호",
                     "12345",
                     "홍길동",
                     "01012345678",
                     List.of(
-                            new OrderItemCreateRequest(productId1, 1),
-                            new OrderItemCreateRequest(productId1, 2)
+                            new OrderItemCreateCommand(productId1, 1),
+                            new OrderItemCreateCommand(productId1, 2)
                     )
             );
 
             doThrow(new CustomException(ErrorCode.DUPLICATE_PRODUCT_REQUEST))
                     .when(productProcessor).validateDuplicate(anyList());
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
+            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.DUPLICATE_PRODUCT_REQUEST);
 
-            verify(productProcessor).validateDuplicate(anyList());
             verifyNoInteractions(paymentProcessor, deliveryCreateService, orderRepository);
         }
 
         @Test
         @DisplayName("조회된 상품 수가 요청 상품 수와 다르면 PRODUCT_NOT_FOUND 예외가 발생한다")
-        void create_fail_when_product_not_found() {
-            OrderCreateRequest request = new OrderCreateRequest(
+        void 없는_상품이_섞여_있으면_PRODUCT_NOT_FOUND_예외가_나고_주문이_저장되지_않는다() {
+            OrderCreateCommand command = new OrderCreateCommand(
                     "서울시 강남구",
                     "101동 101호",
                     "12345",
                     "홍길동",
                     "01012345678",
                     List.of(
-                            new OrderItemCreateRequest(productId1, 1),
-                            new OrderItemCreateRequest(productId2, 2)
+                            new OrderItemCreateCommand(productId1, 1),
+                            new OrderItemCreateCommand(productId2, 2)
                     )
             );
 
             doThrow(new CustomException(ErrorCode.PRODUCT_NOT_FOUND))
                     .when(productProcessor).deductStock(anyList());
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
+            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
 
-            verify(productProcessor).validateDuplicate(anyList());
-            verify(productProcessor).deductStock(anyList());
             verifyNoInteractions(paymentProcessor, deliveryCreateService);
             verify(orderRepository, never()).save(any(Order.class));
         }
 
         @Test
         @DisplayName("재고 부족 상품이 포함되면 INSUFFICIENT_STOCK 예외가 발생한다")
-        void create_fail_when_insufficient_stock() {
-            OrderCreateRequest request = new OrderCreateRequest(
+        void 재고가_부족한_상품이_있으면_INSUFFICIENT_STOCK_예외가_나고_주문이_저장되지_않는다() {
+            OrderCreateCommand command = new OrderCreateCommand(
                     "서울시 강남구",
                     "101동 101호",
                     "12345",
                     "홍길동",
                     "01012345678",
                     List.of(
-                            new OrderItemCreateRequest(productId1, 1)
+                            new OrderItemCreateCommand(productId1, 1)
                     )
             );
 
@@ -181,28 +170,26 @@ class OrderCreateServiceTest {
             doThrow(new CustomException(ErrorCode.INSUFFICIENT_STOCK))
                     .when(productProcessor).validateStatus(any(), any());
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
+            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.INSUFFICIENT_STOCK);
 
-            verify(productProcessor).deductStock(anyList());
-            verify(productProcessor).validateStatus(any(), any());
             verify(orderRepository, never()).save(any(Order.class));
             verifyNoInteractions(paymentProcessor, deliveryCreateService);
         }
 
         @Test
         @DisplayName("판매 불가 상품이 포함되면 PRODUCT_NOT_ORDERABLE 예외가 발생한다")
-        void create_fail_when_product_not_orderable() {
-            OrderCreateRequest request = new OrderCreateRequest(
+        void 판매하지_않는_상품이_있으면_PRODUCT_NOT_ORDERABLE_예외가_나고_주문이_저장되지_않는다() {
+            OrderCreateCommand command = new OrderCreateCommand(
                     "서울시 강남구",
                     "101동 101호",
                     "12345",
                     "홍길동",
                     "01012345678",
                     List.of(
-                            new OrderItemCreateRequest(productId1, 1)
+                            new OrderItemCreateCommand(productId1, 1)
                     )
             );
 
@@ -212,21 +199,19 @@ class OrderCreateServiceTest {
             doThrow(new CustomException(ErrorCode.PRODUCT_NOT_ORDERABLE))
                     .when(productProcessor).validateStatus(any(), any());
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
+            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.PRODUCT_NOT_ORDERABLE);
 
-            verify(productProcessor).deductStock(anyList());
-            verify(productProcessor).validateStatus(any(), any());
             verify(orderRepository, never()).save(any(Order.class));
             verifyNoInteractions(paymentProcessor, deliveryCreateService);
         }
 
         @Test
-        @DisplayName("결제 응답의 orderId가 다르면 PAYMENT_FAILED 예외가 발생한다")
-        void create_fail_when_payment_order_id_mismatch() {
-            OrderCreateRequest request = validRequest();
+        @DisplayName("결제가 실패하면 PAYMENT_FAILED 예외가 나고 결제 실패를 알린다")
+        void 결제가_실패하면_PAYMENT_FAILED_예외가_나고_결제_실패가_알려지며_배송은_만들어지지_않는다() {
+            OrderCreateCommand command = validCommand();
 
             when(productProcessor.deductStock(anyList()))
                     .thenReturn(validProductMap());
@@ -237,20 +222,20 @@ class OrderCreateServiceTest {
             doThrow(new CustomException(ErrorCode.PAYMENT_FAILED))
                     .when(paymentProcessor).process(any(Order.class));
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
+            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.PAYMENT_FAILED);
 
-            verify(orderRepository).save(any(Order.class));
-            verify(paymentProcessor).process(any(Order.class));
+            verify(orderEventPort).announcePaymentFailed(any(Order.class));
+            verify(orderEventPort, never()).announceOrderConfirmed(any(Order.class));
             verifyNoInteractions(deliveryCreateService);
         }
 
         @Test
-        @DisplayName("결제 상태가 SUCCESS가 아니면 PAYMENT_FAILED 예외가 발생한다")
-        void create_fail_when_payment_status_is_not_success() {
-            OrderCreateRequest request = validRequest();
+        @DisplayName("정상 주문이면 확정된 주문을 돌려주고 배송 생성과 주문 확정 알림이 일어난다")
+        void 결제가_성공하면_확정된_주문을_반환하고_배송을_만들고_주문_확정을_알린다() {
+            OrderCreateCommand command = validCommand();
 
             when(productProcessor.deductStock(anyList()))
                     .thenReturn(validProductMap());
@@ -258,50 +243,22 @@ class OrderCreateServiceTest {
             when(orderRepository.save(any(Order.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
 
-            doThrow(new CustomException(ErrorCode.PAYMENT_FAILED))
-                    .when(paymentProcessor).process(any(Order.class));
+            Order order = orderCreateService.createByDeposit(memberId, command);
 
-            assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, request))
-                    .isInstanceOf(CustomException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.PAYMENT_FAILED);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(order.getBuyerId()).isEqualTo(memberId);
+            assertThat(order.getItems()).hasSize(2);
 
-            verify(productProcessor).deductStock(anyList());
-            verify(orderRepository).save(any(Order.class));
-            verify(paymentProcessor).process(any(Order.class));
-            verifyNoInteractions(deliveryCreateService);
-        }
-
-        @Test
-        @DisplayName("정상 주문이면 주문 저장, 결제 요청, 주문 확정, 배송 생성이 수행된다")
-        void create_success() {
-            OrderCreateRequest request = validRequest();
-
-            when(productProcessor.deductStock(anyList()))
-                    .thenReturn(validProductMap());
-
-            when(orderRepository.save(any(Order.class)))
-                    .thenAnswer(invocation -> invocation.getArgument(0));
-
-            OrderCreateResponse response = orderCreateService.createByDeposit(memberId, request);
-
-            assertThat(response).isNotNull();
-
-            ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
-            verify(orderRepository).save(orderCaptor.capture());
-
-            Order savedOrder = orderCaptor.getValue();
-            assertThat(savedOrder).isNotNull();
-
-            verify(productProcessor).deductStock(anyList());
-            verify(paymentProcessor).process(savedOrder);
-            verify(deliveryCreateService).create(savedOrder);
+            verify(paymentProcessor).process(order);
+            verify(deliveryCreateService).create(order);
+            verify(orderEventPort).announceOrderConfirmed(order);
+            verify(orderEventPort, never()).announcePaymentFailed(any(Order.class));
         }
 
         @Test
         @DisplayName("상품 조회 요청이 주문 요청 수량과 상품 ID 기준으로 만들어진다")
-        void create_calls_product_port_with_expected_requests() {
-            OrderCreateRequest request = validRequest();
+        void 재고_차감_요청은_주문_항목의_상품_ID와_수량을_순서대로_담는다() {
+            OrderCreateCommand command = validCommand();
 
             when(productProcessor.deductStock(anyList()))
                     .thenReturn(validProductMap());
@@ -309,7 +266,7 @@ class OrderCreateServiceTest {
             when(orderRepository.save(any(Order.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
 
-            orderCreateService.createByDeposit(memberId, request);
+            orderCreateService.createByDeposit(memberId, command);
 
             @SuppressWarnings("unchecked")
             ArgumentCaptor<List<ProductStockDeductRequest>> captor = ArgumentCaptor.forClass((Class) List.class);
@@ -325,16 +282,16 @@ class OrderCreateServiceTest {
                     .containsExactly(1, 2);
         }
 
-        private OrderCreateRequest validRequest() {
-            return new OrderCreateRequest(
+        private OrderCreateCommand validCommand() {
+            return new OrderCreateCommand(
                     "서울시 강남구",
                     "101동 101호",
                     "12345",
                     "홍길동",
                     "01012345678",
                     List.of(
-                            new OrderItemCreateRequest(productId1, 1),
-                            new OrderItemCreateRequest(productId2, 2)
+                            new OrderItemCreateCommand(productId1, 1),
+                            new OrderItemCreateCommand(productId2, 2)
                     )
             );
         }

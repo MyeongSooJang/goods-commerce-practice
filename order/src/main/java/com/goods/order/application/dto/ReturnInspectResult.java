@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record ReturnInspectResponse(
+public record ReturnInspectResult(
         UUID returnRequestId,
         ReturnRequestStatus status,
         InspectionResult inspectionResult,

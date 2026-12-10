@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.enumtype.OrderItemStatus;
@@ -6,7 +6,7 @@ import com.goods.order.domain.enumtype.OrderItemStatus;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-public record OrderItemDetailResponse(
+public record OrderItemDetailResult(
         UUID orderItemId,
         UUID productId,
         String productName,
@@ -16,12 +16,12 @@ public record OrderItemDetailResponse(
         String thumbnailKey,
         UUID deliveryId
 ) {
-    public static OrderItemDetailResponse from(OrderItem item, UUID deliveryId, String s3BaseUrl) {
+    public static OrderItemDetailResult from(OrderItem item, UUID deliveryId, String s3BaseUrl) {
         String thumbnailKey = item.getThumbnailKeySnapshot();
         String thumbnailUrl = (thumbnailKey != null && !thumbnailKey.isBlank())
                 ? s3BaseUrl + "/" + thumbnailKey
                 : null;
-        return new OrderItemDetailResponse(
+        return new OrderItemDetailResult(
                 item.getOrderItemId(),
                 item.getProductId(),
                 item.getProductNameSnapshot(),

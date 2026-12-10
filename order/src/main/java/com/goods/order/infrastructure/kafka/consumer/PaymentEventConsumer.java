@@ -16,6 +16,7 @@ public class PaymentEventConsumer {
 
     @KafkaListener(topics = KafkaTopics.PAYMENT_RESULT, groupId = "order-group", containerFactory = "paymentListenerContainerFactory")
     public void consume(EventEnvelope<PaymentResultEvent> envelope) {
-        orderPaymentService.handlePaymentResult(envelope.payload());
+        PaymentResultEvent event = envelope.payload();
+        orderPaymentService.applyPaymentResult(event.orderId(), event.status());
     }
 }

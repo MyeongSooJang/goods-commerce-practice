@@ -1,4 +1,4 @@
-package com.goods.order.presentation.dto.response;
+package com.goods.order.application.dto;
 
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderItemStatus;
@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record OrderSummaryResponse(
+public record OrderListItemResult(
         UUID orderId,
         String orderNumber,
         BigDecimal totalPrice,
@@ -21,14 +21,14 @@ public record OrderSummaryResponse(
         Integer itemCount,
         boolean hasOngoingReturn
 ) {
-    public static OrderSummaryResponse from(Order order, String s3BaseUrl) {
+    public static OrderListItemResult from(Order order, String s3BaseUrl) {
         String thumbnailKey = order.getRepresentativeThumbnailKey();
         String thumbnailUrl = (thumbnailKey != null && !thumbnailKey.isBlank())
                 ? s3BaseUrl + "/" + thumbnailKey
                 : null;
         boolean hasOngoingReturn = order.getItems().stream()
                 .anyMatch(item -> item.getStatus() == OrderItemStatus.RETURN_REQUESTED);
-        return new OrderSummaryResponse(
+        return new OrderListItemResult(
                 order.getOrderId(),
                 order.getOrderNumber(),
                 order.getTotalPrice(),

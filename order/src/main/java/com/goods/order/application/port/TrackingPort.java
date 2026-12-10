@@ -1,7 +1,7 @@
 package com.goods.order.application.port;
 
-import com.goods.order.presentation.dto.response.DeliveryTrackingResponse;
+import com.goods.order.application.dto.DeliveryTrackingResult;
 
 public interface TrackingPort {
-    DeliveryTrackingResponse getTrackingInfo(String courierCode, String invoiceNumber);
+    DeliveryTrackingResult getTrackingInfo(String courierCode, String invoiceNumber);
 }

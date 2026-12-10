@@ -1,22 +1,17 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
-import com.goods.order.domain.entity.OutboxEvent;
 import com.goods.order.domain.enumtype.PaymentStatus;
 import com.goods.order.domain.repository.OrderRepository;
-import com.goods.order.domain.repository.OutboxRepository;
-import com.goods.order.infrastructure.kafka.OutboxEventSaver;
-import com.goods.order.infrastructure.kafka.KafkaTopics;
-import com.goods.order.infrastructure.kafka.event.OrderConfirmedEvent;
-import com.goods.order.infrastructure.kafka.event.PaymentFailedEvent;
-import com.goods.order.infrastructure.kafka.event.PaymentResultEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
+
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -25,16 +20,15 @@ public class OrderPaymentService {
 
     private final OrderRepository orderRepository;
     private final DeliveryCreateService deliveryCreateService;
-    private final OutboxRepository outboxRepository;
-    private final OutboxEventSaver outboxEventSaver;
-    private final ObjectMapper objectMapper;
+    private final OrderEventPort orderEventPort;
 
+    /** payment가 알려 온 결제 결과를 주문에 반영한다. status는 payment가 보낸 문자열 그대로다. */
     @Transactional
-    public void handlePaymentResult(PaymentResultEvent event) {
-        Order order = orderRepository.findByOrderId(event.orderId())
+    public void applyPaymentResult(UUID orderId, String paymentStatus) {
+        Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
 
-        PaymentStatus status = PaymentStatus.from(event.status());
+        PaymentStatus status = PaymentStatus.from(paymentStatus);
 
         if (status == PaymentStatus.FAILED) {
             handlePaymentFailed(order);
@@ -47,12 +41,7 @@ public class OrderPaymentService {
     private void handlePaymentFailed(Order order) {
         log.warn("결제 실패 이벤트 수신. orderId={}", order.getOrderId());
         order.cancelByPaymentFailure();
-        try {
-            String payload = objectMapper.writeValueAsString(PaymentFailedEvent.envelopeOf(order));
-            outboxEventSaver.save(OutboxEvent.create(KafkaTopics.PAYMENT_FAILED, order.getOrderId().toString(), payload));
-        } catch (Exception e) {
-            log.error("PaymentFailedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
-        }
+        orderEventPort.announcePaymentFailed(order);
     }
 
     private void handlePaymentSuccess(Order order) {
@@ -62,11 +51,6 @@ public class OrderPaymentService {
             return;
         }
         deliveryCreateService.create(order);
-        try {
-            String payload = objectMapper.writeValueAsString(OrderConfirmedEvent.envelopeOf(order));
-            outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_CONFIRMED, order.getOrderId().toString(), payload));
-        } catch (Exception e) {
-            log.error("OrderConfirmedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
-        }
+        orderEventPort.announceOrderConfirmed(order);
     }
 }

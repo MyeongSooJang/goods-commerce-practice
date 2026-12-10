@@ -1,21 +1,22 @@
 package com.goods.order.presentation.controller;
 
+import com.goods.order.application.dto.AuctionWinAcceptCommand;
+import com.goods.order.application.dto.OrderCancelCommand;
+import com.goods.order.application.dto.OrderCancelResult;
+import com.goods.order.application.dto.OrderCreateCommand;
+import com.goods.order.application.dto.OrderDetailResult;
+import com.goods.order.application.dto.OrderListItemResult;
+import com.goods.order.application.dto.PaymentValidationResult;
 import com.goods.order.application.service.AuctionWinAcceptService;
 import com.goods.order.application.service.OrderCancelService;
 import com.goods.order.application.service.OrderConfirmService;
 import com.goods.order.application.service.OrderCreateService;
 import com.goods.order.application.service.OrderSearchService;
+import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderType;
-import com.goods.order.presentation.dto.request.AuctionWinAcceptRequest;
-import com.goods.order.presentation.dto.request.OrderCancelRequest;
-import com.goods.order.presentation.dto.request.OrderCreateRequest;
 import com.goods.order.presentation.dto.request.PaymentValidationRequest;
 import com.goods.order.presentation.dto.response.ApiResponse;
-import com.goods.order.presentation.dto.response.OrderCancelResponse;
 import com.goods.order.presentation.dto.response.OrderCreateResponse;
-import com.goods.order.presentation.dto.response.OrderDetailResponse;
-import com.goods.order.presentation.dto.response.OrderSummaryResponse;
-import com.goods.order.presentation.dto.response.PaymentValidationResponse;
 import com.goods.common.security.auth.annotation.CurrentMember;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
 import jakarta.validation.Valid;
@@ -54,23 +55,25 @@ public class OrderController {
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<OrderCreateResponse>> createByDeposit(
             @CurrentMember AuthenticatedMember authenticatedMember,
-            @Valid @RequestBody OrderCreateRequest request
+            @Valid @RequestBody OrderCreateCommand command
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(orderCreateService.createByDeposit(memberId, request)));
+        Order order = orderCreateService.createByDeposit(memberId, command);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(OrderCreateResponse.from(order)));
     }
 
     @PostMapping("/pg")
     public ResponseEntity<ApiResponse<OrderCreateResponse>> createByPg(
             @CurrentMember AuthenticatedMember authenticatedMember,
-            @Valid @RequestBody OrderCreateRequest request
+            @Valid @RequestBody OrderCreateCommand command
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderCreateService.createByPg(memberId, request)));
+        Order order = orderCreateService.createByPg(memberId, command);
+        return ResponseEntity.ok(ApiResponse.success(OrderCreateResponse.from(order)));
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<OrderSummaryResponse>>> findOrders(
+    public ResponseEntity<ApiResponse<Page<OrderListItemResult>>> findOrders(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @RequestParam(required = false) OrderType orderType,
             @RequestParam(required = false) String keyword,
@@ -85,7 +88,7 @@ public class OrderController {
     }
 
     @GetMapping("{orderId}")
-    public ResponseEntity<ApiResponse<OrderDetailResponse>> getOrder(
+    public ResponseEntity<ApiResponse<OrderDetailResult>> getOrder(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable UUID orderId
     ) {
@@ -94,21 +97,21 @@ public class OrderController {
     }
 
     @PostMapping("/{orderId}/payment-validation")
-    public ResponseEntity<ApiResponse<PaymentValidationResponse>> getPaymentValidation(
+    public ResponseEntity<ApiResponse<PaymentValidationResult>> getPaymentValidation(
             @PathVariable UUID orderId,
             @Valid @RequestBody PaymentValidationRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(orderSearchService.getPaymentValidation(orderId, request)));
+        return ResponseEntity.ok(ApiResponse.success(orderSearchService.getPaymentValidation(orderId, request.amount())));
     }
 
     @PostMapping("/{orderId}/cancel")
-    public ResponseEntity<ApiResponse<OrderCancelResponse>> cancelOrder(
+    public ResponseEntity<ApiResponse<OrderCancelResult>> cancelOrder(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable UUID orderId,
-            @Valid @RequestBody OrderCancelRequest request
+            @Valid @RequestBody OrderCancelCommand command
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderCancelService.cancelOrder(orderId, memberId, request)));
+        return ResponseEntity.ok(ApiResponse.success(orderCancelService.cancelOrder(orderId, memberId, command)));
     }
 
     @PostMapping("/{orderId}/confirm")
@@ -135,20 +138,20 @@ public class OrderController {
     @PostMapping("/auction/deposit")
     public ResponseEntity<ApiResponse<OrderCreateResponse>> acceptAuctionWinByDeposit(
             @CurrentMember AuthenticatedMember authenticatedMember,
-            @Valid @RequestBody AuctionWinAcceptRequest request
+            @Valid @RequestBody AuctionWinAcceptCommand command
     ) {
         UUID memberId = authenticatedMember.memberId();
-        OrderCreateResponse response = auctionWinAcceptService.acceptWinByDeposit(memberId, request);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Order order = auctionWinAcceptService.acceptWinByDeposit(memberId, command);
+        return ResponseEntity.ok(ApiResponse.success(OrderCreateResponse.from(order)));
     }
 
     @PostMapping("/auction/pg")
     public ResponseEntity<ApiResponse<OrderCreateResponse>> acceptAuctionWinByPg(
             @CurrentMember AuthenticatedMember authenticatedMember,
-            @Valid @RequestBody AuctionWinAcceptRequest request
+            @Valid @RequestBody AuctionWinAcceptCommand command
     ) {
         UUID memberId = authenticatedMember.memberId();
-        OrderCreateResponse response = auctionWinAcceptService.acceptWinByPg(memberId, request);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Order order = auctionWinAcceptService.acceptWinByPg(memberId, command);
+        return ResponseEntity.ok(ApiResponse.success(OrderCreateResponse.from(order)));
     }
 }

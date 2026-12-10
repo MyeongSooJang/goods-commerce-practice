@@ -1,5 +1,9 @@
 package com.goods.order.application.service;
 
+import com.goods.order.application.dto.ClaimItemCommand;
+import com.goods.order.application.dto.OrderCancelCommand;
+import com.goods.order.application.dto.OrderCancelResult;
+import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.application.port.dto.response.PaymentRefundResult;
 import com.goods.order.application.processor.PaymentProcessor;
 import com.goods.order.common.exception.CustomException;
@@ -8,7 +12,6 @@ import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
-import com.goods.order.domain.entity.OutboxEvent;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.ClaimType;
 import com.goods.order.domain.enumtype.OrderItemStatus;
@@ -18,19 +21,11 @@ import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
-import com.goods.order.domain.repository.OutboxRepository;
 import com.goods.order.domain.repository.ReturnRequestRepository;
-import com.goods.order.infrastructure.kafka.KafkaTopics;
-import com.goods.order.infrastructure.kafka.event.OrderCanceledEvent;
-import com.goods.order.infrastructure.kafka.event.OrderReturnRequestedEvent;
-import com.goods.order.presentation.dto.request.ClaimItemRequest;
-import com.goods.order.presentation.dto.request.OrderCancelRequest;
-import com.goods.order.presentation.dto.response.OrderCancelResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -56,16 +51,15 @@ public class OrderCancelService {
     private final ReturnRequestRepository returnRequestRepository;
     private final DeliveryRepository deliveryRepository;
     private final PaymentProcessor paymentProcessor;
-    private final OutboxRepository outboxRepository;
-    private final ObjectMapper objectMapper;
+    private final OrderEventPort orderEventPort;
 
     @Transactional
-    public OrderCancelResponse cancelOrder(UUID orderId, UUID memberId, OrderCancelRequest request) {
+    public OrderCancelResult cancelOrder(UUID orderId, UUID memberId, OrderCancelCommand command) {
         Order order = findOrder(orderId);
         validateOrderOwner(order, memberId);
 
         Map<UUID, OrderItem> itemMap = toItemMap(order);
-        List<RequestedItem> requested = resolveRequestedItems(request.items(), itemMap);
+        List<RequestedItem> requested = resolveRequestedItems(command.items(), itemMap);
 
         List<RequestedItem> toCancel = filterCancelable(requested);
         List<RequestedItem> toReturn = filterReturnable(requested);
@@ -75,8 +69,8 @@ public class OrderCancelService {
         List<OrderItem> canceledItems = applyCancel(toCancel);
         applyReturnRequest(toReturn);
 
-        List<Claim> claims = new ArrayList<>(buildClaims(toCancel, ClaimType.CANCEL, request, request.requesterType().toResponsibility()));
-        claims.addAll(buildClaims(toReturn, ClaimType.RETURN, request, null));
+        List<Claim> claims = new ArrayList<>(buildClaims(toCancel, ClaimType.CANCEL, command, command.requesterType().toResponsibility()));
+        claims.addAll(buildClaims(toReturn, ClaimType.RETURN, command, null));
         claimRepository.saveAll(claims);
 
         List<ReturnRequest> returnRequests = createReturnRequestsWithMockPickup(toReturn, claims);
@@ -91,14 +85,15 @@ public class OrderCancelService {
             validateRefundResult(refundResult);
             refundedAmount = refundResult.refundedAmount();
             processedAt = LocalDateTime.ofInstant(refundResult.canceledAt(), ZoneId.systemDefault());
-            publishCanceledEvent(order, canceledItems, refundResult);
+            orderEventPort.announceOrderCanceled(order, canceledItems, refundResult.canceledAt());
         }
 
         if (!toReturn.isEmpty()) {
-            publishReturnRequestedEvent(order, toReturn.stream().map(RequestedItem::item).toList());
+            List<OrderItem> returnItems = toReturn.stream().map(RequestedItem::item).toList();
+            orderEventPort.announceReturnRequested(order, returnItems);
         }
 
-        return new OrderCancelResponse(
+        return new OrderCancelResult(
                 order.getOrderId(),
                 refundedAmount,
                 canceledItems.size(),
@@ -123,7 +118,7 @@ public class OrderCancelService {
                 .collect(Collectors.toMap(OrderItem::getOrderItemId, Function.identity()));
     }
 
-    private List<RequestedItem> resolveRequestedItems(List<ClaimItemRequest> requests, Map<UUID, OrderItem> itemMap) {
+    private List<RequestedItem> resolveRequestedItems(List<ClaimItemCommand> requests, Map<UUID, OrderItem> itemMap) {
         return requests.stream()
                 .map(req -> {
                     OrderItem item = itemMap.get(req.orderItemId());
@@ -188,7 +183,7 @@ public class OrderCancelService {
     private List<Claim> buildClaims(
             List<RequestedItem> requested,
             ClaimType type,
-            OrderCancelRequest request,
+            OrderCancelCommand command,
             ResponsibilityType responsibilityType
     ) {
         return requested.stream()
@@ -198,7 +193,7 @@ public class OrderCancelService {
                         type,
                         r.reason(),
                         r.detailReason(),
-                        request.requesterType(),
+                        command.requesterType(),
                         responsibilityType
                 ))
                 .toList();
@@ -239,24 +234,6 @@ public class OrderCancelService {
     private void validateRefundResult(PaymentRefundResult refundResult) {
         if (refundResult.status() != PaymentStatus.SUCCESS) {
             throw new CustomException(ErrorCode.REFUND_FAILED);
-        }
-    }
-
-    private void publishCanceledEvent(Order order, List<OrderItem> canceledItems, PaymentRefundResult refundResult) {
-        try {
-            String payload = objectMapper.writeValueAsString(OrderCanceledEvent.envelopeOf(order, canceledItems, refundResult.canceledAt()));
-            outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_CANCELED, order.getOrderId().toString(), payload));
-        } catch (Exception e) {
-            log.error("OrderCanceledEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
-        }
-    }
-
-    private void publishReturnRequestedEvent(Order order, List<OrderItem> returnItems) {
-        try {
-            String payload = objectMapper.writeValueAsString(OrderReturnRequestedEvent.envelopeOf(order, returnItems));
-            outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_RETURN_REQUESTED, order.getOrderId().toString(), payload));
-        } catch (Exception e) {
-            log.error("OrderReturnRequestedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
         }
     }
 

@@ -13,9 +13,6 @@ public enum ErrorCode {
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500_1", "내부 서버 오류입니다."),
     EXTERNAL_SERVICE_ERROR(HttpStatus.BAD_GATEWAY, "COMMON_502_1", "외부 서비스 호출 중 오류가 발생했습니다."),
 
-    // 회원
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "USER_404_1", "사용자를 찾을 수 없습니다."),
-
     // 상품
     PRODUCT_NOT_ORDERABLE(HttpStatus.BAD_REQUEST, "PRODUCT_400_1", "주문할 수 없는 상품입니다."),
     INSUFFICIENT_STOCK(HttpStatus.BAD_REQUEST, "PRODUCT_400_2", "재고가 부족합니다."),
@@ -38,9 +35,6 @@ public enum ErrorCode {
     // 배송
     DELIVERY_NOT_FOUND(HttpStatus.NOT_FOUND, "DELIVERY_404_1", "배송이 존재하지 않습니다."),
     COURIER_NOT_FOUND(HttpStatus.BAD_REQUEST, "DELIVERY_400_2", "지원하지 않는 택배사 코드입니다."),
-
-    // 경매
-    AUCTION_NOT_FOUND(HttpStatus.NOT_FOUND, "AUCTION_404_1", "경매를 찾을 수 없습니다."),
 
     // 결제
     INVALID_PAYMENT_STATUS(HttpStatus.BAD_REQUEST, "PAYMENT_400_1", "유효하지 않은 결제 상태입니다."),
