@@ -5,7 +5,7 @@ import com.goods.ai.common.exception.AiEmbeddingException;
 import com.goods.ai.domain.entity.ProductEmbedding;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
 import com.goods.ai.domain.service.RecommendationReranker;
-import com.goods.ai.infrastructure.config.RecommendationCacheConfig;
+import com.goods.ai.application.cache.RecommendationCacheNames;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @CacheConfig(
-        cacheNames = RecommendationCacheConfig.RECOMMENDATION_CACHE_NAME,
+        cacheNames = RecommendationCacheNames.RECOMMENDATION,
         keyGenerator = "recommendationCacheKeyGenerator"
 )
 @Transactional(readOnly = true)

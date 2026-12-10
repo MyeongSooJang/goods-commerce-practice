@@ -5,17 +5,15 @@ import com.goods.ai.application.dto.ProductDraftAssistResult;
 import com.goods.ai.common.exception.AiProductDraftAssistException;
 import com.goods.ai.domain.service.ProductDraftAssistExecutionRepository;
 import com.goods.ai.domain.service.ProductDraftGenerator;
-import com.goods.ai.infrastructure.config.ProductDraftAssistProperties;
 import java.time.Duration;
 import java.util.Optional;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class ProductDraftAssistService {
 
     private final ProductDraftGenerator productDraftGenerator;
@@ -23,7 +21,32 @@ public class ProductDraftAssistService {
     private final ProductDraftAssistFingerprintGenerator fingerprintGenerator;
     private final ProductDraftAssistFallbackFactory fallbackFactory;
     private final ProductDraftAssistResultRefiner resultRefiner;
-    private final ProductDraftAssistProperties properties;
+    private final long lockTtlSeconds;
+    private final long resultTtlSeconds;
+    private final int waitTimeoutMs;
+    private final int pollIntervalMs;
+
+    public ProductDraftAssistService(
+            ProductDraftGenerator productDraftGenerator,
+            ProductDraftAssistExecutionRepository executionRepository,
+            ProductDraftAssistFingerprintGenerator fingerprintGenerator,
+            ProductDraftAssistFallbackFactory fallbackFactory,
+            ProductDraftAssistResultRefiner resultRefiner,
+            @Value("${ai.product-draft.assist.lock-ttl-seconds}") long lockTtlSeconds,
+            @Value("${ai.product-draft.assist.result-ttl-seconds}") long resultTtlSeconds,
+            @Value("${ai.product-draft.assist.wait-timeout-ms}") int waitTimeoutMs,
+            @Value("${ai.product-draft.assist.poll-interval-ms}") int pollIntervalMs
+    ) {
+        this.productDraftGenerator = productDraftGenerator;
+        this.executionRepository = executionRepository;
+        this.fingerprintGenerator = fingerprintGenerator;
+        this.fallbackFactory = fallbackFactory;
+        this.resultRefiner = resultRefiner;
+        this.lockTtlSeconds = lockTtlSeconds;
+        this.resultTtlSeconds = resultTtlSeconds;
+        this.waitTimeoutMs = waitTimeoutMs;
+        this.pollIntervalMs = pollIntervalMs;
+    }
 
     public ProductDraftAssistResult createProductDraft(ProductDraftAssistCommand command) {
         log.info(
@@ -107,18 +130,18 @@ public class ProductDraftAssistService {
     }
 
     private long sanitizeLockTtlSeconds() {
-        return properties.lockTtlSeconds() > 0 ? properties.lockTtlSeconds() : 30L;
+        return lockTtlSeconds > 0 ? lockTtlSeconds : 30L;
     }
 
     private long sanitizeResultTtlSeconds() {
-        return properties.resultTtlSeconds() > 0 ? properties.resultTtlSeconds() : 60L;
+        return resultTtlSeconds > 0 ? resultTtlSeconds : 60L;
     }
 
     private int sanitizeWaitTimeoutMs() {
-        return properties.waitTimeoutMs() > 0 ? properties.waitTimeoutMs() : 2000;
+        return waitTimeoutMs > 0 ? waitTimeoutMs : 2000;
     }
 
     private int sanitizePollIntervalMs() {
-        return properties.pollIntervalMs() > 0 ? properties.pollIntervalMs() : 150;
+        return pollIntervalMs > 0 ? pollIntervalMs : 150;
     }
 }

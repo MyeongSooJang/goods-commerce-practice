@@ -1,5 +1,6 @@
 package com.goods.ai.infrastructure.config;
 
+import com.goods.ai.application.cache.RecommendationCacheNames;
 import com.goods.ai.application.dto.RecommendedProductResult;
 import com.goods.ai.application.service.RecommendationLimitPolicy;
 import tools.jackson.core.JacksonException;
@@ -29,8 +30,6 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 @Configuration
 public class RecommendationCacheConfig {
 
-    public static final String RECOMMENDATION_CACHE_NAME = "ai:recommendation:products";
-
     @Bean
     public CacheManager cacheManager(
             RedisConnectionFactory redisConnectionFactory,
@@ -48,7 +47,7 @@ public class RecommendationCacheConfig {
 
         return RedisCacheManager.builder(redisConnectionFactory)
                 .cacheDefaults(cacheConfiguration)
-                .withCacheConfiguration(RECOMMENDATION_CACHE_NAME, cacheConfiguration)
+                .withCacheConfiguration(RecommendationCacheNames.RECOMMENDATION, cacheConfiguration)
                 .transactionAware()
                 .build();
     }

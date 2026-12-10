@@ -6,7 +6,7 @@ import com.goods.ai.common.exception.AiEmbeddingException;
 import com.goods.ai.domain.entity.ProductEmbedding;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
 import com.goods.ai.domain.service.EmbeddingGenerator;
-import com.goods.ai.infrastructure.config.RecommendationCacheConfig;
+import com.goods.ai.application.cache.RecommendationCacheNames;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +24,7 @@ public class ProductEmbeddingService {
     private final EmbeddingGenerator embeddingGenerator;
     private final ProductEmbeddingRepository productEmbeddingRepository;
 
-    @CacheEvict(cacheNames = RecommendationCacheConfig.RECOMMENDATION_CACHE_NAME, allEntries = true)
+    @CacheEvict(cacheNames = RecommendationCacheNames.RECOMMENDATION, allEntries = true)
     public void embedding(ProductEmbeddingCommand command) {
         validateCommand(command);
 
@@ -43,7 +43,7 @@ public class ProductEmbeddingService {
         log.info("Product embedding success: productId={}", command.productId());
     }
 
-    @CacheEvict(cacheNames = RecommendationCacheConfig.RECOMMENDATION_CACHE_NAME, allEntries = true)
+    @CacheEvict(cacheNames = RecommendationCacheNames.RECOMMENDATION, allEntries = true)
     public void deactivate(ProductDeactivateCommand command) {
         validateDeactivateCommand(command);
 

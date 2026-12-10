@@ -1,6 +1,7 @@
 package com.goods.ai.infrastructure.recommendation;
 
 import com.goods.ai.application.dto.RecommendedProductResult;
+import com.goods.ai.application.port.UserRecommendationPort;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -16,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 @Slf4j
 @Repository
 @RequiredArgsConstructor
-public class UserRecommendationRedisRepository {
+public class UserRecommendationRedisRepository implements UserRecommendationPort {
 
     private static final String KEY_PREFIX = "user:recommendations:";
 
@@ -26,6 +27,7 @@ public class UserRecommendationRedisRepository {
     @Value("${ai.cache.user-recommendation-ttl-seconds:3600}")
     private long ttlSeconds;
 
+    @Override
     public void save(UUID memberId, List<RecommendedProductResult> results) {
         String key = KEY_PREFIX + memberId;
         try {
@@ -36,6 +38,7 @@ public class UserRecommendationRedisRepository {
         }
     }
 
+    @Override
     public List<RecommendedProductResult> findByMemberId(UUID memberId) {
         String key = KEY_PREFIX + memberId;
         String json = redisTemplate.opsForValue().get(key);

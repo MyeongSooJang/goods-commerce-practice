@@ -1,5 +1,6 @@
 package com.goods.ai.infrastructure.client;
 
+import com.goods.ai.application.port.ProductCatalogPort;
 import com.goods.ai.common.exception.AiEmbeddingException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -15,7 +16,7 @@ import org.springframework.web.client.RestClientException;
 
 @Slf4j
 @Component
-public class ProductCatalogRestClient implements ProductCatalogClient {
+public class ProductCatalogRestClient implements ProductCatalogPort {
 
     private final RestClient restClient;
     private final int pageSize;
@@ -30,7 +31,7 @@ public class ProductCatalogRestClient implements ProductCatalogClient {
     }
 
     @Override
-    public List<ProductSnapshot> fetchAllProducts() {
+    public List<ProductSnapshot> findAllProducts() {
         List<ProductSnapshot> products = new ArrayList<>();
         int page = 0;
 

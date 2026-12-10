@@ -2,6 +2,7 @@ package com.goods.ai.infrastructure.client;
 
 import com.goods.ai.application.dto.AuctionPriceRecommendationCommand;
 import com.goods.ai.application.dto.AuctionPriceRecommendationResult;
+import com.goods.ai.application.port.AuctionPriceRecommendationPort;
 import com.goods.ai.common.exception.AuctionPriceRecommendationConfigurationException;
 import com.goods.ai.common.exception.AuctionPriceRecommendationExternalCallException;
 import com.goods.ai.common.exception.AuctionPriceRecommendationResponseInvalidException;
@@ -24,7 +25,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 @Slf4j
 @Component
-public class OpenAiAuctionPriceRecommendationGenerator {
+public class OpenAiAuctionPriceRecommendationGenerator implements AuctionPriceRecommendationPort {
 
     private static final String DEFAULT_OPENAI_BASE_URL = "https://api.openai.com";
     private static final String DEFAULT_MODEL = "gpt-5.4-nano";
@@ -51,6 +52,7 @@ public class OpenAiAuctionPriceRecommendationGenerator {
                 .build();
     }
 
+    @Override
     public AuctionPriceRecommendationResult generate(
             AuctionPriceRecommendationCommand command,
             AuctionPriceRecommendationResult fallbackResult

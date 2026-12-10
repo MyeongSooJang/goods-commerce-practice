@@ -4,7 +4,7 @@ import com.goods.ai.application.dto.AuctionPriceRecommendationCommand;
 import com.goods.ai.application.dto.AuctionPriceRecommendationResult;
 import com.goods.ai.common.exception.AuctionPriceRecommendationProcessingException;
 import com.goods.ai.common.exception.AuctionPriceRecommendationRequestInvalidException;
-import com.goods.ai.infrastructure.client.OpenAiAuctionPriceRecommendationGenerator;
+import com.goods.ai.application.port.AuctionPriceRecommendationPort;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,7 +17,7 @@ public class AuctionPriceRecommendationService {
 
     private final AuctionPriceCalculator auctionPriceCalculator;
     private final AuctionPriceReasonGenerator auctionPriceReasonGenerator;
-    private final OpenAiAuctionPriceRecommendationGenerator openAiAuctionPriceRecommendationGenerator;
+    private final AuctionPriceRecommendationPort auctionPriceRecommendationPort;
 
     private static final String DEFAULT_NOTES = "AI 추천 가격은 참고용이며 실제 낙찰가는 달라질 수 있습니다.";
     private static final String FALLBACK_NOTES =
@@ -39,7 +39,7 @@ public class AuctionPriceRecommendationService {
             AuctionPriceRecommendationResult ruleBasedResult = buildRuleBasedResult(command, DEFAULT_NOTES);
 
             try {
-                AuctionPriceRecommendationResult openAiResult = openAiAuctionPriceRecommendationGenerator.generate(
+                AuctionPriceRecommendationResult openAiResult = auctionPriceRecommendationPort.generate(
                         command,
                         ruleBasedResult
                 );

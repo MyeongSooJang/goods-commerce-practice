@@ -4,7 +4,7 @@ import com.goods.ai.application.dto.EmbeddingAdminResult;
 import com.goods.ai.application.dto.ProductDeactivateCommand;
 import com.goods.ai.application.dto.ProductEmbeddingCommand;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
-import com.goods.ai.infrastructure.client.ProductCatalogClient;
+import com.goods.ai.application.port.ProductCatalogPort;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,14 +19,14 @@ public class EmbeddingAdminService {
 
     private static final String INACTIVE_STATUS = "INACTIVE";
 
-    private final ProductCatalogClient productCatalogClient;
+    private final ProductCatalogPort productCatalogPort;
     private final ProductEmbeddingRepository productEmbeddingRepository;
     private final ProductEmbeddingService productEmbeddingService;
 
     public EmbeddingAdminResult backfillMissing() {
         ProcessingCounter counter = new ProcessingCounter();
 
-        productCatalogClient.fetchAllProducts().forEach(product -> {
+        productCatalogPort.findAllProducts().forEach(product -> {
             counter.processed++;
             try {
                 if (isInactive(product.status())) {
@@ -53,7 +53,7 @@ public class EmbeddingAdminService {
     public EmbeddingAdminResult reindexAll() {
         ProcessingCounter counter = new ProcessingCounter();
 
-        productCatalogClient.fetchAllProducts().forEach(product -> {
+        productCatalogPort.findAllProducts().forEach(product -> {
             counter.processed++;
             try {
                 if (isInactive(product.status())) {
@@ -76,7 +76,7 @@ public class EmbeddingAdminService {
         return counter.toResult();
     }
 
-    private ProductEmbeddingCommand toEmbeddingCommand(ProductCatalogClient.ProductSnapshot product) {
+    private ProductEmbeddingCommand toEmbeddingCommand(ProductCatalogPort.ProductSnapshot product) {
         return new ProductEmbeddingCommand(
                 product.productId(),
                 product.title(),
