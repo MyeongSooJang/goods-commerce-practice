@@ -14,7 +14,12 @@ public interface OutboxJpaRepository extends JpaRepository<OutboxEvent, UUID> {
     List<OutboxEvent> findTop100ByStatusOrderByCreatedAtAsc(OutboxStatus status);
 
     @Modifying
-    @Query("UPDATE OutboxEvent e SET e.status = 'PROCESSING' WHERE e.id = :id AND e.status = 'PENDING'")
+    @Query("""
+            UPDATE OutboxEvent e
+            SET e.status = 'PROCESSING',
+                e.processingStartedAt = CURRENT_TIMESTAMP
+            WHERE e.id = :id AND e.status = 'PENDING'
+            """)
     int changeToProcessingIfPending(UUID id);
 
     @Modifying
@@ -32,7 +37,7 @@ public interface OutboxJpaRepository extends JpaRepository<OutboxEvent, UUID> {
             UPDATE OutboxEvent e
             SET e.status = 'PENDING'
             WHERE e.status = 'PROCESSING'
-              AND e.createdAt < :threshold
+              AND COALESCE(e.processingStartedAt, e.createdAt) < :threshold
             """)
     int revertStuckProcessingToPending(LocalDateTime threshold);
 }
