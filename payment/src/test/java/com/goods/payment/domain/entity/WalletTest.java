@@ -155,5 +155,28 @@ class WalletTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Nested
+    @DisplayName("Wallet.canCover() 테스트")
+    class CanCover {
+
+        @Test
+        @DisplayName("잔액이 금액 이상이면 true")
+        void canCover_balanceIsEnough_returnsTrue() {
+            assertThat(createWallet(1_000L).canCover(amount(1_000L), BigDecimal.ZERO)).isTrue();
+        }
+
+        @Test
+        @DisplayName("잔액이 금액보다 적으면 false")
+        void canCover_balanceIsShort_returnsFalse() {
+            assertThat(createWallet(999L).canCover(amount(1_000L), BigDecimal.ZERO)).isFalse();
+        }
+
+        @Test
+        @DisplayName("곧 환불될 금액을 더해 충분하면 true")
+        void canCover_pendingRefundMakesItEnough_returnsTrue() {
+            assertThat(createWallet(500L).canCover(amount(1_000L), amount(500L))).isTrue();
+        }
+    }
 }
 

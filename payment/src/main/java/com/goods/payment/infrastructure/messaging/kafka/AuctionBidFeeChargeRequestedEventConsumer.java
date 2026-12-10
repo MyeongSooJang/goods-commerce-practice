@@ -2,10 +2,12 @@ package com.goods.payment.infrastructure.messaging.kafka;
 
 import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.dto.AuctionDepositResult;
+import com.goods.payment.application.service.AuctionDepositBatchService;
 import com.goods.payment.application.usecase.AuctionDepositUseCase;
 import com.goods.payment.common.exception.AuctionBidFeeEventValidationException;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.common.exception.ErrorCode;
+import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeChargeFailedMessage;
@@ -15,12 +17,17 @@ import com.goods.common.event.contract.EventEnvelope;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.listener.BatchListenerFailedException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
@@ -41,6 +48,8 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
             };
 
     private final AuctionDepositUseCase auctionDepositUseCase;
+    private final AuctionDepositBatchService auctionDepositBatchService;
+    private final TransactionTemplate transactionTemplate;
     private final AuctionBidFeeChargeResultOutboxEventSaver resultOutboxEventSaver;
     private final ObjectMapper objectMapper;
     private final IdentifierGenerator identifierGenerator;
@@ -48,12 +57,16 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
 
     public AuctionBidFeeChargeRequestedEventConsumer(
             AuctionDepositUseCase auctionDepositUseCase,
+            AuctionDepositBatchService auctionDepositBatchService,
+            TransactionTemplate transactionTemplate,
             AuctionBidFeeChargeResultOutboxEventSaver resultOutboxEventSaver,
             ObjectMapper objectMapper,
             IdentifierGenerator identifierGenerator,
             TimeProvider timeProvider
     ) {
         this.auctionDepositUseCase = auctionDepositUseCase;
+        this.auctionDepositBatchService = auctionDepositBatchService;
+        this.transactionTemplate = transactionTemplate;
         this.resultOutboxEventSaver = resultOutboxEventSaver;
         this.objectMapper = objectMapper;
         this.identifierGenerator = identifierGenerator;
@@ -65,44 +78,94 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
             groupId = KafkaConsumerGroups.PAYMENT_SERVICE,
             containerFactory = "auctionBidFeeChargeRequestedKafkaListenerContainerFactory"
     )
-    public void listen(ConsumerRecord<String, String> record) {
-        String eventJson = record.value();
-        BidFeeChargeRequestMessage event = null;
+    public void listen(List<ConsumerRecord<String, String>> records) {
+        List<PendingRequest> pending = new ArrayList<>();
+        for (int index = 0; index < records.size(); index++) {
+            ConsumerRecord<String, String> record = records.get(index);
+            try {
+                pending.add(new PendingRequest(index, parseAndValidate(record)));
+            } catch (AuctionBidFeeEventValidationException e) {
+                log.error("경매 입찰 보증금 처리 요청 검증 실패: topic={}, partition={}, offset={}, key={}, payloadSnippet={}",
+                        record.topic(), record.partition(), record.offset(), record.key(),
+                        summarizePayload(record.value()), e);
+                // 검증에 실패한 레코드 앞의 유효한 요청을 먼저 처리해야, 프레임워크가 그 앞까지 오프셋을 확정한다.
+                processBatchOrSingly(pending);
+                throw new BatchListenerFailedException("경매 입찰 보증금 요청 검증 실패", e, index);
+            }
+        }
+        processBatchOrSingly(pending);
+    }
 
-        log.info("경매 입찰 보증금 처리 요청 이벤트 수신: topic={}, partition={}, offset={}, key={}, payloadSize={}, payloadSnippet={}",
-                record.topic(), record.partition(), record.offset(), record.key(), payloadSize(eventJson),
-                summarizePayload(eventJson));
+    private record PendingRequest(int recordIndex, BidFeeChargeRequestMessage event) {
+    }
 
+    private BidFeeChargeRequestMessage parseAndValidate(ConsumerRecord<String, String> record) {
+        log.debug("경매 입찰 보증금 처리 요청 이벤트 수신: topic={}, partition={}, offset={}, key={}",
+                record.topic(), record.partition(), record.offset(), record.key());
+        EventEnvelope<BidFeeChargeRequestMessage> envelope = readEnvelope(record.value(), record);
+        validateEnvelope(envelope, record);
+        BidFeeChargeRequestMessage event = envelope.payload();
+        validateEvent(event);
+        return event;
+    }
+
+    /** 묶음 한 번으로 처리하고, 기술적 오류가 나면 건별 경로로 한 건씩 다시 처리한다. */
+    private void processBatchOrSingly(List<PendingRequest> pending) {
+        if (pending.isEmpty()) {
+            return;
+        }
         try {
-            EventEnvelope<BidFeeChargeRequestMessage> envelope = readEnvelope(eventJson, record);
-            validateEnvelope(envelope, record);
-            event = envelope.payload();
-            log.info("경매 입찰 보증금 처리 요청 envelope 검증 성공: eventId={}, eventType={}, aggregateId={}, recipientId={}",
-                    envelope.eventId(), envelope.eventType(), envelope.aggregateId(), envelope.recipientId());
+            processAsBatch(pending);
+        } catch (RuntimeException e) {
+            log.warn("경매 입찰 보증금 묶음 처리 실패 — 건별 처리로 전환: size={}", pending.size(), e);
+            processSingly(pending);
+        }
+        pending.clear();
+    }
 
-            validateEvent(event);
-            log.info("경매 입찰 보증금 처리 요청 payload 검증 성공: bidId={}, auctionId={}, highestBidderId={}, highestBidderFee={}",
-                    event.bidId(), event.auctionId(), event.highestBidderId(), event.highestBidderFee());
+    /** 보증금 처리와 결과 outbox 저장을 한 트랜잭션으로 묶는다. */
+    private void processAsBatch(List<PendingRequest> pending) {
+        List<AuctionDepositCommand> commands = pending.stream().map(request -> toCommand(request.event())).toList();
+        transactionTemplate.executeWithoutResult(status -> {
+            List<BidFeeOutcome> outcomes = auctionDepositBatchService.processBatch(commands);
+            saveOutcomes(pending, outcomes);
+        });
+    }
 
+    private void saveOutcomes(List<PendingRequest> pending, List<BidFeeOutcome> outcomes) {
+        List<BidFeeChargeSucceededMessage> succeeded = new ArrayList<>();
+        List<BidFeeChargeFailedMessage> failed = new ArrayList<>();
+        for (int i = 0; i < pending.size(); i++) {
+            BidFeeOutcome outcome = outcomes.get(i);
+            if (outcome.isSucceeded()) {
+                succeeded.add(succeededMessage(outcome.bidId(), outcome.auctionId()));
+            } else {
+                failed.add(failedMessage(pending.get(i).event(),
+                        outcome.failure().getErrorCode().name(), outcome.failure().getMessage()));
+            }
+        }
+        resultOutboxEventSaver.saveAll(BID_FEE_CHARGE_SUCCEEDED_EVENT_TYPE, succeeded,
+                BID_FEE_CHARGE_FAILED_EVENT_TYPE, failed);
+    }
+
+    private void processSingly(List<PendingRequest> pending) {
+        for (PendingRequest request : pending) {
+            try {
+                processSingle(request.event());
+            } catch (RuntimeException e) {
+                throw new BatchListenerFailedException("경매 입찰 보증금 건별 처리 실패", e, request.recordIndex());
+            }
+        }
+    }
+
+    private void processSingle(BidFeeChargeRequestMessage event) {
+        try {
             AuctionDepositResult result = processWithHeldConflictRetry(toCommand(event));
-            log.info("경매 입찰 보증금 처리 성공: bidId={}, auctionId={}", result.bidId(), result.auctionId());
             publishSuccess(result);
-        } catch (AuctionBidFeeEventValidationException e) {
-            log.error("경매 입찰 보증금 처리 요청 검증 실패: topic={}, partition={}, offset={}, key={}, payloadSnippet={}",
-                    record.topic(), record.partition(), record.offset(), record.key(), summarizePayload(eventJson), e);
-            throw e;
         } catch (CustomException e) {
             log.warn("경매 입찰 보증금 처리 비즈니스 실패 auctionId={} errorCode={}",
-                    event == null ? null : event.auctionId(), e.getErrorCode().name(), e);
-            if (!canPublishFailure(event)) {
-                throw new RuntimeException("경매 입찰 보증금 실패 이벤트를 발행할 경매 ID가 없습니다.", e);
-            }
+                    event.auctionId(), e.getErrorCode().name(), e);
             publishFailure(event, e.getErrorCode().name(), e.getMessage());
-        } catch (RuntimeException e) {
-            log.error("경매 입찰 보증금 처리 실패: topic={}, partition={}, offset={}, key={}, auctionId={}, payloadSnippet={}",
-                    record.topic(), record.partition(), record.offset(), record.key(),
-                    event == null ? null : event.auctionId(), summarizePayload(eventJson), e);
-            throw e;
         }
     }
 
@@ -220,31 +283,27 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
     }
 
     private void publishSuccess(AuctionDepositResult result) {
-        resultOutboxEventSaver.saveSuccess(BID_FEE_CHARGE_SUCCEEDED_EVENT_TYPE, new BidFeeChargeSucceededMessage(
-                identifierGenerator.generateUuid(),
-                result.bidId(),
-                result.auctionId(),
-                nowAsInstant()
-        ));
+        resultOutboxEventSaver.saveSuccess(BID_FEE_CHARGE_SUCCEEDED_EVENT_TYPE,
+                succeededMessage(result.bidId(), result.auctionId()));
     }
 
     private void publishFailure(BidFeeChargeRequestMessage event, String errorCode, String errorMessage) {
-        resultOutboxEventSaver.saveFailure(BID_FEE_CHARGE_FAILED_EVENT_TYPE, new BidFeeChargeFailedMessage(
+        resultOutboxEventSaver.saveFailure(BID_FEE_CHARGE_FAILED_EVENT_TYPE, failedMessage(event, errorCode, errorMessage));
+    }
+
+    private BidFeeChargeSucceededMessage succeededMessage(UUID bidId, UUID auctionId) {
+        return new BidFeeChargeSucceededMessage(identifierGenerator.generateUuid(), bidId, auctionId, nowAsInstant());
+    }
+
+    private BidFeeChargeFailedMessage failedMessage(BidFeeChargeRequestMessage event, String errorCode, String errorMessage) {
+        return new BidFeeChargeFailedMessage(
                 identifierGenerator.generateUuid(),
                 event.bidId(),
                 event.auctionId(),
                 errorCode,
                 errorMessage,
                 nowAsInstant()
-        ));
-    }
-
-    private boolean canPublishFailure(BidFeeChargeRequestMessage event) {
-        return event != null && event.auctionId() != null;
-    }
-
-    private int payloadSize(String payload) {
-        return payload == null ? 0 : payload.length();
+        );
     }
 
     private String summarizePayload(String payload) {
