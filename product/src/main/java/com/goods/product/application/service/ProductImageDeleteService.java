@@ -1,14 +1,14 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.common.exception.ImageNotOwnedByProductException;
 import com.goods.product.common.exception.ProductImageNotFoundException;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
+import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.domain.repository.FileStorageRepository;
-import com.goods.product.infrastructure.messaging.kafka.ProductOutboxEventService;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +25,7 @@ public class ProductImageDeleteService {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
-    private final ProductOutboxEventService productOutboxEventService;
+    private final ProductEventPort productEventPort;
 
     /**
      * 상품 이미지 삭제
@@ -73,10 +73,10 @@ public class ProductImageDeleteService {
             ProductImage firstImage = remainingImages.getFirst();
             firstImage.markAsThumbnail();
             productImageRepository.save(firstImage);
-            productOutboxEventService.saveThumbnailChangedEvent(productId, firstImage.getS3Key());
+            productEventPort.announceThumbnailChanged(productId, firstImage.getS3Key());
             log.info("Thumbnail reassigned: imageId={}, productId={}", firstImage.getImageId(), productId);
         } else {
-            productOutboxEventService.saveThumbnailChangedEvent(productId, "");
+            productEventPort.announceThumbnailChanged(productId, "");
             log.info("No images left for product: productId={}", productId);
         }
     }

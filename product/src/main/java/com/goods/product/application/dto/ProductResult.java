@@ -1,7 +1,6 @@
-package com.goods.product.presentation.dto.response;
+package com.goods.product.application.dto;
 
 import com.goods.product.domain.entity.Product;
-import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
 import java.math.BigDecimal;
@@ -11,9 +10,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 상품 응답 DTO
+ * 상품과 이미지(presigned URL 포함)를 합친 조회 결과. Controller가 응답 본문으로 그대로 쓴다.
  */
-public record ProductResponse(
+public record ProductResult(
         UUID productId,
         UUID sellerId,
         String title,
@@ -25,11 +24,11 @@ public record ProductResponse(
         UUID categoryId,
         String categoryName,
         LocalDateTime createdAt,
-        List<ProductImageResponse> images
+        List<ProductImageResult> images
 ) {
 
-    public static ProductResponse from(Product product) {
-        return new ProductResponse(
+    public static ProductResult from(Product product) {
+        return new ProductResult(
                 product.getProductId(),
                 product.getSellerId(),
                 product.getTitle(),
@@ -42,27 +41,6 @@ public record ProductResponse(
                 product.getCategory().getName(),
                 product.getCreatedAt(),
                 Collections.emptyList()
-        );
-    }
-
-    public static ProductResponse from(Product product, List<ProductImage> images) {
-        List<ProductImageResponse> imageResponses = images.stream()
-                .map(ProductImageResponse::from)
-                .toList();
-
-        return new ProductResponse(
-                product.getProductId(),
-                product.getSellerId(),
-                product.getTitle(),
-                product.getDescription(),
-                product.getPrice(),
-                product.getStockQuantity(),
-                product.getStatus(),
-                product.getType(),
-                product.getCategory().getCategoryId(),
-                product.getCategory().getName(),
-                product.getCreatedAt(),
-                imageResponses
         );
     }
 }

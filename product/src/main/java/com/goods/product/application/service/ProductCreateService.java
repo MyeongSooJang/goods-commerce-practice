@@ -1,14 +1,15 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.dto.ProductCreateCommand;
+import com.goods.product.application.dto.ProductImageResult;
+import com.goods.product.application.dto.ProductResult;
+import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.repository.CategoryRepository;
+import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.domain.repository.FileStorageRepository;
-import com.goods.product.infrastructure.messaging.kafka.ProductOutboxEventService;
-import com.goods.product.presentation.dto.request.ProductCreateRequest;
-import com.goods.product.presentation.dto.response.ProductResponse;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,31 +30,31 @@ public class ProductCreateService {
     private final CategoryRepository categoryRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
-    private final ProductOutboxEventService productOutboxEventService;
+    private final ProductEventPort productEventPort;
 
     /**
      * 상품 생성 (이미지 포함)
      *
      * @param sellerId 판매자 ID
-     * @param request 상품 생성 요청
+     * @param command 상품 생성 입력
      * @param images 업로드할 이미지 파일 배열 (선택사항)
      * @param thumbnailIndex 썸네일로 사용할 이미지 인덱스 (기본값: 0)
      * @return 생성된 상품 정보 (이미지 포함)
      */
-    public ProductResponse createProduct(
+    public ProductResult createProduct(
             String sellerId,
-            ProductCreateRequest request,
+            ProductCreateCommand command,
             MultipartFile[] images,
             Integer thumbnailIndex
     ) {
         Product product = Product.create(
                 sellerId,
-                request.title(),
-                request.description(),
-                request.price(),
-                request.stockQuantity(),
-                categoryRepository.findById(request.categoryId()),
-                request.type()
+                command.title(),
+                command.description(),
+                command.price(),
+                command.stockQuantity(),
+                categoryRepository.findById(command.categoryId()),
+                command.type()
         );
 
         Product savedProduct = productRepository.save(product);
@@ -61,24 +62,24 @@ public class ProductCreateService {
 
         List<ProductImage> savedImages = uploadImages(savedProduct.getProductId(), images, thumbnailIndex);
 
-        productOutboxEventService.saveCreatedEvent(savedProduct);
+        productEventPort.announceProductCreated(savedProduct);
 
         // Presigned URL 생성하여 응답 생성
-        return buildProductResponse(savedProduct, savedImages);
+        return buildProductResult(savedProduct, savedImages);
     }
 
     /**
-     * ProductResponse 생성 (Presigned URL 포함)
+     * ProductResult 생성 (Presigned URL 포함)
      */
-    private ProductResponse buildProductResponse(Product product, List<ProductImage> images) {
-        List<com.goods.product.presentation.dto.response.ProductImageResponse> imageResponses = images.stream()
+    private ProductResult buildProductResult(Product product, List<ProductImage> images) {
+        List<ProductImageResult> imageResults = images.stream()
                 .map(image -> {
                     String presignedUrl = fileStorageRepository.generatePresignedUrl(image.getS3Key());
-                    return com.goods.product.presentation.dto.response.ProductImageResponse.from(image, presignedUrl);
+                    return ProductImageResult.from(image, presignedUrl);
                 })
                 .toList();
 
-        return new ProductResponse(
+        return new ProductResult(
                 product.getProductId(),
                 product.getSellerId(),
                 product.getTitle(),
@@ -90,7 +91,7 @@ public class ProductCreateService {
                 product.getCategory().getCategoryId(),
                 product.getCategory().getName(),
                 product.getCreatedAt(),
-                imageResponses
+                imageResults
         );
     }
 

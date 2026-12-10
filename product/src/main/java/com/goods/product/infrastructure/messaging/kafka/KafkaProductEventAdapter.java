@@ -1,6 +1,7 @@
 package com.goods.product.infrastructure.messaging.kafka;
 
 import com.goods.product.application.event.OutboxEventPendingTrigger;
+import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.domain.entity.OutboxEvent;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.repository.OutboxEventRepository;
@@ -14,11 +15,15 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
-@Service
+/**
+ * {@link ProductEventPort}의 Kafka 구현이다.
+ * 모든 메시지를 호출한 트랜잭션에 outbox로 저장하고, 커밋 뒤 릴레이가 Kafka로 보낸다.
+ */
+@Component
 @RequiredArgsConstructor
-public class ProductOutboxEventService {
+public class KafkaProductEventAdapter implements ProductEventPort {
 
     private static final String AGGREGATE_TYPE_PRODUCT = "PRODUCT";
 
@@ -26,7 +31,8 @@ public class ProductOutboxEventService {
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
 
-    public void saveCreatedEvent(Product product) {
+    @Override
+    public void announceProductCreated(Product product) {
         String sourceUpdatedAt = formatNullable(product.getUpdatedAt());
         String now = Instant.now().toString();
         ProductCreatedMessage message = new ProductCreatedMessage(
@@ -48,7 +54,8 @@ public class ProductOutboxEventService {
                         serialize(message));
     }
 
-    public void saveUpdatedEvent(Product product) {
+    @Override
+    public void announceProductUpdated(Product product) {
         String sourceUpdatedAt = formatNullable(product.getUpdatedAt());
         String now = Instant.now().toString();
         ProductUpdatedMessage message = new ProductUpdatedMessage(
@@ -70,7 +77,8 @@ public class ProductOutboxEventService {
                         serialize(message));
     }
 
-    public void saveThumbnailChangedEvent(UUID productId, String thumbnailKey) {
+    @Override
+    public void announceThumbnailChanged(UUID productId, String thumbnailKey) {
         String now = Instant.now().toString();
         ProductThumbnailChangedMessage message = new ProductThumbnailChangedMessage(
                 UUID.randomUUID().toString(),
@@ -85,7 +93,8 @@ public class ProductOutboxEventService {
                         serialize(message));
     }
 
-    public void saveDeletedEvent(Product product) {
+    @Override
+    public void announceProductDeleted(Product product) {
         String sourceUpdatedAt = formatNullable(product.getUpdatedAt());
         String now = Instant.now().toString();
         ProductDeletedMessage message = new ProductDeletedMessage(

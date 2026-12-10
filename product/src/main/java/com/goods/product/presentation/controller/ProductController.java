@@ -1,16 +1,16 @@
 package com.goods.product.presentation.controller;
 
+import com.goods.product.application.dto.ProductAvailabilityResult;
+import com.goods.product.application.dto.ProductCheckCommand;
+import com.goods.product.application.dto.ProductCreateCommand;
+import com.goods.product.application.dto.ProductResult;
+import com.goods.product.application.dto.ProductUpdateCommand;
 import com.goods.product.application.service.ProductCreateService;
 import com.goods.product.application.service.ProductDeleteService;
 import com.goods.product.application.service.ProductSearchService;
 import com.goods.product.application.service.ProductUpdateService;
-import com.goods.product.presentation.dto.request.ProductCheckRequest;
-import com.goods.product.presentation.dto.request.ProductCreateRequest;
 import com.goods.product.presentation.dto.request.ProductStatusUpdateRequest;
-import com.goods.product.presentation.dto.request.ProductUpdateRequest;
 import com.goods.product.presentation.dto.request.StockAdjustmentRequest;
-import com.goods.product.presentation.dto.response.ProductAvailabilityResponse;
-import com.goods.product.presentation.dto.response.ProductResponse;
 import com.goods.product.presentation.util.MultipartJsonParser;
 import com.goods.common.security.auth.annotation.CurrentMember;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
@@ -61,7 +61,7 @@ public class ProductController {
             description = "상품 정보와 이미지를 함께 등록합니다. 이미지는 필수입니다.",
             responses = {
                     @ApiResponse(responseCode = "201", description = "상품 생성 성공",
-                            content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ProductResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청"),
                     @ApiResponse(responseCode = "401", description = "인증 실패")
             }
@@ -73,7 +73,7 @@ public class ProductController {
                     in = ParameterIn.HEADER, example = "SELLER")
     })
     @PostMapping(consumes = "multipart/form-data")
-    public ResponseEntity<ProductResponse> createProduct(
+    public ResponseEntity<ProductResult> createProduct(
             @Parameter(hidden = true) @CurrentMember AuthenticatedMember authenticatedMember,
             @Parameter(description = "상품 정보 (JSON 문자열)", required = true,
                     example = "{\"title\":\"햄버거포카\",\"description\":\"햄버거 포토 카드\",\"price\":1000,\"stockQuantity\":90000,\"categoryId\":\"c325102d-2853-42b8-a5f4-23cd7b9adcac\"}")
@@ -83,23 +83,23 @@ public class ProductController {
             @Parameter(description = "썸네일 이미지 인덱스 (기본값: 0)", example = "0")
             @RequestParam(value = "thumbnailIndex", required = false, defaultValue = "0") Integer thumbnailIndex
     ) {
-        ProductCreateRequest request = jsonParser.parseAndValidate(productDataJson, ProductCreateRequest.class);
+        ProductCreateCommand command = jsonParser.parseAndValidate(productDataJson, ProductCreateCommand.class);
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productCreateService.createProduct(sellerId, request, images, thumbnailIndex);
+        ProductResult response = productCreateService.createProduct(sellerId, command, images, thumbnailIndex);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     /**
      * 상품 구매 가능 여부 조회 API (Order 모듈에서 사용) 상품의 재고와 상태를 확인하여 구매 가능 여부 반환
      *
-     * @param productRequests 검사할 상품 목록 (productId, quantity)
+     * @param commands 검사할 상품 목록 (productId, quantity)
      * @return 상품 구매 가능 상태 목록 (200 OK)
      */
     @PostMapping("/check-availability")
-    public ResponseEntity<List<ProductAvailabilityResponse>> deductStock(
-            @Valid @RequestBody List<ProductCheckRequest> productRequests
+    public ResponseEntity<List<ProductAvailabilityResult>> deductStock(
+            @Valid @RequestBody List<ProductCheckCommand> commands
     ) {
-        List<ProductAvailabilityResponse> response = productUpdateService.deductStock(productRequests);
+        List<ProductAvailabilityResult> response = productUpdateService.deductStock(commands);
         return ResponseEntity.ok(response);
     }
 
@@ -110,10 +110,10 @@ public class ProductController {
      * @return 상품 목록 (200 OK)
      */
     @GetMapping("/by-ids")
-    public ResponseEntity<List<ProductResponse>> findProductsByIds(
+    public ResponseEntity<List<ProductResult>> findProductsByIds(
             @RequestParam List<UUID> productIds
     ) {
-        List<ProductResponse> response = productSearchService.findByProductIds(productIds);
+        List<ProductResult> response = productSearchService.findByProductIds(productIds);
         return ResponseEntity.ok(response);
     }
 
@@ -128,14 +128,14 @@ public class ProductController {
      * @return 상품 목록 (200 OK)
      */
     @GetMapping
-    public ResponseEntity<Page<ProductResponse>> findDisplayProducts(
+    public ResponseEntity<Page<ProductResult>> findDisplayProducts(
             @RequestParam(required = false) String categoryId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) java.math.BigDecimal minPrice,
             @RequestParam(required = false) java.math.BigDecimal maxPrice,
             Pageable pageable
     ) {
-        Page<ProductResponse> response = productSearchService.findDisplayProducts(
+        Page<ProductResult> response = productSearchService.findDisplayProducts(
                 categoryId,
                 keyword,
                 minPrice,
@@ -154,8 +154,8 @@ public class ProductController {
             }
     )
     @GetMapping("/popular")
-    public ResponseEntity<Page<ProductResponse>> findPopularProducts(Pageable pageable) {
-        Page<ProductResponse> response = productSearchService.findPopularProducts(pageable);
+    public ResponseEntity<Page<ProductResult>> findPopularProducts(Pageable pageable) {
+        Page<ProductResult> response = productSearchService.findPopularProducts(pageable);
         return ResponseEntity.ok(response);
     }
 
@@ -167,23 +167,23 @@ public class ProductController {
      * TODO: 추후 @PreAuthorize("hasRole('ADMIN')") 추가 필요
      */
     @GetMapping("/admin/all")
-    public ResponseEntity<Page<ProductResponse>> findAllProducts(Pageable pageable) {
-        Page<ProductResponse> response = productSearchService.getAllProducts(pageable);
+    public ResponseEntity<Page<ProductResult>> findAllProducts(Pageable pageable) {
+        Page<ProductResult> response = productSearchService.getAllProducts(pageable);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/seller")
-    public ResponseEntity<Page<ProductResponse>> findSellerProducts(
+    public ResponseEntity<Page<ProductResult>> findSellerProducts(
             @CurrentMember AuthenticatedMember authenticatedMember,
             Pageable pageable
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        Page<ProductResponse> response = productSearchService.findBySellerId(sellerId, pageable);
+        Page<ProductResult> response = productSearchService.findBySellerId(sellerId, pageable);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{productId}")
-    public ResponseEntity<ProductResponse> findProduct(@PathVariable String productId) {
+    public ResponseEntity<ProductResult> findProduct(@PathVariable String productId) {
         return ResponseEntity.ok(productSearchService.findById(productId));
     }
 
@@ -192,17 +192,17 @@ public class ProductController {
      *
      * @param authenticatedMember 인증된 사용자 정보 (Header: X-Member-Id, X-Member-Role)
      * @param productId           수정할 상품 ID
-     * @param request             수정 요청 데이터
+     * @param command             수정 입력
      * @return 수정된 상품 정보 (200 OK)
      */
     @PutMapping("/{productId}")
-    public ResponseEntity<ProductResponse> updateProduct(
+    public ResponseEntity<ProductResult> updateProduct(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable String productId,
-            @Valid @RequestBody ProductUpdateRequest request
+            @Valid @RequestBody ProductUpdateCommand command
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateService.updateProduct(sellerId, productId, request);
+        ProductResult response = productUpdateService.updateProduct(sellerId, productId, command);
         return ResponseEntity.ok(response);
     }
 
@@ -228,20 +228,20 @@ public class ProductController {
             description = "상품의 재고를 증가시킵니다 (입고). 재고가 0이었다면 SOLD_OUT → ACTIVE 상태로 자동 전환됩니다.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "재고 증가 성공",
-                            content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ProductResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청"),
                     @ApiResponse(responseCode = "403", description = "권한 없음 (판매자 불일치)"),
                     @ApiResponse(responseCode = "404", description = "상품을 찾을 수 없음")
             }
     )
     @PatchMapping("/{productId}/stock/increase")
-    public ResponseEntity<ProductResponse> increaseStock(
+    public ResponseEntity<ProductResult> increaseStock(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable String productId,
             @Valid @RequestBody StockAdjustmentRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateService.increaseStock(sellerId, productId, request.quantity());
+        ProductResult response = productUpdateService.increaseStock(sellerId, productId, request.quantity());
         return ResponseEntity.ok(response);
     }
 
@@ -250,20 +250,20 @@ public class ProductController {
             description = "상품의 재고를 감소시킵니다 (출고, 판매 등). 재고가 부족하면 예외가 발생합니다. 재고가 0이 되면 ACTIVE → SOLD_OUT 상태로 자동 전환됩니다.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "재고 감소 성공",
-                            content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ProductResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청 (재고 부족 등)"),
                     @ApiResponse(responseCode = "403", description = "권한 없음 (판매자 불일치)"),
                     @ApiResponse(responseCode = "404", description = "상품을 찾을 수 없음")
             }
     )
     @PatchMapping("/{productId}/stock/decrease")
-    public ResponseEntity<ProductResponse> decreaseStock(
+    public ResponseEntity<ProductResult> decreaseStock(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable String productId,
             @Valid @RequestBody StockAdjustmentRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateService.decreaseStock(sellerId, productId, request.quantity());
+        ProductResult response = productUpdateService.decreaseStock(sellerId, productId, request.quantity());
         return ResponseEntity.ok(response);
     }
 
@@ -272,20 +272,20 @@ public class ProductController {
             description = "상품의 판매 상태를 변경합니다 (ACTIVE: 판매중, INACTIVE: 판매중지, SOLD_OUT: 품절). 재고가 남아있는 상품은 SOLD_OUT으로 변경할 수 없습니다.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "상태 변경 성공",
-                            content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ProductResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청 (재고 있는 상품을 품절로 변경 등)"),
                     @ApiResponse(responseCode = "403", description = "권한 없음 (판매자 불일치)"),
                     @ApiResponse(responseCode = "404", description = "상품을 찾을 수 없음")
             }
     )
     @PatchMapping("/{productId}/status")
-    public ResponseEntity<ProductResponse> updateStatus(
+    public ResponseEntity<ProductResult> updateStatus(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable String productId,
             @Valid @RequestBody ProductStatusUpdateRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateService.updateStatus(sellerId, productId, request.status());
+        ProductResult response = productUpdateService.updateStatus(sellerId, productId, request.status());
         return ResponseEntity.ok(response);
     }
 
@@ -294,19 +294,19 @@ public class ProductController {
             description = "소프트 삭제된 상품을 복구합니다. 복구 시 상태는 ACTIVE로 변경됩니다.",
             responses = {
                     @ApiResponse(responseCode = "200", description = "복구 성공",
-                            content = @Content(schema = @Schema(implementation = ProductResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ProductResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청 (이미 활성 상품 등)"),
                     @ApiResponse(responseCode = "403", description = "권한 없음 (판매자 불일치)"),
                     @ApiResponse(responseCode = "404", description = "상품을 찾을 수 없음")
             }
     )
     @PostMapping("/{productId}/restore")
-    public ResponseEntity<ProductResponse> restoreProduct(
+    public ResponseEntity<ProductResult> restoreProduct(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @PathVariable String productId
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateService.restoreProduct(sellerId, productId);
+        ProductResult response = productUpdateService.restoreProduct(sellerId, productId);
         return ResponseEntity.ok(response);
     }
 }

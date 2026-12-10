@@ -1,4 +1,4 @@
-package com.goods.product.presentation.dto.request;
+package com.goods.product.application.dto;
 
 import com.goods.product.domain.enumtype.ProductType;
 import jakarta.validation.constraints.NotBlank;
@@ -8,7 +8,8 @@ import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-public record ProductCreateRequest(
+/** 상품 등록 입력. Controller가 multipart의 productData JSON 파트를 그대로 이 타입으로 읽는다. */
+public record ProductCreateCommand(
         @NotBlank(message = "상품명은 필수입니다")
         String title,
 

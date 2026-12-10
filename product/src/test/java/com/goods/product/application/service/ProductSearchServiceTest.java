@@ -1,5 +1,6 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.dto.ProductResult;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
@@ -9,7 +10,6 @@ import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.presentation.dto.response.ProductResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -76,14 +76,14 @@ class ProductSearchServiceTest {
         private final Pageable defaultSorted = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt"));
 
         @Test
-        void 필터_조건_없이_전체_상품을_조회한다() {
+        void 필터가_없으면_썸네일_한_장을_담은_상품_목록을_반환한다() {
             // given
             given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     null, null, null, null, pageable
             );
 
@@ -104,7 +104,7 @@ class ProductSearchServiceTest {
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     parentId.toString(), null, null, null, pageable
             );
 
@@ -113,7 +113,7 @@ class ProductSearchServiceTest {
         }
 
         @Test
-        void 키워드로_상품을_검색한다() {
+        void 키워드를_주면_키워드_조건으로_조회한_상품을_반환한다() {
             // given
             String keyword = "김치";
             given(productRepository.findDisplayProductsWithFilters(isNull(), eq(keyword), isNull(), isNull(), eq(defaultSorted)))
@@ -121,7 +121,7 @@ class ProductSearchServiceTest {
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     null, keyword, null, null, pageable
             );
 
@@ -130,7 +130,7 @@ class ProductSearchServiceTest {
         }
 
         @Test
-        void 가격_범위로_상품을_필터링한다() {
+        void 가격_범위를_주면_그_범위로_조회한_상품을_반환한다() {
             // given
             BigDecimal minPrice = new BigDecimal("5000");
             BigDecimal maxPrice = new BigDecimal("10000");
@@ -139,7 +139,7 @@ class ProductSearchServiceTest {
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     null, null, minPrice, maxPrice, pageable
             );
 
@@ -148,7 +148,7 @@ class ProductSearchServiceTest {
         }
 
         @Test
-        void 모든_필터_조건을_조합하여_상품을_검색한다() {
+        void 모든_필터를_주면_조건을_함께_적용해_조회한_상품을_반환한다() {
             // given
             UUID categoryId = category.getCategoryId();
             String keyword = "김치";
@@ -160,7 +160,7 @@ class ProductSearchServiceTest {
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     categoryId.toString(), keyword, minPrice, maxPrice, pageable
             );
 
@@ -169,14 +169,14 @@ class ProductSearchServiceTest {
         }
 
         @Test
-        void 카테고리_ID가_빈_문자열이면_null로_처리한다() {
+        void 카테고리_ID가_빈_문자열이면_카테고리_조건_없이_조회한다() {
             // given
             given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     "", null, null, null, pageable
             );
 
@@ -194,7 +194,7 @@ class ProductSearchServiceTest {
             givenThumbnail();
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     null, null, null, null, priceAsc
             );
 
@@ -210,7 +210,7 @@ class ProductSearchServiceTest {
             given(productImageRepository.findThumbnailByProductId(any())).willReturn(Optional.empty());
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     null, null, null, null, pageable
             );
 
@@ -225,7 +225,7 @@ class ProductSearchServiceTest {
                     .willReturn(Page.empty());
 
             // when
-            Page<ProductResponse> result = productSearchService.findDisplayProducts(
+            Page<ProductResult> result = productSearchService.findDisplayProducts(
                     null, null, null, null, pageable
             );
 
@@ -245,14 +245,14 @@ class ProductSearchServiceTest {
     class 인기_상품_조회 {
 
         @Test
-        void 인기_상품_목록을_조회한다() {
+        void 인기_상품이_있으면_그_상품을_담은_페이지를_반환한다() {
             // given
             Page<Product> productPage = new PageImpl<>(List.of(product));
             given(productRepository.findPopularProducts(eq(pageable)))
                     .willReturn(productPage);
 
             // when
-            Page<ProductResponse> result = productSearchService.findPopularProducts(pageable);
+            Page<ProductResult> result = productSearchService.findPopularProducts(pageable);
 
             // then
             assertThat(result).hasSize(1);
@@ -266,7 +266,7 @@ class ProductSearchServiceTest {
                     .willReturn(Page.empty());
 
             // when
-            Page<ProductResponse> result = productSearchService.findPopularProducts(pageable);
+            Page<ProductResult> result = productSearchService.findPopularProducts(pageable);
 
             // then
             assertThat(result).isEmpty();
@@ -278,13 +278,13 @@ class ProductSearchServiceTest {
     class 전체_상품_조회 {
 
         @Test
-        void 전체_상품을_조회한다() {
+        void 관리자_전체_조회는_저장된_상품을_페이지로_반환한다() {
             // given
             Page<Product> productPage = new PageImpl<>(List.of(product));
             given(productRepository.findAll(eq(pageable))).willReturn(productPage);
 
             // when
-            Page<ProductResponse> result = productSearchService.getAllProducts(pageable);
+            Page<ProductResult> result = productSearchService.getAllProducts(pageable);
 
             // then
             assertThat(result).hasSize(1);
@@ -297,7 +297,7 @@ class ProductSearchServiceTest {
     class 판매자별_상품_조회 {
 
         @Test
-        void 판매자_ID로_상품을_조회한다() {
+        void 판매자의_상품이_있으면_그_상품을_담은_페이지를_반환한다() {
             // given
             String sellerId = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
             Page<Product> productPage = new PageImpl<>(List.of(product));
@@ -305,7 +305,7 @@ class ProductSearchServiceTest {
                     .willReturn(productPage);
 
             // when
-            Page<ProductResponse> result = productSearchService.findBySellerId(sellerId, pageable);
+            Page<ProductResult> result = productSearchService.findBySellerId(sellerId, pageable);
 
             // then
             assertThat(result).hasSize(1);
@@ -320,7 +320,7 @@ class ProductSearchServiceTest {
                     .willReturn(Page.empty());
 
             // when
-            Page<ProductResponse> result = productSearchService.findBySellerId(sellerId, pageable);
+            Page<ProductResult> result = productSearchService.findBySellerId(sellerId, pageable);
 
             // then
             assertThat(result).isEmpty();
@@ -332,7 +332,7 @@ class ProductSearchServiceTest {
     class 상품_상세_조회 {
 
         @Test
-        void 상품_ID로_상세_정보를_조회하고_조회수를_증가시킨다() {
+        void 상품_상세를_조회하면_조회수가_1_증가한다() {
             // given
             String productId = product.getProductId().toString();
             List<ProductImage> images = List.of(
@@ -346,7 +346,7 @@ class ProductSearchServiceTest {
             given(fileStorageRepository.generatePresignedUrl(anyString())).willReturn("http://presigned-url");
 
             // when
-            ProductResponse result = productSearchService.findById(productId);
+            ProductResult result = productSearchService.findById(productId);
 
             // then
             assertThat(result).isNotNull();

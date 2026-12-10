@@ -30,9 +30,6 @@ public class S3Adapter implements FileStorageRepository {
     @Value("${cloud.aws.s3.bucket}")
     private String bucketName;
 
-    @Value("${cloud.aws.region.static}")
-    private String region;
-
     @Override
     public String uploadImage(MultipartFile file) {
         validateFile(file);
@@ -78,11 +75,6 @@ public class S3Adapter implements FileStorageRepository {
         } catch (S3Exception e) {
             log.error("Failed to delete image from S3: bucket={}, key={}", bucketName, s3Key, e);
         }
-    }
-
-    @Override
-    public String getImageUrl(String s3Key) {
-        return String.format("https://%s.s3.%s.amazonaws.com/%s", bucketName, region, s3Key);
     }
 
     @Override

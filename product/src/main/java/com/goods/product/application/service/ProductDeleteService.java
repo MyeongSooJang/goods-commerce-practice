@@ -1,9 +1,9 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.infrastructure.messaging.kafka.ProductOutboxEventService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductDeleteService {
 
     private final ProductRepository productRepository;
-    private final ProductOutboxEventService productOutboxEventService;
+    private final ProductEventPort productEventPort;
 
     public void deleteProduct(String sellerId, String productId) {
         Product product = productRepository.findById(UUID.fromString(productId))
@@ -25,6 +25,6 @@ public class ProductDeleteService {
 
         product.delete();
 
-        productOutboxEventService.saveDeletedEvent(product);
+        productEventPort.announceProductDeleted(product);
     }
 }

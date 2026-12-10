@@ -1,10 +1,11 @@
-package com.goods.product.presentation.dto.request;
+package com.goods.product.application.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
-public record CategoryCreateRequest(
+/** 카테고리 등록 입력. Controller가 요청 본문으로 그대로 받는다. */
+public record CategoryCreateCommand(
         @NotBlank(message = "카테고리명은 필수입니다")
         String name,
 

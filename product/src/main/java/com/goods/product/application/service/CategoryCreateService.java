@@ -1,10 +1,9 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.dto.CategoryCreateCommand;
 import com.goods.product.common.exception.SellerCannotCreateRootCategoryException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.repository.CategoryRepository;
-import com.goods.product.presentation.dto.request.CategoryCreateRequest;
-import com.goods.product.presentation.dto.response.CategoryResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -17,50 +16,50 @@ public class CategoryCreateService {
 
     private final CategoryRepository categoryRepository;
 
-    public CategoryResponse createCategory(CategoryCreateRequest request) {
-        if (request.parentId() == null) {
-            return buildRootCategory(request);
+    public Category createCategory(CategoryCreateCommand command) {
+        if (command.parentId() == null) {
+            return buildRootCategory(command);
         }
-        return buildChildCategoryByAdmin(request);
+        return buildChildCategoryByAdmin(command);
     }
 
-    public CategoryResponse createCategoryBySeller(String sellerId, CategoryCreateRequest request) {
-        validateSellerCanCreateCategory(request);
+    public Category createCategoryBySeller(String sellerId, CategoryCreateCommand command) {
+        validateSellerCanCreateCategory(command);
 
-        Category parent = categoryRepository.findById(request.parentId());
+        Category parent = categoryRepository.findById(command.parentId());
         Category category = Category.createChild(
                 parent,
                 UUID.fromString(sellerId),
-                request.name(),
-                request.description(),
-                request.sortOrder()
+                command.name(),
+                command.description(),
+                command.sortOrder()
         );
 
-        return CategoryResponse.from(categoryRepository.save(category));
+        return categoryRepository.save(category);
     }
 
-    private CategoryResponse buildRootCategory(CategoryCreateRequest request) {
+    private Category buildRootCategory(CategoryCreateCommand command) {
         Category category = Category.createRoot(
-                request.name(),
-                request.description(),
-                request.sortOrder()
+                command.name(),
+                command.description(),
+                command.sortOrder()
         );
-        return CategoryResponse.from(categoryRepository.save(category));
+        return categoryRepository.save(category);
     }
 
-    private CategoryResponse buildChildCategoryByAdmin(CategoryCreateRequest request) {
-        Category parent = categoryRepository.findById(request.parentId());
+    private Category buildChildCategoryByAdmin(CategoryCreateCommand command) {
+        Category parent = categoryRepository.findById(command.parentId());
         Category category = Category.createChildByAdmin(
                 parent,
-                request.name(),
-                request.description(),
-                request.sortOrder()
+                command.name(),
+                command.description(),
+                command.sortOrder()
         );
-        return CategoryResponse.from(categoryRepository.save(category));
+        return categoryRepository.save(category);
     }
 
-    private void validateSellerCanCreateCategory(CategoryCreateRequest request) {
-        if (request.parentId() == null) {
+    private void validateSellerCanCreateCategory(CategoryCreateCommand command) {
+        if (command.parentId() == null) {
             throw new SellerCannotCreateRootCategoryException();
         }
     }

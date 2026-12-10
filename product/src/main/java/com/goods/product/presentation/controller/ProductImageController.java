@@ -1,9 +1,9 @@
 package com.goods.product.presentation.controller;
 
+import com.goods.product.application.dto.ProductImageResult;
 import com.goods.product.application.service.ProductImageDeleteService;
 import com.goods.product.application.service.ProductImageUpdateService;
 import com.goods.product.application.service.ProductImageUploadService;
-import com.goods.product.presentation.dto.response.ProductImageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -43,13 +43,13 @@ public class ProductImageController {
             description = "기존 상품에 이미지를 추가로 업로드합니다.",
             responses = {
                     @ApiResponse(responseCode = "201", description = "이미지 업로드 성공",
-                            content = @Content(schema = @Schema(implementation = ProductImageResponse.class))),
+                            content = @Content(schema = @Schema(implementation = ProductImageResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청"),
                     @ApiResponse(responseCode = "404", description = "상품을 찾을 수 없음")
             }
     )
     @PostMapping
-    public ResponseEntity<ProductImageResponse> uploadImage(
+    public ResponseEntity<ProductImageResult> uploadImage(
             @Parameter(description = "상품 ID", required = true)
             @PathVariable UUID productId,
             @Parameter(description = "업로드할 이미지 파일", required = true)
@@ -62,7 +62,7 @@ public class ProductImageController {
         log.info("Upload image request: productId={}, sortOrder={}, isThumbnail={}",
                 productId, sortOrder, isThumbnail);
 
-        ProductImageResponse response = productImageUploadService.uploadImage(
+        ProductImageResult response = productImageUploadService.uploadImage(
                 productId,
                 file,
                 sortOrder,

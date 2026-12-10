@@ -1,4 +1,4 @@
-package com.goods.product.presentation.dto.request;
+package com.goods.product.application.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -7,7 +7,8 @@ import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-public record ProductUpdateRequest(
+/** 상품 수정 입력. Controller가 요청 본문으로 그대로 받는다. */
+public record ProductUpdateCommand(
         @NotBlank(message = "상품명은 필수입니다")
         String title,
 

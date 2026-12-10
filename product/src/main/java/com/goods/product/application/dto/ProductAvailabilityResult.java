@@ -1,4 +1,4 @@
-package com.goods.product.presentation.dto.response;
+package com.goods.product.application.dto;
 
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductOrderStatus;
@@ -11,7 +11,8 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class ProductAvailabilityResponse {
+/** 상품 한 건의 주문 가능 여부. Controller가 응답 본문으로 그대로 쓴다. */
+public class ProductAvailabilityResult {
 
     private UUID productId;
     private UUID sellerId;
@@ -20,21 +21,21 @@ public class ProductAvailabilityResponse {
     private String thumbnailKeySnapshot;
     private ProductOrderStatus productOrderStatus;
 
-    public static ProductAvailabilityResponse notForSale(UUID productId) {
-        return new ProductAvailabilityResponse(
+    public static ProductAvailabilityResult notForSale(UUID productId) {
+        return new ProductAvailabilityResult(
             productId, null, null, null, null,
             ProductOrderStatus.NOT_FOR_SALE
         );
     }
 
-    public static ProductAvailabilityResponse of(
+    public static ProductAvailabilityResult of(
         Product product,
         Integer requestedQuantity,
         String thumbnailKeySnapshot
     ) {
         ProductOrderStatus status = determineOrderStatus(product, requestedQuantity);
 
-        return new ProductAvailabilityResponse(
+        return new ProductAvailabilityResult(
             product.getProductId(),
             product.getSellerId(),
             product.getTitle(),

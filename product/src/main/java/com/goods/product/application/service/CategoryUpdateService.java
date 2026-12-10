@@ -1,9 +1,8 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.dto.CategoryUpdateCommand;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.repository.CategoryRepository;
-import com.goods.product.presentation.dto.request.CategoryUpdateRequest;
-import com.goods.product.presentation.dto.response.CategoryResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,31 +15,31 @@ public class CategoryUpdateService {
 
     private final CategoryRepository categoryRepository;
 
-    public CategoryResponse updateCategory(
+    public Category updateCategory(
             UUID categoryId,
-            CategoryUpdateRequest request
+            CategoryUpdateCommand command
     ) {
         Category category = categoryRepository.findById(categoryId);
         category.update(
-                request.name(),
-                request.description(),
-                request.sortOrder()
+                command.name(),
+                command.description(),
+                command.sortOrder()
         );
-        return CategoryResponse.from(category);
+        return category;
     }
 
-    public CategoryResponse updateCategoryBySeller(
+    public Category updateCategoryBySeller(
             UUID categoryId,
             String sellerId,
-            CategoryUpdateRequest request
+            CategoryUpdateCommand command
     ) {
         Category category = categoryRepository.findById(categoryId);
         category.validateSeller(UUID.fromString(sellerId));
         category.update(
-                request.name(),
-                request.description(),
-                request.sortOrder()
+                command.name(),
+                command.description(),
+                command.sortOrder()
         );
-        return CategoryResponse.from(category);
+        return category;
     }
 }

@@ -1,13 +1,13 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.dto.ProductImageResult;
+import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
+import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.domain.repository.FileStorageRepository;
-import com.goods.product.infrastructure.messaging.kafka.ProductOutboxEventService;
-import com.goods.product.presentation.dto.response.ProductImageResponse;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,7 +26,7 @@ public class ProductImageUploadService {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
-    private final ProductOutboxEventService productOutboxEventService;
+    private final ProductEventPort productEventPort;
 
     /**
      * 상품 이미지 업로드
@@ -38,7 +38,7 @@ public class ProductImageUploadService {
      * @return 업로드된 이미지 정보
      */
     @Transactional
-    public ProductImageResponse uploadImage(
+    public ProductImageResult uploadImage(
             UUID productId,
             MultipartFile file,
             Integer sortOrder,
@@ -74,11 +74,11 @@ public class ProductImageUploadService {
         ProductImage savedImage = productImageRepository.save(productImage);
         log.info("ProductImage saved: imageId={}", savedImage.getImageId());
 
-        productOutboxEventService.saveUpdatedEvent(product);
+        productEventPort.announceProductUpdated(product);
         if (savedImage.isThumbnail()) {
-            productOutboxEventService.saveThumbnailChangedEvent(productId, savedImage.getS3Key());
+            productEventPort.announceThumbnailChanged(productId, savedImage.getS3Key());
         }
 
-        return ProductImageResponse.from(savedImage);
+        return ProductImageResult.from(savedImage);
     }
 }

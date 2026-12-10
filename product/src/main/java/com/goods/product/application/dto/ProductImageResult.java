@@ -1,10 +1,11 @@
-package com.goods.product.presentation.dto.response;
+package com.goods.product.application.dto;
 
 import com.goods.product.domain.entity.ProductImage;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record ProductImageResponse(
+/** 상품 이미지 조회 결과. Controller가 응답 본문으로 그대로 쓴다. */
+public record ProductImageResult(
         UUID imageId,
         String s3Key,
         String presignedUrl,
@@ -12,8 +13,8 @@ public record ProductImageResponse(
         Boolean isThumbnail,
         LocalDateTime createdAt
 ) {
-    public static ProductImageResponse from(ProductImage image) {
-        return new ProductImageResponse(
+    public static ProductImageResult from(ProductImage image) {
+        return new ProductImageResult(
                 image.getImageId(),
                 image.getS3Key(),
                 null,  // presignedUrl은 서비스에서 생성
@@ -23,8 +24,8 @@ public record ProductImageResponse(
         );
     }
 
-    public static ProductImageResponse from(ProductImage image, String presignedUrl) {
-        return new ProductImageResponse(
+    public static ProductImageResult from(ProductImage image, String presignedUrl) {
+        return new ProductImageResult(
                 image.getImageId(),
                 image.getS3Key(),
                 presignedUrl,
@@ -34,7 +35,7 @@ public record ProductImageResponse(
         );
     }
 
-    public static ProductImageResponse ofThumbnail(String s3Key, String presignedUrl) {
-        return new ProductImageResponse(null, s3Key, presignedUrl, 0, true, null);
+    public static ProductImageResult ofThumbnail(String s3Key, String presignedUrl) {
+        return new ProductImageResult(null, s3Key, presignedUrl, 0, true, null);
     }
 }

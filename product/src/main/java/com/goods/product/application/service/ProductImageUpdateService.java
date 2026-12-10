@@ -1,5 +1,6 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.common.exception.ImageNotOwnedByProductException;
 import com.goods.product.common.exception.ProductImageNotFoundException;
 import com.goods.product.common.exception.ProductNotFoundException;
@@ -7,7 +8,6 @@ import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.infrastructure.messaging.kafka.ProductOutboxEventService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,7 +22,7 @@ public class ProductImageUpdateService {
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
-    private final ProductOutboxEventService productOutboxEventService;
+    private final ProductEventPort productEventPort;
 
     public void changeThumbnail(UUID productId, UUID imageId) {
         Product product = productRepository.findById(productId)
@@ -44,8 +44,8 @@ public class ProductImageUpdateService {
         newThumbnail.markAsThumbnail();
         productImageRepository.save(newThumbnail);
 
-        productOutboxEventService.saveUpdatedEvent(product);
-        productOutboxEventService.saveThumbnailChangedEvent(productId, newThumbnail.getS3Key());
+        productEventPort.announceProductUpdated(product);
+        productEventPort.announceThumbnailChanged(productId, newThumbnail.getS3Key());
 
         log.info("Thumbnail changed: productId={}, imageId={}", productId, imageId);
     }

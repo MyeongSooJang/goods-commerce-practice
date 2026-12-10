@@ -8,7 +8,5 @@ public interface FileStorageRepository {
 
     void deleteImage(String imageKey);
 
-    String getImageUrl(String imageKey);
-
     String generatePresignedUrl(String imageKey);
 }

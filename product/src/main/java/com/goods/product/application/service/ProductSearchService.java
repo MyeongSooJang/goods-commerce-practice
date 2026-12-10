@@ -1,5 +1,7 @@
 package com.goods.product.application.service;
 
+import com.goods.product.application.dto.ProductImageResult;
+import com.goods.product.application.dto.ProductResult;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
@@ -7,8 +9,6 @@ import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import com.goods.product.presentation.dto.response.ProductImageResponse;
-import com.goods.product.presentation.dto.response.ProductResponse;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,7 +31,7 @@ public class ProductSearchService {
     private final FileStorageRepository fileStorageRepository;
     private final CategoryRepository categoryRepository;
 
-    public Page<ProductResponse> findDisplayProducts(
+    public Page<ProductResult> findDisplayProducts(
             String categoryId,
             String keyword,
             BigDecimal minPrice,
@@ -42,19 +42,19 @@ public class ProductSearchService {
 
         return productRepository.findDisplayProductsWithFilters(
                         categoryIds, keyword, minPrice, maxPrice, withDefaultSort(pageable))
-                .map(this::toListResponse);
+                .map(this::toListResult);
     }
 
     /**
      * 목록 응답: 썸네일 한 장만 포함한다.
      */
-    private ProductResponse toListResponse(Product product) {
-        List<ProductImageResponse> images = productImageRepository.findThumbnailByProductId(product.getProductId())
+    private ProductResult toListResult(Product product) {
+        List<ProductImageResult> images = productImageRepository.findThumbnailByProductId(product.getProductId())
                 .map(ProductImage::getS3Key)
-                .map(s3Key -> ProductImageResponse.ofThumbnail(s3Key, fileStorageRepository.generatePresignedUrl(s3Key)))
+                .map(s3Key -> ProductImageResult.ofThumbnail(s3Key, fileStorageRepository.generatePresignedUrl(s3Key)))
                 .map(List::of)
                 .orElseGet(List::of);
-        return new ProductResponse(
+        return new ProductResult(
                 product.getProductId(),
                 product.getSellerId(),
                 product.getTitle(),
@@ -92,27 +92,27 @@ public class ProductSearchService {
         return categoryIds;
     }
 
-    public Page<ProductResponse> findPopularProducts(Pageable pageable) {
+    public Page<ProductResult> findPopularProducts(Pageable pageable) {
         Page<Product> products = productRepository.findPopularProducts(pageable);
         return products.map(product -> {
             List<ProductImage> images = productImageRepository.findByProductId(product.getProductId());
-            return buildProductResponse(product, images);
+            return buildProductResult(product, images);
         });
     }
 
-    public Page<ProductResponse> getAllProducts(Pageable pageable) {
+    public Page<ProductResult> getAllProducts(Pageable pageable) {
         Page<Product> products = productRepository.findAll(pageable);
         return products.map(product -> {
             List<ProductImage> images = productImageRepository.findByProductId(product.getProductId());
-            return buildProductResponse(product, images);
+            return buildProductResult(product, images);
         });
     }
 
-    public Page<ProductResponse> findBySellerId(String sellerId, Pageable pageable) {
+    public Page<ProductResult> findBySellerId(String sellerId, Pageable pageable) {
         Page<Product> products = productRepository.findBySellerId(UUID.fromString(sellerId), pageable);
         return products.map(product -> {
             List<ProductImage> images = productImageRepository.findByProductId(product.getProductId());
-            return buildProductResponse(product, images);
+            return buildProductResult(product, images);
         });
     }
 
@@ -121,38 +121,38 @@ public class ProductSearchService {
     }
 
     @Transactional
-    public ProductResponse findById(String productId) {
+    public ProductResult findById(String productId) {
         Product product = productRepository.findById(UUID.fromString(productId))
                 .orElseThrow(ProductNotFoundException::new);
         product.increaseViewCount();
         productRepository.save(product);
 
         List<ProductImage> images = productImageRepository.findByProductId(UUID.fromString(productId));
-        return buildProductResponse(product, images);
+        return buildProductResult(product, images);
     }
 
-    public List<ProductResponse> findByProductIds(List<UUID> productIds) {
+    public List<ProductResult> findByProductIds(List<UUID> productIds) {
         List<Product> products = productRepository.findAllByProductIdIn(productIds);
         return products.stream()
                 .map(product -> {
                     List<ProductImage> images = productImageRepository.findByProductId(product.getProductId());
-                    return buildProductResponse(product, images);
+                    return buildProductResult(product, images);
                 })
                 .toList();
     }
 
     /**
-     * ProductResponse 생성 (Presigned URL 포함)
+     * ProductResult 생성 (Presigned URL 포함)
      */
-    private ProductResponse buildProductResponse(Product product, List<ProductImage> images) {
-        List<ProductImageResponse> imageResponses = images.stream()
+    private ProductResult buildProductResult(Product product, List<ProductImage> images) {
+        List<ProductImageResult> imageResults = images.stream()
                 .map(image -> {
                     String presignedUrl = fileStorageRepository.generatePresignedUrl(image.getS3Key());
-                    return ProductImageResponse.from(image, presignedUrl);
+                    return ProductImageResult.from(image, presignedUrl);
                 })
                 .toList();
 
-        return new ProductResponse(
+        return new ProductResult(
                 product.getProductId(),
                 product.getSellerId(),
                 product.getTitle(),
@@ -164,7 +164,7 @@ public class ProductSearchService {
                 product.getCategory().getCategoryId(),
                 product.getCategory().getName(),
                 product.getCreatedAt(),
-                imageResponses
+                imageResults
         );
     }
 }
