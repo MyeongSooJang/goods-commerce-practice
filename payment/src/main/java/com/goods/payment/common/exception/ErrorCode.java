@@ -28,13 +28,11 @@ public enum ErrorCode {
 
     CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND, "충전 내역을 찾을 수 없습니다."),
     ORDER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "주문 결제 정보를 찾을 수 없습니다."),
-    AUCTION_DEPOSIT_NOT_FOUND(HttpStatus.NOT_FOUND, "경매 예치금 정보를 찾을 수 없습니다."),
     ESCROW_NOT_FOUND(HttpStatus.NOT_FOUND, "에스크로 정보를 찾을 수 없습니다."),
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "지갑 정보를 찾을 수 없습니다."),
 
     INSUFFICIENT_WALLET_BALANCE(HttpStatus.CONFLICT, "예치금 잔액이 부족합니다."),
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),
-    AUCTION_DEPOSIT_PROCESSING_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "경매 입찰 수수료 처리 중 오류가 발생했습니다."),
     PAYMENT_GATEWAY_ERROR(HttpStatus.BAD_GATEWAY, "결제 게이트웨이 처리 중 오류가 발생했습니다.");
 
     private final HttpStatus httpStatus;

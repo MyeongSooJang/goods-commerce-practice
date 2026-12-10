@@ -17,8 +17,7 @@ import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
-import com.goods.payment.infrastructure.crypto.WithdrawAccountEncryptionService;
-import com.goods.payment.infrastructure.crypto.WithdrawAccountMaskingService;
+import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -38,8 +37,7 @@ public class WithdrawService {
     private final WithdrawRequestRepository withdrawRequestRepository;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-    private final WithdrawAccountEncryptionService withdrawAccountEncryptionService;
-    private final WithdrawAccountMaskingService withdrawAccountMaskingService;
+    private final WithdrawAccountProtectionPort withdrawAccountProtectionPort;
 
     public WithdrawService(
             WalletRepository walletRepository,
@@ -47,16 +45,14 @@ public class WithdrawService {
             WithdrawRequestRepository withdrawRequestRepository,
             IdentifierGenerator identifierGenerator,
             TimeProvider timeProvider,
-            WithdrawAccountEncryptionService withdrawAccountEncryptionService,
-            WithdrawAccountMaskingService withdrawAccountMaskingService
+            WithdrawAccountProtectionPort withdrawAccountProtectionPort
     ) {
         this.walletRepository = walletRepository;
         this.walletTransactionRepository = walletTransactionRepository;
         this.withdrawRequestRepository = withdrawRequestRepository;
         this.identifierGenerator = identifierGenerator;
         this.timeProvider = timeProvider;
-        this.withdrawAccountEncryptionService = withdrawAccountEncryptionService;
-        this.withdrawAccountMaskingService = withdrawAccountMaskingService;
+        this.withdrawAccountProtectionPort = withdrawAccountProtectionPort;
     }
 
     public WithdrawResult withdraw(WithdrawCommand command) {
@@ -159,9 +155,9 @@ public class WithdrawService {
                 command.amount(),
                 fee,
                 actualAmount,
-                withdrawAccountEncryptionService.encrypt(normalizedBankAccount),
-                withdrawAccountEncryptionService.encrypt(normalizedAccountHolder),
-                withdrawAccountMaskingService.mask(normalizedBankAccount),
+                withdrawAccountProtectionPort.encrypt(normalizedBankAccount),
+                withdrawAccountProtectionPort.encrypt(normalizedAccountHolder),
+                withdrawAccountProtectionPort.mask(normalizedBankAccount),
                 requestedAt
         );
     }

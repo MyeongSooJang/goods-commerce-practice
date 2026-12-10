@@ -1,19 +1,16 @@
 package com.goods.payment.application.service;
 
+import com.goods.payment.application.dto.OrderPaymentApiCommand;
+import com.goods.payment.application.dto.OrderPaymentApiLineCommand;
+import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.application.dto.OrderPaymentCommand;
+import com.goods.payment.application.dto.OrderPaymentFailureCode;
 import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
+import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
-import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
-import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentResultMessage;
-import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentResultStatus;
-import com.goods.payment.infrastructure.messaging.kafka.OrderPaymentResultOutboxEventSaver;
-import com.goods.payment.presentation.dto.request.OrderPaymentApiRequest;
-import com.goods.payment.presentation.dto.request.OrderPaymentApiOrderLineRequest;
-import com.goods.payment.presentation.dto.response.OrderPaymentApiResponse;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
@@ -27,18 +24,21 @@ import org.springframework.stereotype.Service;
 @Service
 public class OrderPaymentApiService {
 
+    private static final String SUCCESS_STATUS = "SUCCESS";
+    private static final String FAILED_STATUS = "FAILED";
+
     private final OrderPaymentService orderPaymentService;
-    private final OrderPaymentResultOutboxEventSaver orderPaymentResultOutboxEventSaver;
+    private final PaymentEventPort paymentEventPort;
 
     public OrderPaymentApiService(
             OrderPaymentService orderPaymentService,
-            OrderPaymentResultOutboxEventSaver orderPaymentResultOutboxEventSaver
+            PaymentEventPort paymentEventPort
     ) {
         this.orderPaymentService = orderPaymentService;
-        this.orderPaymentResultOutboxEventSaver = orderPaymentResultOutboxEventSaver;
+        this.paymentEventPort = paymentEventPort;
     }
 
-    public OrderPaymentApiResponse payOrder(OrderPaymentApiRequest request) {
+    public OrderPaymentApiResult payOrder(OrderPaymentApiCommand request) {
         validateRequest(request);
         try {
             OrderPaymentResult result = orderPaymentService.payOrder(new OrderPaymentCommand(
@@ -49,60 +49,49 @@ public class OrderPaymentApiService {
             ));
             return successResponse(request, result);
         } catch (WalletNotFoundException e) {
-            return failureResponse(request, OrderPaymentFailureReason.WALLET_NOT_FOUND);
+            return failureResponse(request, OrderPaymentFailureCode.WALLET_NOT_FOUND);
         } catch (IllegalArgumentException e) {
-            return failureResponse(request, OrderPaymentFailureReason.INSUFFICIENT_BALANCE);
+            return failureResponse(request, OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
         } catch (InvalidOrderPaymentRequestException e) {
-            return failureResponse(request, OrderPaymentFailureReason.INVALID_REQUEST);
+            return failureResponse(request, OrderPaymentFailureCode.INVALID_REQUEST);
         } catch (RuntimeException e) {
-            return failureResponse(request, OrderPaymentFailureReason.INTERNAL_ERROR);
+            return failureResponse(request, OrderPaymentFailureCode.INTERNAL_ERROR);
         }
     }
 
-    private OrderPaymentApiResponse successResponse(OrderPaymentApiRequest request, OrderPaymentResult result) {
-        orderPaymentResultOutboxEventSaver.save(new OrderPaymentResultMessage(
-                UUID.randomUUID(),
-                request.orderId(),
-                request.buyerId(),
-                request.totalPrice(),
-                OrderPaymentResultStatus.SUCCESS,
-                null,
-                Instant.now()
-        ));
+    private OrderPaymentApiResult successResponse(OrderPaymentApiCommand request, OrderPaymentResult result) {
+        paymentEventPort.announceOrderPaymentSucceeded(request.orderId(), request.buyerId(), request.totalPrice());
 
-        return new OrderPaymentApiResponse(
+        return new OrderPaymentApiResult(
                 request.orderId(),
                 request.buyerId(),
                 request.totalPrice(),
-                OrderPaymentResultStatus.SUCCESS.name(),
+                SUCCESS_STATUS,
                 null
         );
     }
 
-    private OrderPaymentApiResponse failureResponse(
-            OrderPaymentApiRequest request,
-            OrderPaymentFailureReason reason
+    private OrderPaymentApiResult failureResponse(
+            OrderPaymentApiCommand request,
+            OrderPaymentFailureCode reason
     ) {
-        orderPaymentResultOutboxEventSaver.save(new OrderPaymentResultMessage(
-                UUID.randomUUID(),
+        paymentEventPort.announceOrderPaymentFailed(
                 request.orderId(),
                 request.buyerId(),
                 request.totalPrice(),
-                OrderPaymentResultStatus.FAILED,
-                reason,
-                Instant.now()
-        ));
+                reason
+        );
 
-        return new OrderPaymentApiResponse(
+        return new OrderPaymentApiResult(
                 request.orderId(),
                 request.buyerId(),
                 request.totalPrice(),
-                OrderPaymentResultStatus.FAILED.name(),
+                FAILED_STATUS,
                 reason.name()
         );
     }
 
-    private void validateRequest(OrderPaymentApiRequest request) {
+    private void validateRequest(OrderPaymentApiCommand request) {
         if (request == null) {
             throw new InvalidOrderPaymentRequestException("주문 결제 API 요청은 필수입니다.");
         }
@@ -121,7 +110,7 @@ public class OrderPaymentApiService {
 
         BigDecimal lineTotalAmount = BigDecimal.ZERO;
         Set<UUID> seenOrderItemIds = new HashSet<>();
-        for (OrderPaymentApiOrderLineRequest orderLine : request.orderLines()) {
+        for (OrderPaymentApiLineCommand orderLine : request.orderLines()) {
             if (orderLine == null) {
                 throw new InvalidOrderPaymentRequestException("orderLines must not contain null.");
             }
@@ -149,7 +138,7 @@ public class OrderPaymentApiService {
     }
 
     // orderLines를 orderItem 단위 결제 입력으로 정규화한다.
-    private List<OrderPaymentLineCommand> toPaymentLines(List<OrderPaymentApiOrderLineRequest> orderLines) {
+    private List<OrderPaymentLineCommand> toPaymentLines(List<OrderPaymentApiLineCommand> orderLines) {
         return orderLines.stream()
                 .map(line -> new OrderPaymentLineCommand(
                         line.orderItemId(),

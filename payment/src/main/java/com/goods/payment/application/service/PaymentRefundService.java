@@ -35,12 +35,9 @@ import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
-import com.goods.payment.infrastructure.messaging.kafka.OrderRefundResultOutboxEventSaver;
-import com.goods.payment.infrastructure.messaging.kafka.contract.OrderRefundResultMessage;
-import com.goods.payment.infrastructure.messaging.kafka.contract.OrderRefundResultStatus;
+import com.goods.payment.application.port.PaymentEventPort;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -74,7 +71,7 @@ public class PaymentRefundService {
     private final TimeProvider timeProvider;
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderRefundNotificationGateway orderRefundNotificationGateway;
-    private final OrderRefundResultOutboxEventSaver orderRefundResultOutboxEventSaver;
+    private final PaymentEventPort paymentEventPort;
 
     public PaymentRefundService(
             PaymentRefundRepository paymentRefundRepository,
@@ -90,7 +87,7 @@ public class PaymentRefundService {
             TimeProvider timeProvider,
             OrderPaymentRepository orderPaymentRepository,
             OrderRefundNotificationGateway orderRefundNotificationGateway,
-            OrderRefundResultOutboxEventSaver orderRefundResultOutboxEventSaver
+            PaymentEventPort paymentEventPort
     ) {
         this.paymentRefundRepository = paymentRefundRepository;
         this.paymentRefundAllocationRepository = paymentRefundAllocationRepository;
@@ -105,7 +102,7 @@ public class PaymentRefundService {
         this.timeProvider = timeProvider;
         this.orderPaymentRepository = orderPaymentRepository;
         this.orderRefundNotificationGateway = orderRefundNotificationGateway;
-        this.orderRefundResultOutboxEventSaver = orderRefundResultOutboxEventSaver;
+        this.paymentEventPort = paymentEventPort;
     }
 
     @Transactional
@@ -929,17 +926,7 @@ public class PaymentRefundService {
                 .map(PaymentRefundItemCommand::orderItemId)
                 .distinct()
                 .toList();
-        orderRefundResultOutboxEventSaver.save(
-                new OrderRefundResultMessage(
-                        identifierGenerator.generateUuid(),
-                        paymentRefund.getRefundId(),
-                        paymentRefund.getOrderId(),
-                        orderItemIds,
-                        OrderRefundResultStatus.SUCCESS,
-                        null,
-                        Instant.now()
-                )
-        );
+        paymentEventPort.announceOrderRefundSucceeded(paymentRefund, orderItemIds);
     }
 
     private enum CompletionFlow {

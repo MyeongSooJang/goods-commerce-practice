@@ -319,7 +319,6 @@ DLQ:
 | `WITHDRAW_AMOUNT_NOT_GREATER_THAN_FEE` | 수수료 이하 출금 요청 |
 | `INVALID_INPUT_VALUE` | 공통 입력값 오류 |
 | `CHARGE_NOT_FOUND` | 충전 내역 없음 |
-| `AUCTION_DEPOSIT_NOT_FOUND` | 경매 예치금 원장 없음 |
 | `ESCROW_NOT_FOUND` | 에스크로 없음 |
 | `WALLET_NOT_FOUND` | 지갑 없음 |
 | `INSUFFICIENT_WALLET_BALANCE` | 잔액 부족 |

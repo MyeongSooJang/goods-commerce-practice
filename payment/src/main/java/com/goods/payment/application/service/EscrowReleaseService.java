@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.EscrowReleaseCommand;
 import com.goods.payment.application.dto.EscrowReleaseResult;
-import com.goods.payment.application.event.SettlementCandidateCreatedEvent;
 import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
@@ -12,7 +11,7 @@ import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
-import com.goods.payment.infrastructure.messaging.kafka.SettlementCandidateCreatedOutboxEventSaver;
+import com.goods.payment.application.port.PaymentEventPort;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -30,20 +29,20 @@ public class EscrowReleaseService {
     private final EscrowRepository escrowRepository;
     private final EscrowTransactionRepository escrowTransactionRepository;
     private final IdentifierGenerator identifierGenerator;
-    private final SettlementCandidateCreatedOutboxEventSaver settlementCandidateCreatedOutboxEventSaver;
+    private final PaymentEventPort paymentEventPort;
     private final TimeProvider timeProvider;
 
     public EscrowReleaseService(
             EscrowRepository escrowRepository,
             EscrowTransactionRepository escrowTransactionRepository,
             IdentifierGenerator identifierGenerator,
-            SettlementCandidateCreatedOutboxEventSaver settlementCandidateCreatedOutboxEventSaver,
+            PaymentEventPort paymentEventPort,
             TimeProvider timeProvider
     ) {
         this.escrowRepository = escrowRepository;
         this.escrowTransactionRepository = escrowTransactionRepository;
         this.identifierGenerator = identifierGenerator;
-        this.settlementCandidateCreatedOutboxEventSaver = settlementCandidateCreatedOutboxEventSaver;
+        this.paymentEventPort = paymentEventPort;
         this.timeProvider = timeProvider;
     }
 
@@ -87,16 +86,7 @@ public class EscrowReleaseService {
             releasedAmount = releasedAmount.add(escrow.getAmount());
 
             // settlement는 escrow 단위 원천 항목을 적재하므로, 해제된 escrow별로 후보를 발행한다.
-            settlementCandidateCreatedOutboxEventSaver.save(new SettlementCandidateCreatedEvent(
-                    identifierGenerator.generateUuid(),
-                    escrow.getOrderId(),
-                    escrow.getEscrowId(),
-                    escrow.getSellerMemberId(),
-                    escrow.getAmount(),
-                    escrow.getReleasedAt(),
-                    command.confirmationType(),
-                    now
-            ));
+            paymentEventPort.announceSettlementCandidateCreated(escrow, command.confirmationType(), now);
         }
 
         if (!releasedAny) {

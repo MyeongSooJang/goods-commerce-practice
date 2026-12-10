@@ -11,11 +11,11 @@ import com.goods.payment.application.service.OrderPaymentApiService;
 import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.presentation.dto.request.ChargeCreateRequest;
-import com.goods.payment.presentation.dto.request.OrderPaymentApiOrderLineRequest;
-import com.goods.payment.presentation.dto.request.OrderPaymentApiRequest;
+import com.goods.payment.application.dto.OrderPaymentApiLineCommand;
+import com.goods.payment.application.dto.OrderPaymentApiCommand;
 import com.goods.payment.presentation.dto.response.ApiResponse;
 import com.goods.payment.presentation.dto.response.ChargeCreateResponse;
-import com.goods.payment.presentation.dto.response.OrderPaymentApiResponse;
+import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.presentation.dto.response.WalletSummaryResponse;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
 import com.goods.common.security.auth.enumtype.MemberRole;
@@ -111,15 +111,15 @@ class PaymentControllerTest {
 
     @DisplayName("주문 결제 요청 성공 시 200과 공통 응답 래퍼를 반환한다")
     @Test
-    void payOrderReturnsOkApiResponse() {
+    void 주문_결제가_성공하면_200과_결제_결과를_공통_응답으로_감싸_반환한다() {
         UUID orderId = UUID.randomUUID();
         UUID buyerId = UUID.randomUUID();
-        OrderPaymentApiRequest request = new OrderPaymentApiRequest(
+        OrderPaymentApiCommand request = new OrderPaymentApiCommand(
                 orderId,
                 buyerId,
                 BigDecimal.valueOf(12000L),
                 Instant.parse("2026-04-01T10:00:00Z"),
-                List.of(new OrderPaymentApiOrderLineRequest(
+                List.of(new OrderPaymentApiLineCommand(
                         UUID.randomUUID(),
                         UUID.randomUUID(),
                         BigDecimal.valueOf(12000L),
@@ -127,7 +127,7 @@ class PaymentControllerTest {
                         BigDecimal.valueOf(12000L)
                 ))
         );
-        given(orderPaymentApiService.payOrder(request)).willReturn(new OrderPaymentApiResponse(
+        given(orderPaymentApiService.payOrder(request)).willReturn(new OrderPaymentApiResult(
                 orderId,
                 buyerId,
                 BigDecimal.valueOf(12000L),
@@ -135,7 +135,7 @@ class PaymentControllerTest {
                 null
         ));
 
-        ResponseEntity<ApiResponse<OrderPaymentApiResponse>> response = paymentController.payOrder(request);
+        ResponseEntity<ApiResponse<OrderPaymentApiResult>> response = paymentController.payOrder(request);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();

@@ -22,9 +22,6 @@ import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
-import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResultMessage;
-import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResultStatus;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -107,7 +104,7 @@ public class CardPaymentConfirmService {
             );
             escrowRepository.saveAll(heldEscrows);
             saveOrderPaymentRecords(command, transactionGroupId, confirmation.approvedAt());
-            publishCardConfirmSuccess(command.orderId());
+            cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
 
             return new CardPaymentConfirmResult(
                     transactionGroupId,
@@ -119,7 +116,7 @@ public class CardPaymentConfirmService {
             );
         } catch (RuntimeException exception) {
             if (command != null && command.orderId() != null) {
-                publishCardConfirmFailure(command.orderId(), resolveFailReason(exception));
+                cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailReason(exception));
             }
             throw exception;
         }
@@ -272,26 +269,6 @@ public class CardPaymentConfirmService {
             failTransactions(cardTransactions, exception.getMessage());
             throw exception;
         }
-    }
-
-    private void publishCardConfirmSuccess(UUID orderId) {
-        cardConfirmResultEventPublisher.publish(new CardConfirmResultMessage(
-                identifierGenerator.generateUuid(),
-                orderId,
-                CardConfirmResultStatus.SUCCESS,
-                null,
-                Instant.now()
-        ));
-    }
-
-    private void publishCardConfirmFailure(UUID orderId, String failReason) {
-        cardConfirmResultEventPublisher.publish(new CardConfirmResultMessage(
-                identifierGenerator.generateUuid(),
-                orderId,
-                CardConfirmResultStatus.FAILED,
-                failReason,
-                Instant.now()
-        ));
     }
 
     private String resolveFailReason(RuntimeException exception) {

@@ -1,4 +1,4 @@
-package com.goods.payment.presentation.dto.request;
+package com.goods.payment.application.dto;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -6,10 +6,10 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * 주문 결제 API 요청의 주문 라인 DTO다.
+ * 주문 결제 API 입력의 주문 라인이다.
  * Kafka 요청 계약과 최대한 유사하게 유지해 seller 집계 입력으로 사용한다.
  */
-public record OrderPaymentApiOrderLineRequest(
+public record OrderPaymentApiLineCommand(
         @NotNull(message = "주문 항목 ID는 필수입니다.")
         UUID orderItemId,
 

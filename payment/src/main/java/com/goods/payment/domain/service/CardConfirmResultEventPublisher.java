@@ -1,8 +1,10 @@
 package com.goods.payment.domain.service;
 
-import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResultMessage;
+import java.util.UUID;
 
 public interface CardConfirmResultEventPublisher {
 
-    void publish(CardConfirmResultMessage event);
+    void publishConfirmSucceeded(UUID orderId);
+
+    void publishConfirmFailed(UUID orderId, String failReason);
 }

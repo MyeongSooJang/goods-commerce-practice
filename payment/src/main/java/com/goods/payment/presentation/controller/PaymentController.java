@@ -8,6 +8,8 @@ import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmFailureCommand;
 import com.goods.payment.application.dto.ChargeCreateCommand;
 import com.goods.payment.application.dto.AuctionDepositCommand;
+import com.goods.payment.application.dto.OrderPaymentApiCommand;
+import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.application.dto.PaymentRefundCommand;
 import com.goods.payment.application.dto.PaymentRefundItemCommand;
 import com.goods.payment.application.dto.SellerRefundCommand;
@@ -26,7 +28,6 @@ import com.goods.payment.presentation.dto.request.ChargeConfirmFailureRequest;
 import com.goods.payment.presentation.dto.request.ChargeConfirmRequest;
 import com.goods.payment.presentation.dto.request.ChargeCreateRequest;
 import com.goods.payment.presentation.dto.request.AuctionFeeVerificationRequest;
-import com.goods.payment.presentation.dto.request.OrderPaymentApiRequest;
 import com.goods.payment.presentation.dto.request.PaymentCancellationRequest;
 import com.goods.payment.presentation.dto.request.SellerRefundConfirmRequest;
 import com.goods.payment.presentation.dto.request.WithdrawCreateRequest;
@@ -39,7 +40,6 @@ import com.goods.payment.presentation.dto.response.ChargeCreateResponse;
 import com.goods.payment.presentation.dto.response.ChargeDetailResponse;
 import com.goods.payment.presentation.dto.response.ChargeListItemResponse;
 import com.goods.payment.presentation.dto.response.EscrowTransactionItemResponse;
-import com.goods.payment.presentation.dto.response.OrderPaymentApiResponse;
 import com.goods.payment.presentation.dto.response.OrderPaymentDetailResponse;
 import com.goods.payment.presentation.dto.response.PagedResponse;
 import com.goods.payment.presentation.dto.response.PaymentRefundResponse;
@@ -372,8 +372,8 @@ public class PaymentController {
 
     @PostMapping("/orders")
     @Operation(summary = "주문 결제")
-    public ResponseEntity<ApiResponse<OrderPaymentApiResponse>> payOrder(
-            @Valid @RequestBody OrderPaymentApiRequest request
+    public ResponseEntity<ApiResponse<OrderPaymentApiResult>> payOrder(
+            @Valid @RequestBody OrderPaymentApiCommand request
     ) {
         return ResponseEntity.ok(ApiResponse.success(orderPaymentApiService.payOrder(request)));
     }

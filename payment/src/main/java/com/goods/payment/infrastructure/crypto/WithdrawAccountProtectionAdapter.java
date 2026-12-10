@@ -1,5 +1,6 @@
 package com.goods.payment.infrastructure.crypto;
 
+import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import com.goods.payment.infrastructure.config.WithdrawCryptoProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -10,11 +11,14 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import lombok.RequiredArgsConstructor;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 
-@Service
+/**
+ * {@link WithdrawAccountProtectionPort}의 구현이다. AES-GCM으로 암호화하고 계좌번호 길이에 따라 마스킹한다.
+ */
+@Component
 @RequiredArgsConstructor
-public class WithdrawAccountEncryptionService {
+public class WithdrawAccountProtectionAdapter implements WithdrawAccountProtectionPort {
 
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
     private static final int IV_LENGTH_BYTES = 12;
@@ -23,6 +27,7 @@ public class WithdrawAccountEncryptionService {
     private final WithdrawCryptoProperties properties;
     private final SecureRandom secureRandom = new SecureRandom();
 
+    @Override
     public String encrypt(String plainText) {
         try {
             byte[] iv = new byte[IV_LENGTH_BYTES];
@@ -38,23 +43,18 @@ public class WithdrawAccountEncryptionService {
         }
     }
 
-    public String decrypt(String encryptedValue) {
-        try {
-            String[] parts = encryptedValue.split(":", 2);
-            if (parts.length != 2) {
-                throw new IllegalArgumentException("암호화된 출금 계좌 정보 형식이 올바르지 않습니다.");
-            }
-
-            byte[] iv = Base64.getDecoder().decode(parts[0]);
-            byte[] encrypted = Base64.getDecoder().decode(parts[1]);
-
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.DECRYPT_MODE, buildKey(), new GCMParameterSpec(TAG_LENGTH_BITS, iv));
-            byte[] decrypted = cipher.doFinal(encrypted);
-            return new String(decrypted, StandardCharsets.UTF_8);
-        } catch (Exception exception) {
-            throw new IllegalStateException("출금 계좌 정보를 복호화하지 못했습니다.", exception);
+    @Override
+    public String mask(String normalizedBankAccount) {
+        int length = normalizedBankAccount.length();
+        if (length <= 4) {
+            return "****";
         }
+        if (length <= 8) {
+            return normalizedBankAccount.substring(0, 2) + "****"
+                    + normalizedBankAccount.substring(length - 2);
+        }
+        return normalizedBankAccount.substring(0, 3) + "-****-"
+                + normalizedBankAccount.substring(length - 4);
     }
 
     private SecretKeySpec buildKey() throws NoSuchAlgorithmException {
