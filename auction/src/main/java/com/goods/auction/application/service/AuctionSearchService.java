@@ -1,13 +1,9 @@
 package com.goods.auction.application.service;
 
-import com.goods.auction.application.usecase.AuctionSearchUseCase;
+import com.goods.auction.application.dto.AuctionSellerBlockingResult;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.enumtype.AuctionStatus;
 import com.goods.auction.domain.repository.AuctionRepository;
-import com.goods.auction.presentation.dto.response.AuctionSellerBlockingSummaryResponse;
-import com.goods.auction.presentation.dto.response.AuctionResponse;
-import com.goods.auction.presentation.dto.response.PagedResponse;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -19,39 +15,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class AuctionSearchService implements AuctionSearchUseCase {
+public class AuctionSearchService {
 
     private static final int MAX_PAGE_SIZE = 100;
 
     private final AuctionRepository auctionRepository;
 
-    @Override
-    public AuctionResponse findById(UUID auctionId) {
-        Auction auction = auctionRepository.findById(auctionId);
-        return AuctionResponse.from(auction);
+    public Auction findById(UUID auctionId) {
+        return auctionRepository.findById(auctionId);
     }
 
-    @Override
-    public PagedResponse<AuctionResponse> search(AuctionStatus status, int page, int size) {
-        Page<Auction> result = findAuctions(status, page, size);
-
-        List<AuctionResponse> items = result.getContent().stream()
-                .map(AuctionResponse::from)
-                .toList();
-
-        return new PagedResponse<>(
-                items,
-                result.getNumber(),
-                result.getSize(),
-                result.getTotalElements(),
-                result.getTotalPages(),
-                result.hasNext()
-        );
+    public Page<Auction> search(AuctionStatus status, int page, int size) {
+        return findAuctions(status, page, size);
     }
 
-    @Override
-    public AuctionSellerBlockingSummaryResponse getSellerBlockingSummary(UUID sellerId) {
-        return new AuctionSellerBlockingSummaryResponse(
+    public AuctionSellerBlockingResult findSellerBlocking(UUID sellerId) {
+        return new AuctionSellerBlockingResult(
                 auctionRepository.existsBySellerIdAndStatus(sellerId, AuctionStatus.WAITING),
                 auctionRepository.existsBySellerIdAndStatus(sellerId, AuctionStatus.ONGOING),
                 auctionRepository.existsBySellerIdAndStatus(sellerId, AuctionStatus.PENDING_PAYMENT)

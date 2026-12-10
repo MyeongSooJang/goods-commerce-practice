@@ -1,7 +1,8 @@
 package com.goods.auction.presentation.controller;
 
-import com.goods.auction.application.usecase.BidCreateUseCase;
-import com.goods.auction.application.usecase.BidSearchUseCase;
+import com.goods.auction.application.service.BidCreateService;
+import com.goods.auction.application.service.BidSearchService;
+import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
 import com.goods.auction.presentation.dto.request.BidPlaceRequest;
 import com.goods.auction.presentation.dto.response.ApiResponse;
@@ -13,6 +14,7 @@ import jakarta.validation.Valid;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,8 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class BidController {
 
-    private final BidCreateUseCase bidCreateUseCase;
-    private final BidSearchUseCase bidSearchUseCase;
+    private final BidCreateService bidCreateService;
+    private final BidSearchService bidSearchService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<BidResponse>> place(
@@ -37,9 +39,9 @@ public class BidController {
             @CurrentMember AuthenticatedMember member,
             @Valid @RequestBody BidPlaceRequest request
     ) {
-        BidResponse response = bidCreateUseCase.place(auctionId, member.memberId(), request);
+        Bid bid = bidCreateService.place(auctionId, member.memberId(), request.bidPrice());
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(response));
+                .body(ApiResponse.success(BidResponse.from(bid)));
     }
 
     @GetMapping
@@ -48,12 +50,12 @@ public class BidController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        PagedResponse<BidResponse> response = bidSearchUseCase.searchByAuction(auctionId, page, size);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Page<Bid> bids = bidSearchService.searchByAuction(auctionId, page, size);
+        return ResponseEntity.ok(ApiResponse.success(PagedResponse.convertPage(bids, BidResponse::from)));
     }
 
     @GetMapping("/stats")
     public ResponseEntity<ApiResponse<Map<BidStatus, Long>>> stats(@PathVariable UUID auctionId) {
-        return ResponseEntity.ok(ApiResponse.success(bidSearchUseCase.statsBy(auctionId)));
+        return ResponseEntity.ok(ApiResponse.success(bidSearchService.statsBy(auctionId)));
     }
 }

@@ -1,11 +1,10 @@
 package com.goods.auction.infrastructure.messaging.kafka.consumer;
 
 import com.goods.auction.application.dto.BidConfirmationResult;
+import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.application.service.BidConfirmationBatchService;
 import com.goods.auction.infrastructure.messaging.kafka.KafkaTopics;
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeChargeCompletedMessage;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaBidFeeRefundRequestedPublisher;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaBidOutbidEventPublisher;
 import com.goods.common.event.contract.EventEnvelope;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,8 +36,7 @@ public class BidFeeChargeCompletedBatchConsumer {
 
     private final BidConfirmationBatchService bidConfirmationBatchService;
     private final BidFeeChargeCompletedConsumer singleResultConsumer;
-    private final KafkaBidFeeRefundRequestedPublisher bidFeeRefundRequestedPublisher;
-    private final KafkaBidOutbidEventPublisher bidOutbidEventPublisher;
+    private final AuctionEventPort auctionEventPort;
     private final ObjectMapper objectMapper;
 
     private record ReceivedResult(int recordIndex, String payload, UUID bidId) {
@@ -94,7 +92,7 @@ public class BidFeeChargeCompletedBatchConsumer {
     /** confirmAll의 트랜잭션은 반환 시점에 이미 커밋돼 있다. */
     private void publishAfterCommit(UUID auctionId, BidConfirmationResult confirmation) {
         confirmation.refundTargets().forEach(target ->
-                bidFeeRefundRequestedPublisher.publish(target.bidId(), target.auctionId(), target.bidderId()));
-        confirmation.outbidBidderIds().forEach(bidderId -> bidOutbidEventPublisher.publish(auctionId, bidderId));
+                auctionEventPort.requestBidFeeRefund(target.bidId(), target.auctionId(), target.bidderId()));
+        confirmation.outbidBidderIds().forEach(bidderId -> auctionEventPort.notifyOutbid(auctionId, bidderId));
     }
 }

@@ -1,4 +1,4 @@
-package com.goods.auction.presentation.dto.request;
+package com.goods.auction.application.dto;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record AuctionCreateRequest(
+/** 경매 등록 입력. Controller가 요청 본문으로 그대로 받는다. */
+public record AuctionCreateCommand(
         @NotNull
         UUID productId,
 

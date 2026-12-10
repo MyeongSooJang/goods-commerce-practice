@@ -1,9 +1,10 @@
 package com.goods.auction.presentation.controller;
 
-import com.goods.auction.application.usecase.AuctionCreateUseCase;
-import com.goods.auction.application.usecase.AuctionSearchUseCase;
+import com.goods.auction.application.dto.AuctionCreateCommand;
+import com.goods.auction.application.service.AuctionCreateService;
+import com.goods.auction.application.service.AuctionSearchService;
+import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.enumtype.AuctionStatus;
-import com.goods.auction.presentation.dto.request.AuctionCreateRequest;
 import com.goods.auction.presentation.dto.response.ApiResponse;
 import com.goods.auction.presentation.dto.response.AuctionResponse;
 import com.goods.auction.presentation.dto.response.PagedResponse;
@@ -12,6 +13,7 @@ import com.goods.common.security.auth.dto.AuthenticatedMember;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,23 +29,23 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuctionController {
 
-    private final AuctionCreateUseCase auctionCreateUseCase;
-    private final AuctionSearchUseCase auctionSearchUseCase;
+    private final AuctionCreateService auctionCreateService;
+    private final AuctionSearchService auctionSearchService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<AuctionResponse>> create(
             @CurrentMember AuthenticatedMember member,
-            @Valid @RequestBody AuctionCreateRequest request
+            @Valid @RequestBody AuctionCreateCommand command
     ) {
-        AuctionResponse response = auctionCreateUseCase.create(member.memberId(), request);
+        Auction auction = auctionCreateService.create(member.memberId(), command);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(response));
+                .body(ApiResponse.success(AuctionResponse.from(auction)));
     }
 
     @GetMapping("/{auctionId:[0-9a-fA-F-]{36}}")
     public ResponseEntity<ApiResponse<AuctionResponse>> findById(@PathVariable UUID auctionId) {
-        AuctionResponse response = auctionSearchUseCase.findById(auctionId);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Auction auction = auctionSearchService.findById(auctionId);
+        return ResponseEntity.ok(ApiResponse.success(AuctionResponse.from(auction)));
     }
 
     @GetMapping
@@ -52,7 +54,7 @@ public class AuctionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "9") int size
     ) {
-        PagedResponse<AuctionResponse> response = auctionSearchUseCase.search(status, page, size);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        Page<Auction> auctions = auctionSearchService.search(status, page, size);
+        return ResponseEntity.ok(ApiResponse.success(PagedResponse.convertPage(auctions, AuctionResponse::from)));
     }
 }

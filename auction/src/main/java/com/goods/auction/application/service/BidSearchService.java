@@ -1,12 +1,8 @@
 package com.goods.auction.application.service;
 
-import com.goods.auction.application.usecase.BidSearchUseCase;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
 import com.goods.auction.domain.repository.BidRepository;
-import com.goods.auction.presentation.dto.response.BidResponse;
-import com.goods.auction.presentation.dto.response.PagedResponse;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -19,14 +15,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class BidSearchService implements BidSearchUseCase {
+public class BidSearchService {
 
     private static final int MAX_PAGE_SIZE = 30;
 
     private final BidRepository bidRepository;
 
-    @Override
-    public PagedResponse<BidResponse> searchByAuction(UUID auctionId, int page, int size) {
+    public Page<Bid> searchByAuction(UUID auctionId, int page, int size) {
         int normalizedPage = Math.max(page, 0);
         int normalizedSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
 
@@ -36,23 +31,9 @@ public class BidSearchService implements BidSearchUseCase {
                 Sort.by(Sort.Direction.DESC, "bidPrice").and(Sort.by(Sort.Direction.DESC, "createdAt"))
         );
 
-        Page<Bid> result = bidRepository.findAllByAuctionId(auctionId, pageRequest);
-
-        List<BidResponse> items = result.getContent().stream()
-                .map(BidResponse::from)
-                .toList();
-
-        return new PagedResponse<>(
-                items,
-                result.getNumber(),
-                result.getSize(),
-                result.getTotalElements(),
-                result.getTotalPages(),
-                result.hasNext()
-        );
+        return bidRepository.findAllByAuctionId(auctionId, pageRequest);
     }
 
-    @Override
     public Map<BidStatus, Long> statsBy(UUID auctionId) {
         return bidRepository.countByStatusForAuction(auctionId);
     }

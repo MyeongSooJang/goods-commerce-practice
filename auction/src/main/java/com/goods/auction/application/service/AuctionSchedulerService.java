@@ -1,34 +1,21 @@
 package com.goods.auction.application.service;
 
-import com.goods.auction.application.event.OutboxEventPendingTrigger;
+import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.entity.BidPolicy;
-import com.goods.auction.domain.entity.OutboxEvent;
 import com.goods.auction.domain.enumtype.AuctionStatus;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import com.goods.auction.domain.repository.OutboxEventRepository;
-import com.goods.auction.infrastructure.messaging.kafka.AuctionEventTypes;
-import com.goods.auction.infrastructure.messaging.kafka.KafkaTopics;
-import com.goods.auction.infrastructure.messaging.kafka.message.AuctionWonPayload;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaAuctionClosedSoldEventPublisher;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaAuctionClosedUnsoldEventPublisher;
-import com.goods.common.event.contract.EventEnvelope;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Service
@@ -37,11 +24,7 @@ public class AuctionSchedulerService {
 
     private final AuctionRepository auctionRepository;
     private final BidRepository bidRepository;
-    private final OutboxEventRepository outboxEventRepository;
-    private final ObjectMapper objectMapper;
-    private final ApplicationEventPublisher eventPublisher;
-    private final KafkaAuctionClosedSoldEventPublisher auctionClosedSoldEventPublisher;
-    private final KafkaAuctionClosedUnsoldEventPublisher auctionClosedUnsoldEventPublisher;
+    private final AuctionEventPort auctionEventPort;
 
     @Transactional
     @Scheduled(fixedRate = 1000 * 10)
@@ -74,50 +57,11 @@ public class AuctionSchedulerService {
             BigDecimal finalPrice = winningBid.getBidPrice();
             BigDecimal orderPrice = finalPrice.subtract(BidPolicy.calculateBidFee(finalPrice));
             lockedAuction.changeToPendingPayment();
-            saveAuctionWonOutboxEvent(lockedAuction, winningBid.getBidderId(), finalPrice, orderPrice);
-            auctionClosedSoldEventPublisher.publish(
-                    lockedAuction.getAuctionId(),
-                    lockedAuction.getSellerId(),
-                    lockedAuction.getProductTitle(),
-                    winningBid.getBidPrice()
-            );
+            auctionEventPort.announceAuctionWon(lockedAuction, winningBid.getBidderId(), finalPrice, orderPrice);
+            auctionEventPort.announceClosedSold(lockedAuction, finalPrice);
         } else {
             lockedAuction.changeToFailed();
-            auctionClosedUnsoldEventPublisher.publish(
-                    lockedAuction.getAuctionId(),
-                    lockedAuction.getSellerId(),
-                    lockedAuction.getProductTitle()
-            );
-        }
-    }
-
-    private void saveAuctionWonOutboxEvent(Auction auction, UUID winnerId, BigDecimal finalPrice, BigDecimal orderPrice) {
-        EventEnvelope<AuctionWonPayload> envelope = new EventEnvelope<>(
-                UUID.randomUUID(),
-                AuctionEventTypes.AUCTION_WON,
-                "auction-service",
-                auction.getAuctionId(),
-                winnerId,
-                Instant.now(),
-                "mock-trace-id",
-                new AuctionWonPayload(auction.getProductTitle(), auction.getThumbnailKey(), finalPrice, auction.getProductId(), auction.getSellerId(), orderPrice)
-        );
-        outboxEventRepository.save(OutboxEvent.create(
-                auction.getAuctionId(),
-                "AUCTION",
-                AuctionEventTypes.AUCTION_WON,
-                KafkaTopics.AUCTION_WON,
-                auction.getAuctionId().toString(),
-                serialize(envelope)
-        ));
-        eventPublisher.publishEvent(new OutboxEventPendingTrigger());
-    }
-
-    private String serialize(Object obj) {
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Outbox 이벤트 직렬화 실패", e);
+            auctionEventPort.announceClosedUnsold(lockedAuction);
         }
     }
 }

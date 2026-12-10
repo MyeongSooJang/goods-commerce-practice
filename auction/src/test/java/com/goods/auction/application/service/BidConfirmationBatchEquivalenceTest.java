@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 
+import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.application.dto.BidConfirmationResult;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.application.service.fake.InMemoryAuctionRepository;
@@ -12,8 +13,6 @@ import com.goods.auction.application.service.fake.InMemoryBidRepository;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaBidFeeRefundRequestedPublisher;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaBidOutbidEventPublisher;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -92,13 +91,12 @@ class BidConfirmationBatchEquivalenceTest {
     private Outcome confirmOneByOne(World world, List<Integer> deliveries) {
         List<UUID> outbidBidderIds = new ArrayList<>();
         List<Integer> refundedBidIndexes = new ArrayList<>();
-        KafkaBidOutbidEventPublisher outbidPublisher = mock(KafkaBidOutbidEventPublisher.class);
-        KafkaBidFeeRefundRequestedPublisher refundPublisher = mock(KafkaBidFeeRefundRequestedPublisher.class);
-        doAnswer(call -> outbidBidderIds.add(call.getArgument(1))).when(outbidPublisher).publish(any(), any());
+        AuctionEventPort auctionEventPort = mock(AuctionEventPort.class);
+        doAnswer(call -> outbidBidderIds.add(call.getArgument(1))).when(auctionEventPort).notifyOutbid(any(), any());
         doAnswer(call -> refundedBidIndexes.add(world.indexOf(call.getArgument(0))))
-                .when(refundPublisher).publish(any(), any(), any());
+                .when(auctionEventPort).requestBidFeeRefund(any(), any(), any());
         BidUpdateService service = new BidUpdateService(world.bids, world.auctions, world.eventPublisher(),
-                outbidPublisher, refundPublisher);
+                auctionEventPort);
 
         for (int index : deliveries) {
             Bid bid = world.orderedBids.get(index);

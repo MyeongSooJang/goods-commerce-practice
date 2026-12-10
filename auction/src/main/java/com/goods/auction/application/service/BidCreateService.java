@@ -1,101 +1,51 @@
 package com.goods.auction.application.service;
 
-import com.goods.auction.application.event.OutboxEventPendingTrigger;
-import com.goods.auction.application.port.dto.request.BidFeeChargeRequest;
-import com.goods.auction.application.usecase.BidCreateUseCase;
+import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.entity.BidPolicy;
-import com.goods.auction.domain.entity.OutboxEvent;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import com.goods.auction.domain.repository.OutboxEventRepository;
-import com.goods.auction.infrastructure.messaging.kafka.AuctionEventTypes;
-import com.goods.auction.infrastructure.messaging.kafka.KafkaTopics;
-import com.goods.auction.presentation.dto.request.BidPlaceRequest;
-import com.goods.auction.presentation.dto.response.BidResponse;
-import com.goods.common.event.contract.EventEnvelope;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class BidCreateService implements BidCreateUseCase {
+public class BidCreateService {
 
     private final AuctionRepository auctionRepository;
     private final BidRepository bidRepository;
-    private final OutboxEventRepository outboxEventRepository;
-    private final ObjectMapper objectMapper;
-    private final ApplicationEventPublisher eventPublisher;
+    private final AuctionEventPort auctionEventPort;
 
-    @Override
-    public BidResponse place(UUID auctionId, UUID bidderId, BidPlaceRequest request) {
+    public Bid place(UUID auctionId, UUID bidderId, BigDecimal bidPrice) {
 
         Auction auction = auctionRepository.findById(auctionId);
 
         Optional<Bid> previousBid = bidRepository.findActiveByAuctionId(auctionId);
 
         auction.validatePendingBid(bidderId,
-                                   request.bidPrice(),
+                                   bidPrice,
                                    previousBid.map(Bid::getBidderId).orElse(null));
 
         Bid bid = Bid.placePending(auction,
                                    bidderId,
-                                   request.bidPrice());
+                                   bidPrice);
 
         Bid saved = bidRepository.save(bid);
 
-        BigDecimal currentBidFee = BidPolicy.calculateBidFee(saved.getBidPrice());
-
-        BidFeeChargeRequest event = new BidFeeChargeRequest(saved.getBidId(),
-                                                            auction.getAuctionId(),
-                                                            bidderId,
-                                                            currentBidFee
-        );
-
-        EventEnvelope<BidFeeChargeRequest> envelope = new EventEnvelope<>(
-                UUID.randomUUID(),
-                AuctionEventTypes.AUCTION_BID_FEE_CHARGE_REQUESTED,
-                "auction-service",
-                event.auctionId(),
-                event.highestBidderId(),
-                Instant.now(),
-                "mock-trace-id",
-                event
-        );
-
-        outboxEventRepository.save(OutboxEvent.create(saved.getBidId(),
-                                                      "BID",
-                                                      "BID_FEE_CHARGE_REQUESTED",
-                                                      KafkaTopics.BID_FEE_CHARGE_REQUESTED,
-                                                      auction.getAuctionId().toString(),
-                                                      serialize(envelope)
-        ));
-
-        eventPublisher.publishEvent(new OutboxEventPendingTrigger());
+        BigDecimal bidFee = BidPolicy.calculateBidFee(saved.getBidPrice());
+        auctionEventPort.requestBidFeeCharge(saved.getBidId(), auction.getAuctionId(), bidderId, bidFee);
 
         log.info("Bid pending: bidId={}, auctionId={}, bidderId={}, bidPrice={}",
                  saved.getBidId(), auctionId, bidderId, saved.getBidPrice());
 
-        return BidResponse.from(saved);
-    }
-
-    private String serialize(Object obj) {
-        try {
-            return objectMapper.writeValueAsString(obj);
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Outbox 이벤트 직렬화 실패", e);
-        }
+        return saved;
     }
 }

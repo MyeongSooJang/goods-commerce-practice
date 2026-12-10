@@ -47,8 +47,6 @@ dependencies {
     testCompileOnly 'org.projectlombok:lombok'
     testAnnotationProcessor 'org.projectlombok:lombok'
 
-    // OpenFeign
-    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
     // Kafka
     implementation project(':common-messaging')
     // Retry

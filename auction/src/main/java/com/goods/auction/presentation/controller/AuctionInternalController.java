@@ -1,8 +1,8 @@
 package com.goods.auction.presentation.controller;
 
-import com.goods.auction.application.usecase.AuctionSearchUseCase;
+import com.goods.auction.application.dto.AuctionSellerBlockingResult;
+import com.goods.auction.application.service.AuctionSearchService;
 import com.goods.auction.presentation.dto.response.ApiResponse;
-import com.goods.auction.presentation.dto.response.AuctionSellerBlockingSummaryResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -16,14 +16,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AuctionInternalController {
 
-    private final AuctionSearchUseCase auctionSearchUseCase;
+    private final AuctionSearchService auctionSearchService;
 
     @GetMapping("/sellers/{sellerId}/blocking-summary")
-    public ResponseEntity<ApiResponse<AuctionSellerBlockingSummaryResponse>> getSellerBlockingSummary(
+    public ResponseEntity<ApiResponse<AuctionSellerBlockingResult>> getSellerBlockingSummary(
             @PathVariable UUID sellerId
     ) {
-        return ResponseEntity.ok(ApiResponse.success(
-                auctionSearchUseCase.getSellerBlockingSummary(sellerId)
-        ));
+        return ResponseEntity.ok(ApiResponse.success(auctionSearchService.findSellerBlocking(sellerId)));
     }
 }

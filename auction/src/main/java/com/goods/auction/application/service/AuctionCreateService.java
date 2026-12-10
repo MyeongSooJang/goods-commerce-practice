@@ -1,10 +1,8 @@
 package com.goods.auction.application.service;
 
-import com.goods.auction.application.usecase.AuctionCreateUseCase;
+import com.goods.auction.application.dto.AuctionCreateCommand;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.repository.AuctionRepository;
-import com.goods.auction.presentation.dto.request.AuctionCreateRequest;
-import com.goods.auction.presentation.dto.response.AuctionResponse;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -16,22 +14,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class AuctionCreateService implements AuctionCreateUseCase {
+public class AuctionCreateService {
 
     private final AuctionRepository auctionRepository;
 
-    @Override
-    public AuctionResponse create(UUID sellerId, AuctionCreateRequest request) {
-        LocalDateTime scheduledCloseAt = request.startedAt().plusMinutes(request.durationMinutes());
+    public Auction create(UUID sellerId, AuctionCreateCommand command) {
+        LocalDateTime scheduledCloseAt = command.startedAt().plusMinutes(command.durationMinutes());
 
         Auction auction = Auction.create(
-                request.productId(),
-                request.productTitle(),
-                request.thumbnailKey(),
+                command.productId(),
+                command.productTitle(),
+                command.thumbnailKey(),
                 sellerId,
-                request.startPrice(),
-                request.bidUnit(),
-                request.startedAt(),
+                command.startPrice(),
+                command.bidUnit(),
+                command.startedAt(),
                 scheduledCloseAt
         );
 
@@ -40,6 +37,6 @@ public class AuctionCreateService implements AuctionCreateUseCase {
         log.info("Auction created: auctionId={}, productId={}, sellerId={}, startedAt={}, scheduledCloseAt={}",
                 saved.getAuctionId(), saved.getProductId(), sellerId, saved.getStartedAt(), saved.getScheduledCloseAt());
 
-        return AuctionResponse.from(saved);
+        return saved;
     }
 }

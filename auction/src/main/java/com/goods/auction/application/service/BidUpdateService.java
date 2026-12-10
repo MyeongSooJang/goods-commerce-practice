@@ -1,13 +1,12 @@
 package com.goods.auction.application.service;
 
 import com.goods.auction.application.event.BidPlacedEvent;
+import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaBidFeeRefundRequestedPublisher;
-import com.goods.auction.infrastructure.messaging.kafka.publisher.KafkaBidOutbidEventPublisher;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,8 +27,7 @@ public class BidUpdateService {
     private final BidRepository bidRepository;
     private final AuctionRepository auctionRepository;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final KafkaBidOutbidEventPublisher bidOutbidEventPublisher;
-    private final KafkaBidFeeRefundRequestedPublisher bidFeeRefundRequestedPublisher;
+    private final AuctionEventPort auctionEventPort;
 
 
     @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(delay = 50, multiplier = 2))
@@ -43,7 +41,7 @@ public class BidUpdateService {
         if (!auction.isHigherThanCurrentBid(bid.getBidPrice())) {
             bid.cancel();
             log.info("낙관락 재시도 중 더 높은 입찰 감지 — 입찰 취소: bidId={}", bidId);
-            bidFeeRefundRequestedPublisher.publish(bidId, auctionId, bid.getBidderId());
+            auctionEventPort.requestBidFeeRefund(bidId, auctionId, bid.getBidderId());
             return;
         }
 
@@ -55,7 +53,7 @@ public class BidUpdateService {
 
         previousActiveBid.ifPresent(prev -> {
             prev.outbid();
-            bidOutbidEventPublisher.publish(auctionId, prev.getBidderId());
+            auctionEventPort.notifyOutbid(auctionId, prev.getBidderId());
         });
 
         applicationEventPublisher.publishEvent(new BidPlacedEvent(
@@ -72,6 +70,6 @@ public class BidUpdateService {
                 .orElseThrow(BidNotFoundException::new);
         bid.cancel();
         log.warn("낙관락 재시도 초과 — 입찰 취소: bidId={}", bidId);
-        bidFeeRefundRequestedPublisher.publish(bidId, bid.getAuction().getAuctionId(), bid.getBidderId());
+        auctionEventPort.requestBidFeeRefund(bidId, bid.getAuction().getAuctionId(), bid.getBidderId());
     }
 }

@@ -62,10 +62,6 @@ logging:
   level:
     com.goods.auction: DEBUG
 
-services:
-  payment:
-    url: ${PAYMENT_SERVICE_URL}
-
 websocket:
   allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS}
 
