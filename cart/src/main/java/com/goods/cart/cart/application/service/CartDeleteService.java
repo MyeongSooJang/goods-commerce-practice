@@ -2,12 +2,8 @@ package com.goods.cart.cart.application.service;
 
 import com.goods.cart.cart.domain.entity.Cart;
 import com.goods.cart.cart.domain.repository.CartRepository;
-import com.goods.cart.cart.presentation.dto.request.DeleteCartItemsRequest;
-import com.goods.cart.cart.presentation.dto.response.CartItemResponse;
-import com.goods.cart.cart.presentation.dto.response.CartResponse;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +15,11 @@ public class CartDeleteService {
 
     private final CartRepository cartRepository;
 
-    public CartResponse deleteCartItems(UUID memberId, DeleteCartItemsRequest request) {
-        cartRepository.deleteAllByMemberIdAndCartIdIn(memberId, request.getCartIds());
+    /** 고른 장바구니 항목을 지우고, 지운 뒤의 회원 장바구니 전체를 반환한다. */
+    public List<Cart> deleteCartItems(UUID memberId, List<UUID> cartIds) {
+        cartRepository.deleteAllByMemberIdAndCartIdIn(memberId, cartIds);
 
-        return getCartResponse(memberId);
+        return cartRepository.findAllByMemberId(memberId);
     }
 
     public void clearCart(UUID memberId) {
@@ -31,13 +28,5 @@ public class CartDeleteService {
 
     public void deleteOrderedItems(UUID memberId, List<UUID> productIds) {
         cartRepository.deleteByMemberIdAndProductIdIn(memberId, productIds);
-    }
-
-    private CartResponse getCartResponse(UUID memberId) {
-        List<Cart> cartItems = cartRepository.findAllByMemberId(memberId);
-        List<CartItemResponse> itemResponses = cartItems.stream()
-            .map(CartItemResponse::from)
-            .collect(Collectors.toList());
-        return CartResponse.of(memberId, itemResponses);
     }
 }

@@ -3,13 +3,16 @@ package com.goods.cart.cart.presentation.controller;
 import com.goods.cart.cart.application.service.CartDeleteService;
 import com.goods.cart.cart.application.service.CartSearchService;
 import com.goods.cart.cart.application.service.CartUpdateService;
+import com.goods.cart.cart.domain.entity.Cart;
 import com.goods.cart.cart.presentation.dto.request.AddCartItemRequest;
 import com.goods.cart.cart.presentation.dto.request.DeleteCartItemsRequest;
 import com.goods.cart.cart.presentation.dto.request.DeleteOrderedItemsRequest;
 import com.goods.cart.cart.presentation.dto.request.UpdateCartItemRequest;
+import com.goods.cart.cart.presentation.dto.response.CartItemResponse;
 import com.goods.cart.cart.presentation.dto.response.CartResponse;
 import com.goods.common.security.auth.annotation.CurrentMember;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -45,8 +48,9 @@ public class CartController {
     public ResponseEntity<CartResponse> findCart(
         @CurrentMember AuthenticatedMember authenticatedMember
     ) {
-        CartResponse response = cartSearchService.findCart(authenticatedMember.memberId());
-        return ResponseEntity.ok(response);
+        UUID memberId = authenticatedMember.memberId();
+        List<Cart> carts = cartSearchService.findCart(memberId);
+        return ResponseEntity.ok(convertCartResponse(memberId, carts));
     }
 
     /**
@@ -75,8 +79,9 @@ public class CartController {
         @CurrentMember AuthenticatedMember authenticatedMember,
         @Valid @RequestBody AddCartItemRequest request
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-                cartUpdateService.addCartItem(authenticatedMember.memberId(), request));
+        UUID memberId = authenticatedMember.memberId();
+        List<Cart> carts = cartUpdateService.addCartItem(memberId, request.getProductId(), request.getQuantity());
+        return ResponseEntity.status(HttpStatus.CREATED).body(convertCartResponse(memberId, carts));
     }
 
 
@@ -94,8 +99,9 @@ public class CartController {
         @PathVariable UUID cartId,
         @Valid @RequestBody UpdateCartItemRequest request
     ) {
-        CartResponse response = cartUpdateService.updateCartItem(authenticatedMember.memberId(), cartId, request);
-        return ResponseEntity.ok(response);
+        UUID memberId = authenticatedMember.memberId();
+        List<Cart> carts = cartUpdateService.updateCartItem(memberId, cartId, request.getQuantity());
+        return ResponseEntity.ok(convertCartResponse(memberId, carts));
     }
 
     /**
@@ -111,8 +117,9 @@ public class CartController {
         @CurrentMember AuthenticatedMember authenticatedMember,
         @Valid @RequestBody DeleteCartItemsRequest request
     ) {
-        CartResponse response = cartDeleteService.deleteCartItems(authenticatedMember.memberId(), request);
-        return ResponseEntity.ok(response);
+        UUID memberId = authenticatedMember.memberId();
+        List<Cart> carts = cartDeleteService.deleteCartItems(memberId, request.getCartIds());
+        return ResponseEntity.ok(convertCartResponse(memberId, carts));
     }
 
     /**
@@ -127,5 +134,13 @@ public class CartController {
     ) {
         cartDeleteService.deleteOrderedItems(request.getMemberId(), request.getProductIds());
         return ResponseEntity.noContent().build();
+    }
+
+    /** 회원의 장바구니 항목들을 응답 형태로 바꾼다. */
+    private CartResponse convertCartResponse(UUID memberId, List<Cart> carts) {
+        List<CartItemResponse> itemResponses = carts.stream()
+            .map(CartItemResponse::from)
+            .toList();
+        return CartResponse.of(memberId, itemResponses);
     }
 }

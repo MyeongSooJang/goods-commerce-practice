@@ -1,4 +1,4 @@
-package com.goods.cart.cart.presentation.exception;
+package com.goods.cart.cart.common.exception;
 
 import lombok.Getter;
 

@@ -1,18 +1,13 @@
 package com.goods.cart.cart.application.service;
 
+import com.goods.cart.cart.application.port.CartEventPort;
+import com.goods.cart.cart.common.exception.CartItemDuplicateException;
+import com.goods.cart.cart.common.exception.CartItemNotFoundException;
+import com.goods.cart.cart.common.exception.CartLimitExceededException;
 import com.goods.cart.cart.domain.entity.Cart;
 import com.goods.cart.cart.domain.repository.CartRepository;
-import com.goods.cart.cart.infrastructure.kafka.CartEventPublisher;
-import com.goods.cart.cart.presentation.dto.request.AddCartItemRequest;
-import com.goods.cart.cart.presentation.dto.request.UpdateCartItemRequest;
-import com.goods.cart.cart.presentation.dto.response.CartItemResponse;
-import com.goods.cart.cart.presentation.dto.response.CartResponse;
-import com.goods.cart.cart.presentation.exception.CartItemDuplicateException;
-import com.goods.cart.cart.presentation.exception.CartItemNotFoundException;
-import com.goods.cart.cart.presentation.exception.CartLimitExceededException;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,19 +20,19 @@ public class CartUpdateService {
     private static final int MAX_CART_ITEMS = 10;
 
     private final CartRepository cartRepository;
-    private final CartEventPublisher cartEventPublisher;
+    private final CartEventPort cartEventPort;
 
-    public CartResponse addCartItem(UUID memberId,
-                                    AddCartItemRequest request) {
-        validateDuplicateItem(memberId, request);
+    /** 상품을 장바구니에 담고, 담은 뒤의 회원 장바구니 전체를 반환한다. */
+    public List<Cart> addCartItem(UUID memberId, UUID productId, Integer quantity) {
+        validateDuplicateItem(memberId, productId);
         validateCartItemRange(memberId);
 
-        Cart cart = Cart.create(memberId, request.getProductId(), request.getQuantity());
+        Cart cart = Cart.create(memberId, productId, quantity);
         cartRepository.save(cart);
 
-        cartEventPublisher.publishCartItemAdded(memberId, request.getProductId());
+        cartEventPort.notifyCartItemAdded(memberId, productId);
 
-        return convertCartResponse(memberId);
+        return cartRepository.findAllByMemberId(memberId);
     }
 
     private void validateCartItemRange(UUID memberId) {
@@ -46,35 +41,24 @@ public class CartUpdateService {
         }
     }
 
-    private void validateDuplicateItem(UUID memberId,
-                                       AddCartItemRequest request) {
-        if (cartRepository.existsByMemberIdAndProductId(memberId, request.getProductId())) {
+    private void validateDuplicateItem(UUID memberId, UUID productId) {
+        if (cartRepository.existsByMemberIdAndProductId(memberId, productId)) {
             throw new CartItemDuplicateException();
         }
     }
 
-    public CartResponse updateCartItem(UUID memberId,
-                                       UUID cartId,
-                                       UpdateCartItemRequest request) {
+    /** 장바구니 항목 수량을 바꾸고, 바꾼 뒤의 회원 장바구니 전체를 반환한다. */
+    public List<Cart> updateCartItem(UUID memberId, UUID cartId, Integer quantity) {
         Cart cart = findCart(cartId);
         cart.validateOwner(memberId);
-        cart.updateQuantity(request.getQuantity());
+        cart.updateQuantity(quantity);
         cartRepository.save(cart);
 
-        // 다시 해당 회원의 전체 장바구니를 조회해서 반환 하는 형태
-        return convertCartResponse(memberId);
+        return cartRepository.findAllByMemberId(memberId);
     }
 
     private Cart findCart(UUID cartId) {
         return cartRepository.findById(cartId)
             .orElseThrow(CartItemNotFoundException::new);
-    }
-
-    private CartResponse convertCartResponse(UUID memberId) {
-        List<Cart> cartItems = cartRepository.findAllByMemberId(memberId);
-        List<CartItemResponse> itemResponses = cartItems.stream()
-            .map(CartItemResponse::from)
-            .collect(Collectors.toList());
-        return CartResponse.of(memberId, itemResponses);
     }
 }

@@ -1,6 +1,6 @@
 package com.goods.cart.wish.domain.entity;
 
-import com.goods.cart.wish.presentation.exception.MemberNotAuthorizedException;
+import com.goods.cart.wish.common.exception.MemberNotAuthorizedException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;

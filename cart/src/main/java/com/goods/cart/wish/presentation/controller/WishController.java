@@ -5,8 +5,10 @@ import com.goods.common.security.auth.dto.AuthenticatedMember;
 import com.goods.cart.wish.application.service.WishCreateService;
 import com.goods.cart.wish.application.service.WishDeleteService;
 import com.goods.cart.wish.application.service.WishSearchService;
+import com.goods.cart.wish.domain.entity.Wish;
 import com.goods.cart.wish.presentation.dto.response.WishListResponse;
 import com.goods.cart.wish.presentation.dto.response.WishToggleResponse;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -31,8 +33,11 @@ public class WishController {
     public ResponseEntity<WishListResponse> findWishes(
         @CurrentMember AuthenticatedMember authenticatedMember
     ) {
-        WishListResponse response = wishSearchService.findWishes(authenticatedMember.memberId());
-        return ResponseEntity.ok(response);
+        List<Wish> wishes = wishSearchService.findWishes(authenticatedMember.memberId());
+        List<UUID> productIds = wishes.stream()
+            .map(Wish::getProductId)
+            .toList();
+        return ResponseEntity.ok(new WishListResponse(productIds, productIds.size()));
     }
 
     @PostMapping("/{productId}")
@@ -40,8 +45,8 @@ public class WishController {
         @CurrentMember AuthenticatedMember authenticatedMember,
         @PathVariable UUID productId
     ) {
-        WishToggleResponse response = wishCreateService.toggleWish(authenticatedMember.memberId(), productId);
-        return ResponseEntity.ok(response);
+        boolean added = wishCreateService.toggleWish(authenticatedMember.memberId(), productId);
+        return ResponseEntity.ok(new WishToggleResponse(added));
     }
 
     @PostMapping("/{wishId}/to-cart")

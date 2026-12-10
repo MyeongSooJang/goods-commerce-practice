@@ -1,4 +1,4 @@
-package com.goods.cart.wish.presentation.exception;
+package com.goods.cart.wish.common.exception;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

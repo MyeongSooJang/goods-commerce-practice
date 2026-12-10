@@ -1,7 +1,7 @@
 package com.goods.cart.wish.presentation.exception.handler;
 
-import com.goods.cart.wish.presentation.exception.CustomException;
-import com.goods.cart.wish.presentation.exception.ErrorCode;
+import com.goods.cart.wish.common.exception.CustomException;
+import com.goods.cart.wish.common.exception.ErrorCode;
 import com.goods.cart.wish.presentation.exception.dto.ErrorResponse;
 import com.goods.cart.wish.presentation.exception.dto.ValidationError;
 import jakarta.servlet.http.HttpServletRequest;

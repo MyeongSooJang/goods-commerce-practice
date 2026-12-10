@@ -14,7 +14,7 @@ public record ErrorResponse(
 ) {
 
     public static ErrorResponse of(
-        com.goods.cart.wish.presentation.exception.ErrorCode errorCode,
+        com.goods.cart.wish.common.exception.ErrorCode errorCode,
         String path
     ) {
         return new ErrorResponse(
@@ -29,7 +29,7 @@ public record ErrorResponse(
     }
 
     public static ErrorResponse of(
-        com.goods.cart.wish.presentation.exception.ErrorCode errorCode,
+        com.goods.cart.wish.common.exception.ErrorCode errorCode,
         String path,
         List<ValidationError> errors
     ) {
