@@ -1,6 +1,9 @@
 package com.goods.settlement.infrastructure.messaging.kafka;
 
+import com.goods.settlement.application.dto.PayoutResultCommand;
 import com.goods.settlement.application.service.SettlementPayoutService;
+import com.goods.settlement.domain.enumtype.PayoutFailureReason;
+import com.goods.settlement.domain.enumtype.PayoutResultStatus;
 import com.goods.settlement.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaProcessingException;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaValidationException;
@@ -46,8 +49,8 @@ public class SellerSettlementPayoutResultEventConsumer {
         try {
             EventEnvelope<SellerSettlementPayoutResultMessage> envelope = readEnvelope(eventJson);
             validateEnvelope(envelope);
-            SellerSettlementPayoutResultMessage event = envelope.payload();
-            settlementPayoutService.applyPayoutResult(event);
+            PayoutResultCommand command = convertToCommand(envelope.payload());
+            settlementPayoutService.applyPayoutResult(command);
         } catch (SettlementKafkaValidationException exception) {
             log.warn("정산 지급 결과 Kafka 메시지를 DLQ 대상으로 분류합니다. message={}", exception.getMessage(), exception);
             throw exception;
@@ -55,6 +58,24 @@ public class SellerSettlementPayoutResultEventConsumer {
             log.error("정산 지급 결과 Kafka 메시지 처리 중 재시도 대상 오류가 발생했습니다.", exception);
             throw new SettlementKafkaProcessingException("정산 지급 결과 Kafka 메시지 처리에 실패했습니다.", exception);
         }
+    }
+
+    /** contract 메시지를 서비스 입력으로 옮긴다. enum은 이름이 같은 도메인 enum으로 바꾼다. */
+    private PayoutResultCommand convertToCommand(SellerSettlementPayoutResultMessage message) {
+        PayoutResultStatus resultStatus = message.resultStatus() == null
+                ? null
+                : PayoutResultStatus.valueOf(message.resultStatus().name());
+        PayoutFailureReason failureReason = message.failureReason() == null
+                ? null
+                : PayoutFailureReason.valueOf(message.failureReason().name());
+        return new PayoutResultCommand(
+                message.requestEventId(),
+                message.settlementId(),
+                message.payoutAmount(),
+                resultStatus,
+                failureReason,
+                message.processedAt()
+        );
     }
 
     private EventEnvelope<SellerSettlementPayoutResultMessage> readEnvelope(String eventJson) {

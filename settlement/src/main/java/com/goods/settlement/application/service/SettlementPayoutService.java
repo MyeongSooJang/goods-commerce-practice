@@ -1,22 +1,19 @@
 package com.goods.settlement.application.service;
 
 import com.goods.settlement.application.dto.FailedPayoutReplayResult;
+import com.goods.settlement.application.dto.PayoutResultCommand;
+import com.goods.settlement.application.port.SettlementEventPort;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.entity.Settlement;
+import com.goods.settlement.domain.enumtype.PayoutFailureReason;
+import com.goods.settlement.domain.enumtype.PayoutResultStatus;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
 import com.goods.settlement.domain.enumtype.SettlementType;
 import com.goods.settlement.domain.repository.SettlementRepository;
-import com.goods.settlement.infrastructure.messaging.kafka.SettlementPayoutRequestedOutboxEventSaver;
-import com.goods.settlement.infrastructure.messaging.kafka.contract.PayoutFailureReason;
-import com.goods.settlement.infrastructure.messaging.kafka.contract.SellerSettlementPayoutRequestedMessage;
-import com.goods.settlement.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
-import com.goods.settlement.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultStatus;
-import com.goods.settlement.infrastructure.messaging.kafka.contract.SettlementPayoutType;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,14 +30,14 @@ public class SettlementPayoutService {
     private static final Logger log = LoggerFactory.getLogger(SettlementPayoutService.class);
 
     private final SettlementRepository settlementRepository;
-    private final SettlementPayoutRequestedOutboxEventSaver settlementPayoutRequestedOutboxEventSaver;
+    private final SettlementEventPort settlementEventPort;
 
     public SettlementPayoutService(
             SettlementRepository settlementRepository,
-            SettlementPayoutRequestedOutboxEventSaver settlementPayoutRequestedOutboxEventSaver
+            SettlementEventPort settlementEventPort
     ) {
         this.settlementRepository = settlementRepository;
-        this.settlementPayoutRequestedOutboxEventSaver = settlementPayoutRequestedOutboxEventSaver;
+        this.settlementEventPort = settlementEventPort;
     }
 
     /**
@@ -121,38 +118,38 @@ public class SettlementPayoutService {
      * - 동일 성공 이벤트가 중복으로 들어올 수 있으므로 COMPLETED 상태는 no-op 처리한다.
      * - 실패 사유는 재시도 가능 여부 판단 기준으로 사용된다.
      */
-    public void applyPayoutResult(SellerSettlementPayoutResultMessage event) {
+    public void applyPayoutResult(PayoutResultCommand command) {
         // 외부 이벤트 검증
-        validatePayoutResult(event);
+        validatePayoutResult(command);
 
         // 지급 결과를 반영할 실제 정산 엔티티를 조회한다.
-        Settlement settlement = settlementRepository.findBySettlementId(event.settlementId())
+        Settlement settlement = settlementRepository.findBySettlementId(command.settlementId())
                 .orElseThrow(() -> new CustomException(
                         ErrorCode.SETTLEMENT_NOT_FOUND,
-                        "정산 정보를 찾을 수 없습니다. settlementId=" + event.settlementId()
+                        "정산 정보를 찾을 수 없습니다. settlementId=" + command.settlementId()
                 ));
 
         // 지급 성공인 경우
-        if (event.resultStatus() == SellerSettlementPayoutResultStatus.SUCCESS) {
-            applySuccessPayoutResult(settlement, event);
+        if (command.resultStatus() == PayoutResultStatus.SUCCESS) {
+            applySuccessPayoutResult(settlement, command);
             return;
         }
 
         // 실패 사유가 누락된 경우 INTERNAL_ERROR로 기본 분류한다.
         // 분류값이 있어야 후속 재시도 정책을 판단할 수 있기 때문이다.
-        PayoutFailureReason reason = event.failureReason() != null
-                ? event.failureReason()
+        PayoutFailureReason reason = command.failureReason() != null
+                ? command.failureReason()
                 : PayoutFailureReason.INTERNAL_ERROR;
 
         // 재시도 가능 실패인지 여부에 따라 로그 레벨과 운영 메시지를 다르게 남긴다.
         if (reason.isRetryable()) {
             log.warn("[PayoutFailed/RETRYABLE] settlementId={} reason={} requestEventId={}",
-                    event.settlementId(), reason, event.requestEventId());
+                    command.settlementId(), reason, command.requestEventId());
         } else {
             log.error("[PayoutFailed/NON_RETRYABLE] settlementId={} reason={} requestEventId={} — 수동 조치 필요",
-                    event.settlementId(), reason, event.requestEventId());
+                    command.settlementId(), reason, command.requestEventId());
         }
-        applyFailedPayoutResult(settlement, event, reason);
+        applyFailedPayoutResult(settlement, command, reason);
     }
 
     /**
@@ -249,36 +246,27 @@ public class SettlementPayoutService {
     private void markSettlementAsProcessingAndPublishPayoutRequest(Settlement settlement, LocalDateTime requestedAt) {
         settlement.markPayoutRequested(requestedAt);
         settlementRepository.save(settlement);
-        settlementPayoutRequestedOutboxEventSaver.save(new SellerSettlementPayoutRequestedMessage(
-                UUID.randomUUID(),
-                settlement.getSettlementId(),
-                toSettlementPayoutType(settlement.getSettlementType()),
-                settlement.getSellerId(),
-                settlement.getSettlementYear(),
-                settlement.getSettlementMonth(),
-                settlement.getFinalSettlementAmount(),
-                requestedAt
-        ));
+        settlementEventPort.requestPayout(settlement, requestedAt);
     }
 
     /**
      * payment 모듈에서 넘어온 지급 결과 이벤트의 필수 필드를 검증한다.
      * 잘못된 이벤트는 상태 반영 전에 즉시 예외로 차단한다.
      */
-    private void validatePayoutResult(SellerSettlementPayoutResultMessage event) {
-        if (event == null) {
+    private void validatePayoutResult(PayoutResultCommand command) {
+        if (command == null) {
             throw new CustomException(ErrorCode.INVALID_SETTLEMENT_PAYOUT_RESULT, "정산 지급 결과 이벤트가 비어 있습니다.");
         }
-        if (event.settlementId() == null) {
+        if (command.settlementId() == null) {
             throw new CustomException(ErrorCode.INVALID_SETTLEMENT_PAYOUT_RESULT, "settlementId는 필수입니다.");
         }
-        if (event.resultStatus() == null) {
+        if (command.resultStatus() == null) {
             throw new CustomException(ErrorCode.INVALID_SETTLEMENT_PAYOUT_RESULT, "resultStatus는 필수입니다.");
         }
-        if (event.processedAt() == null) {
+        if (command.processedAt() == null) {
             throw new CustomException(ErrorCode.INVALID_SETTLEMENT_PAYOUT_RESULT, "processedAt은 필수입니다.");
         }
-        if (event.payoutAmount() == null || event.payoutAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+        if (command.payoutAmount() == null || command.payoutAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
             throw new CustomException(ErrorCode.INVALID_SETTLEMENT_PAYOUT_RESULT, "payoutAmount는 0보다 커야 합니다.");
         }
     }
@@ -299,13 +287,6 @@ public class SettlementPayoutService {
             // 알 수 없는 코드 값은 재지급 자동화 대상에서 제외한다.
             return null;
         }
-    }
-
-    private SettlementPayoutType toSettlementPayoutType(SettlementType settlementType) {
-        return switch (settlementType) {
-            case MONTHLY -> SettlementPayoutType.MONTHLY;
-            case PARTIAL -> SettlementPayoutType.PARTIAL;
-        };
     }
 
     /**
@@ -382,30 +363,30 @@ public class SettlementPayoutService {
         );
     }
 
-    private void applySuccessPayoutResult(Settlement settlement, SellerSettlementPayoutResultMessage event) {
+    private void applySuccessPayoutResult(Settlement settlement, PayoutResultCommand command) {
         if (settlement.getSettlementStatus() == SettlementStatus.COMPLETED) {
             log.info("[PayoutSuccessDuplicateIgnored] settlementId={} requestEventId={}",
-                    event.settlementId(), event.requestEventId());
+                    command.settlementId(), command.requestEventId());
             return;
         }
 
-        settlement.complete(event.payoutAmount(), event.processedAt(), LocalDateTime.now());
+        settlement.complete(command.payoutAmount(), command.processedAt(), LocalDateTime.now());
         settlementRepository.save(settlement);
     }
 
     private void applyFailedPayoutResult(
             Settlement settlement,
-            SellerSettlementPayoutResultMessage event,
+            PayoutResultCommand command,
             PayoutFailureReason reason
     ) {
         if (settlement.getSettlementStatus() == SettlementStatus.COMPLETED) {
             log.warn("[PayoutFailureIgnoredAfterCompleted] settlementId={} reason={} requestEventId={}",
-                    event.settlementId(), reason, event.requestEventId());
+                    command.settlementId(), reason, command.requestEventId());
             return;
         }
         if (settlement.getSettlementStatus() == SettlementStatus.FAILED) {
             log.info("[PayoutFailureDuplicateIgnored] settlementId={} reason={} requestEventId={}",
-                    event.settlementId(), reason, event.requestEventId());
+                    command.settlementId(), reason, command.requestEventId());
             return;
         }
 
