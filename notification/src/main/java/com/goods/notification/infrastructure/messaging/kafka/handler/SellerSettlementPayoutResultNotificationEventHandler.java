@@ -69,8 +69,14 @@ public class SellerSettlementPayoutResultNotificationEventHandler implements Not
         );
     }
 
-    /** 메시지의 실패 사유(contract enum)를 같은 이름의 도메인 enum으로 바꾼다. */
+    /**
+     * 메시지의 실패 사유(contract enum)를 같은 이름의 도메인 enum으로 바꾼다.
+     * 사유가 없으면 null을 넘겨 Service의 필수값 검증이 판단하게 한다.
+     */
     private PayoutFailureReason convertFailureReason(SellerSettlementPayoutResultMessage payload) {
+        if (payload.failureReason() == null) {
+            return null;
+        }
         return switch (payload.failureReason()) {
             case WALLET_NOT_FOUND -> PayoutFailureReason.WALLET_NOT_FOUND;
             case INVALID_PAYOUT_AMOUNT -> PayoutFailureReason.INVALID_PAYOUT_AMOUNT;
