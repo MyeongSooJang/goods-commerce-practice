@@ -1,6 +1,6 @@
 package com.goods.payment.infrastructure.messaging.kafka;
 
-import com.goods.payment.application.usecase.AuctionDepositRefundUseCase;
+import com.goods.payment.application.service.AuctionDepositRefundService;
 import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeRefundRequestedMessage;
 import com.goods.common.event.contract.EventEnvelope;
 import lombok.extern.slf4j.Slf4j;
@@ -17,14 +17,14 @@ public class AuctionBidFeeRefundRequestedEventConsumer {
     private static final TypeReference<EventEnvelope<BidFeeRefundRequestedMessage>> ENVELOPE_TYPE =
             new TypeReference<>() {};
 
-    private final AuctionDepositRefundUseCase auctionDepositRefundUseCase;
+    private final AuctionDepositRefundService auctionDepositRefundService;
     private final ObjectMapper objectMapper;
 
     public AuctionBidFeeRefundRequestedEventConsumer(
-            AuctionDepositRefundUseCase auctionDepositRefundUseCase,
+            AuctionDepositRefundService auctionDepositRefundService,
             ObjectMapper objectMapper
     ) {
-        this.auctionDepositRefundUseCase = auctionDepositRefundUseCase;
+        this.auctionDepositRefundService = auctionDepositRefundService;
         this.objectMapper = objectMapper;
     }
 
@@ -46,7 +46,7 @@ public class AuctionBidFeeRefundRequestedEventConsumer {
             log.info("경매 입찰 예치금 환불 요청: bidId={}, auctionId={}, bidderId={}",
                     message.bidId(), message.auctionId(), message.bidderId());
 
-            auctionDepositRefundUseCase.refund(message.bidId());
+            auctionDepositRefundService.refund(message.bidId());
         } catch (Exception e) {
             log.error("경매 입찰 예치금 환불 요청 처리 실패: topic={}, partition={}, offset={}, key={}",
                     record.topic(), record.partition(), record.offset(), record.key(), e);

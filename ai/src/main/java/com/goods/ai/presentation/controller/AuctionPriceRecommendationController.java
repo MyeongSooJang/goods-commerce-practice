@@ -1,6 +1,6 @@
 package com.goods.ai.presentation.controller;
 
-import com.goods.ai.application.usecase.AuctionPriceRecommendationUseCase;
+import com.goods.ai.application.service.AuctionPriceRecommendationService;
 import com.goods.ai.presentation.dto.request.AuctionPriceRecommendationRequest;
 import com.goods.ai.presentation.dto.response.ApiResponse;
 import com.goods.ai.presentation.dto.response.AuctionPriceRecommendationResponse;
@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "AI Auction Price Recommendation", description = "경매 가격 추천 AI API")
 public class AuctionPriceRecommendationController {
 
-    private final AuctionPriceRecommendationUseCase auctionPriceRecommendationUseCase;
+    private final AuctionPriceRecommendationService auctionPriceRecommendationService;
 
     @PostMapping("/auction-price-recommendation")
     @Operation(
@@ -117,7 +117,7 @@ public class AuctionPriceRecommendationController {
             @Valid @RequestBody AuctionPriceRecommendationRequest request
     ) {
         AuctionPriceRecommendationResponse response = AuctionPriceRecommendationResponse.from(
-                auctionPriceRecommendationUseCase.recommend(request.toCommand())
+                auctionPriceRecommendationService.recommend(request.toCommand())
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }

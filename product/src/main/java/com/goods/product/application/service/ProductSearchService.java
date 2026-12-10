@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductSearchUseCase;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
@@ -25,14 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class ProductSearchService implements ProductSearchUseCase {
+public class ProductSearchService {
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final CategoryRepository categoryRepository;
 
-    @Override
     public Page<ProductResponse> findDisplayProducts(
             String categoryId,
             String keyword,
@@ -94,7 +92,6 @@ public class ProductSearchService implements ProductSearchUseCase {
         return categoryIds;
     }
 
-    @Override
     public Page<ProductResponse> findPopularProducts(Pageable pageable) {
         Page<Product> products = productRepository.findPopularProducts(pageable);
         return products.map(product -> {
@@ -103,7 +100,6 @@ public class ProductSearchService implements ProductSearchUseCase {
         });
     }
 
-    @Override
     public Page<ProductResponse> getAllProducts(Pageable pageable) {
         Page<Product> products = productRepository.findAll(pageable);
         return products.map(product -> {
@@ -112,7 +108,6 @@ public class ProductSearchService implements ProductSearchUseCase {
         });
     }
 
-    @Override
     public Page<ProductResponse> findBySellerId(String sellerId, Pageable pageable) {
         Page<Product> products = productRepository.findBySellerId(UUID.fromString(sellerId), pageable);
         return products.map(product -> {
@@ -121,12 +116,10 @@ public class ProductSearchService implements ProductSearchUseCase {
         });
     }
 
-    @Override
     public boolean hasActiveProductsBySellerId(String sellerId) {
         return productRepository.existsActiveBySellerId(UUID.fromString(sellerId));
     }
 
-    @Override
     @Transactional
     public ProductResponse findById(String productId) {
         Product product = productRepository.findById(UUID.fromString(productId))
@@ -138,7 +131,6 @@ public class ProductSearchService implements ProductSearchUseCase {
         return buildProductResponse(product, images);
     }
 
-    @Override
     public List<ProductResponse> findByProductIds(List<UUID> productIds) {
         List<Product> products = productRepository.findAllByProductIdIn(productIds);
         return products.stream()

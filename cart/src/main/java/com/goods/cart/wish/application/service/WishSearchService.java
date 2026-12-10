@@ -1,6 +1,5 @@
 package com.goods.cart.wish.application.service;
 
-import com.goods.cart.wish.application.usecase.WishSearchUseCase;
 import com.goods.cart.wish.domain.entity.Wish;
 import com.goods.cart.wish.domain.repository.WishRepository;
 import com.goods.cart.wish.presentation.dto.response.WishListResponse;
@@ -14,11 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class WishSearchService implements WishSearchUseCase {
+public class WishSearchService {
 
     private final WishRepository wishRepository;
 
-    @Override
     public WishListResponse findWishes(UUID memberId) {
         List<Wish> wishes = wishRepository.findByMemberId(memberId);
         List<UUID> productIds = wishes.stream()

@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.ChargeCreateCommand;
 import com.goods.payment.application.dto.ChargeCreateResult;
-import com.goods.payment.application.usecase.ChargeCreateUseCase;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
@@ -23,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 실제 충전 승인과 지갑 잔액 반영은 별도 confirm 단계에서 처리하고,
  * 이 서비스는 PG 주문 식별자와 PENDING charge 생성까지만 책임진다.
  */
-public class CreateChargeService implements ChargeCreateUseCase {
+public class CreateChargeService {
 
     private final ChargeRepository chargeRepository;
     private final WalletRepository walletRepository;
@@ -42,7 +41,6 @@ public class CreateChargeService implements ChargeCreateUseCase {
         this.timeProvider = timeProvider;
     }
 
-    @Override
     /**
      * 충전 요청을 검증한 뒤 wallet 소유 여부를 확인하고 PENDING charge를 생성한다.
      * 이 단계에서는 외부 PG를 호출하지 않으므로 금액은 아직 지갑에 반영되지 않는다.

@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.MemberSignedUpPayload;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import tools.jackson.databind.JsonNode;
@@ -19,7 +19,7 @@ public class MemberSignedUpNotificationEventHandler implements NotificationEvent
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String MEMBER_SIGNED_UP_EVENT_TYPE = "MEMBER_SIGNED_UP";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -42,7 +42,7 @@ public class MemberSignedUpNotificationEventHandler implements NotificationEvent
 
         validateMemberSignedUpEvent(typedEvent);
 
-        notificationUsecase.createMemberSignedUpNotification(
+        notificationService.createMemberSignedUpNotification(
                 typedEvent.eventId(),
                 typedEvent.traceId(),
                 typedEvent.recipientId(),

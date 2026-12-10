@@ -1,6 +1,6 @@
 package com.goods.notification.presentation.controller;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.presentation.dto.ApiResponse;
 import com.goods.notification.presentation.dto.NotificationResponse;
 import com.goods.notification.presentation.dto.NotificationUnreadCountResponse;
@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class NotificationController {
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
 
     @GetMapping
     @Operation(summary = "내 알림 목록 조회")
@@ -35,7 +35,7 @@ public class NotificationController {
             @RequestParam(defaultValue = "20") int size
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                notificationUsecase.getMyNotifications(authenticatedMember.memberId(), page, size)
+                notificationService.getMyNotifications(authenticatedMember.memberId(), page, size)
         ));
     }
 
@@ -45,7 +45,7 @@ public class NotificationController {
             @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                notificationUsecase.getUnreadNotificationCount(authenticatedMember.memberId())
+                notificationService.getUnreadNotificationCount(authenticatedMember.memberId())
         ));
     }
 
@@ -56,7 +56,7 @@ public class NotificationController {
             @PathVariable java.util.UUID notificationId
     ) {
         return ResponseEntity.ok(ApiResponse.success(
-                notificationUsecase.markAsRead(authenticatedMember.memberId(), notificationId)
+                notificationService.markAsRead(authenticatedMember.memberId(), notificationId)
         ));
     }
 }

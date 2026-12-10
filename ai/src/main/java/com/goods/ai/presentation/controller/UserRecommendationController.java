@@ -1,6 +1,6 @@
 package com.goods.ai.presentation.controller;
 
-import com.goods.ai.application.usecase.UserRecommendationUseCase;
+import com.goods.ai.application.service.UserRecommendationService;
 import com.goods.ai.presentation.dto.response.ApiResponse;
 import com.goods.ai.presentation.dto.response.RecommendedProductResponse;
 import com.goods.common.security.auth.annotation.CurrentMember;
@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "AI Recommendation", description = "연관 상품 추천 API")
 public class UserRecommendationController {
 
-    private final UserRecommendationUseCase userRecommendationUseCase;
+    private final UserRecommendationService userRecommendationService;
 
     @GetMapping("/me")
     @Operation(
@@ -30,7 +30,7 @@ public class UserRecommendationController {
     public ResponseEntity<ApiResponse<List<RecommendedProductResponse>>> getMyRecommendations(
             @CurrentMember AuthenticatedMember member
     ) {
-        List<RecommendedProductResponse> response = userRecommendationUseCase
+        List<RecommendedProductResponse> response = userRecommendationService
                 .getRecommendationsForUser(member.memberId())
                 .stream()
                 .map(RecommendedProductResponse::from)

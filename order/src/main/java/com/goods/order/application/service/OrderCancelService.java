@@ -2,7 +2,6 @@ package com.goods.order.application.service;
 
 import com.goods.order.application.port.dto.response.PaymentRefundResult;
 import com.goods.order.application.processor.PaymentProcessor;
-import com.goods.order.application.usecase.OrderCancelUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Claim;
@@ -47,7 +46,7 @@ import java.util.stream.Collectors;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class OrderCancelService implements OrderCancelUseCase {
+public class OrderCancelService {
 
     private static final String MOCK_CARRIER = "MOCK_CARRIER";
     private static final String MOCK_RETURN_ADDRESS = "TBD";
@@ -60,7 +59,6 @@ public class OrderCancelService implements OrderCancelUseCase {
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
-    @Override
     @Transactional
     public OrderCancelResponse cancelOrder(UUID orderId, UUID memberId, OrderCancelRequest request) {
         Order order = findOrder(orderId);

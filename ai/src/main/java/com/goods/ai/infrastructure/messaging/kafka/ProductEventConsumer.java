@@ -2,7 +2,7 @@ package com.goods.ai.infrastructure.messaging.kafka;
 
 import com.goods.ai.application.dto.ProductDeactivateCommand;
 import com.goods.ai.application.dto.ProductEmbeddingCommand;
-import com.goods.ai.application.usecase.ProductEmbeddingUseCase;
+import com.goods.ai.application.service.ProductEmbeddingService;
 import com.goods.ai.infrastructure.embedding.EventIdempotencyRepository;
 import com.goods.ai.infrastructure.messaging.kafka.contract.ProductCreatedMessage;
 import com.goods.ai.infrastructure.messaging.kafka.contract.ProductDeletedMessage;
@@ -29,7 +29,7 @@ public class ProductEventConsumer {
     private static final String UPSERT_ACTION = "upsert";
     private static final String DEACTIVATE_ACTION = "deactivate";
 
-    private final ProductEmbeddingUseCase productEmbeddingUseCase;
+    private final ProductEmbeddingService productEmbeddingService;
     private final EventIdempotencyRepository eventIdempotencyRepository;
     private final ObjectMapper objectMapper;
 
@@ -145,12 +145,12 @@ public class ProductEventConsumer {
 
         try {
             if (isInactiveStatus(status)) {
-                productEmbeddingUseCase.deactivate(new ProductDeactivateCommand(productId, sourceUpdatedAt));
+                productEmbeddingService.deactivate(new ProductDeactivateCommand(productId, sourceUpdatedAt));
                 log.info("Product inactive event processed: productId={}", productId);
                 return;
             }
 
-            productEmbeddingUseCase.embedding(new ProductEmbeddingCommand(
+            productEmbeddingService.embedding(new ProductEmbeddingCommand(
                     productId,
                     productName,
                     categoryName,
@@ -202,7 +202,7 @@ public class ProductEventConsumer {
         }
 
         try {
-            productEmbeddingUseCase.deactivate(new ProductDeactivateCommand(productId, sourceUpdatedAt));
+            productEmbeddingService.deactivate(new ProductDeactivateCommand(productId, sourceUpdatedAt));
             log.info(
                     "Product deactivate event processed. action={} productId={} eventId={} sourceUpdatedAt={}",
                     DEACTIVATE_ACTION,

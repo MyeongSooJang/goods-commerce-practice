@@ -3,7 +3,6 @@ package com.goods.ai.application.service;
 import com.goods.ai.application.dto.ProductDraftAssistCommand;
 import com.goods.ai.application.dto.ProductDraftAssistResult;
 import com.goods.ai.common.exception.AiProductDraftAssistException;
-import com.goods.ai.application.usecase.ProductDraftAssistUseCase;
 import com.goods.ai.domain.service.ProductDraftAssistExecutionRepository;
 import com.goods.ai.domain.service.ProductDraftGenerator;
 import com.goods.ai.infrastructure.config.ProductDraftAssistProperties;
@@ -17,7 +16,7 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ProductDraftAssistService implements ProductDraftAssistUseCase {
+public class ProductDraftAssistService {
 
     private final ProductDraftGenerator productDraftGenerator;
     private final ProductDraftAssistExecutionRepository executionRepository;
@@ -26,7 +25,6 @@ public class ProductDraftAssistService implements ProductDraftAssistUseCase {
     private final ProductDraftAssistResultRefiner resultRefiner;
     private final ProductDraftAssistProperties properties;
 
-    @Override
     public ProductDraftAssistResult createProductDraft(ProductDraftAssistCommand command) {
         log.info(
                 "Product draft assist requested. imageCount={}, inputFieldCount={}, categoryName={}, categoryPathText={}, thumbnailIndex={}",

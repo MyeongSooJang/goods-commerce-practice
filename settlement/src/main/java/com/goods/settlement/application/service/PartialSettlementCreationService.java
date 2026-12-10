@@ -2,7 +2,6 @@ package com.goods.settlement.application.service;
 
 import com.goods.settlement.application.dto.PartialSettlementCreateCommand;
 import com.goods.settlement.application.dto.PartialSettlementCreateResult;
-import com.goods.settlement.application.usecase.PartialSettlementCreationUseCase;
 import com.goods.settlement.domain.entity.Settlement;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.repository.SettlementItemRepository;
@@ -22,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class PartialSettlementCreationService implements PartialSettlementCreationUseCase {
+public class PartialSettlementCreationService {
 
     private final SettlementRepository settlementRepository;
     private final SettlementItemRepository settlementItemRepository;
@@ -35,7 +34,6 @@ public class PartialSettlementCreationService implements PartialSettlementCreati
         this.settlementItemRepository = settlementItemRepository;
     }
 
-    @Override
     public PartialSettlementCreateResult createPartialSettlement(PartialSettlementCreateCommand command) {
         validateCreatePartialSettlementCommand(command);
 

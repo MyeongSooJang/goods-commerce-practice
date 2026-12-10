@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.PayoutFailureReason;
 import com.goods.notification.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
 import com.goods.notification.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultStatus;
@@ -22,7 +22,7 @@ public class SellerSettlementPayoutResultNotificationEventHandler implements Not
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String SELLER_SETTLEMENT_PAYOUT_RESULT_EVENT_TYPE = "SELLER_SETTLEMENT_PAYOUT_RESULT";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -48,7 +48,7 @@ public class SellerSettlementPayoutResultNotificationEventHandler implements Not
         LocalDateTime processedAt = toKoreaLocalDateTime(typedEvent.occurredAt());
         SellerSettlementPayoutResultMessage payload = typedEvent.payload();
         if (payload.resultStatus() == SellerSettlementPayoutResultStatus.SUCCESS) {
-            notificationUsecase.createSellerSettlementPayoutSucceededNotification(
+            notificationService.createSellerSettlementPayoutSucceededNotification(
                     typedEvent.eventId(),
                     typedEvent.traceId(),
                     payload.settlementId(),
@@ -59,7 +59,7 @@ public class SellerSettlementPayoutResultNotificationEventHandler implements Not
             return;
         }
 
-        notificationUsecase.createSellerSettlementPayoutFailedNotification(
+        notificationService.createSellerSettlementPayoutFailedNotification(
                 typedEvent.eventId(),
                 typedEvent.traceId(),
                 payload.settlementId(),

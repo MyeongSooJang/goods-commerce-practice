@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductImageUpdateUseCase;
 import com.goods.product.common.exception.ImageNotOwnedByProductException;
 import com.goods.product.common.exception.ProductImageNotFoundException;
 import com.goods.product.common.exception.ProductNotFoundException;
@@ -19,13 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProductImageUpdateService implements ProductImageUpdateUseCase {
+public class ProductImageUpdateService {
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductOutboxEventService productOutboxEventService;
 
-    @Override
     public void changeThumbnail(UUID productId, UUID imageId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(ProductNotFoundException::new);

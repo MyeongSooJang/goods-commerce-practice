@@ -1,7 +1,6 @@
 package com.goods.order.application.service;
 
 import com.goods.order.application.port.TrackingPort;
-import com.goods.order.application.usecase.DeliveryTrackingUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
@@ -16,12 +15,11 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class DeliveryTrackingService implements DeliveryTrackingUseCase {
+public class DeliveryTrackingService {
 
     private final TrackingPort trackingPort;
     private final DeliveryRepository deliveryRepository;
 
-    @Override
     public DeliveryTrackingResponse getTrackingInfo(UUID deliveryId, UUID memberId) {
         Delivery delivery = deliveryRepository.findByDeliveryIdAndBuyerId(deliveryId, memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DELIVERY_NOT_FOUND));

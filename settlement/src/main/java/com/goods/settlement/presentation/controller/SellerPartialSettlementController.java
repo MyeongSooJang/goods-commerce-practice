@@ -1,8 +1,8 @@
 package com.goods.settlement.presentation.controller;
 
 import com.goods.settlement.application.dto.PartialSettlementExecutionCommand;
-import com.goods.settlement.application.usecase.PartialSettlementExecutionUseCase;
-import com.goods.settlement.application.usecase.PartialSettlementAvailabilityUseCase;
+import com.goods.settlement.application.service.PartialSettlementExecutionService;
+import com.goods.settlement.application.service.PartialSettlementAvailabilityService;
 import com.goods.settlement.presentation.dto.response.ApiResponse;
 import com.goods.settlement.presentation.dto.response.PartialSettlementAvailableItemResponse;
 import com.goods.settlement.presentation.dto.request.PartialSettlementExecutionRequest;
@@ -31,15 +31,15 @@ import org.springframework.web.server.ResponseStatusException;
 @Tag(name = "Seller Partial Settlement", description = "판매자 부분 정산 조회 API")
 public class SellerPartialSettlementController {
 
-    private final PartialSettlementAvailabilityUseCase partialSettlementAvailabilityUseCase;
-    private final PartialSettlementExecutionUseCase partialSettlementExecutionUseCase;
+    private final PartialSettlementAvailabilityService partialSettlementAvailabilityService;
+    private final PartialSettlementExecutionService partialSettlementExecutionService;
 
     public SellerPartialSettlementController(
-            PartialSettlementAvailabilityUseCase partialSettlementAvailabilityUseCase,
-            PartialSettlementExecutionUseCase partialSettlementExecutionUseCase
+            PartialSettlementAvailabilityService partialSettlementAvailabilityService,
+            PartialSettlementExecutionService partialSettlementExecutionService
     ) {
-        this.partialSettlementAvailabilityUseCase = partialSettlementAvailabilityUseCase;
-        this.partialSettlementExecutionUseCase = partialSettlementExecutionUseCase;
+        this.partialSettlementAvailabilityService = partialSettlementAvailabilityService;
+        this.partialSettlementExecutionService = partialSettlementExecutionService;
     }
 
     @GetMapping("/available")
@@ -49,7 +49,7 @@ public class SellerPartialSettlementController {
     ) {
         validateSellerRole(authenticatedMember);
 
-        List<PartialSettlementAvailableItemResponse> response = partialSettlementAvailabilityUseCase
+        List<PartialSettlementAvailableItemResponse> response = partialSettlementAvailabilityService
                 .findAvailableItemsForPartialSettlement(authenticatedMember.memberId()).stream()
                 .map(PartialSettlementAvailableItemResponse::from)
                 .toList();
@@ -66,7 +66,7 @@ public class SellerPartialSettlementController {
         validateSellerRole(authenticatedMember);
 
         PartialSettlementExecutionResponse response = PartialSettlementExecutionResponse.from(
-                partialSettlementExecutionUseCase.executePartialSettlement(
+                partialSettlementExecutionService.executePartialSettlement(
                         new PartialSettlementExecutionCommand(
                                 authenticatedMember.memberId(),
                                 request.settlementItemIds()

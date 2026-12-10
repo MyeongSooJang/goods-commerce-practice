@@ -2,7 +2,7 @@ package com.goods.payment.infrastructure.messaging.kafka;
 
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.application.dto.EscrowReleaseCommand;
-import com.goods.payment.application.usecase.EscrowReleaseUseCase;
+import com.goods.payment.application.service.EscrowReleaseService;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPurchaseConfirmedMessage;
 import com.goods.common.event.contract.EventEnvelope;
 import java.util.Objects;
@@ -25,11 +25,11 @@ public class OrderPurchaseConfirmedEventConsumer {
             new TypeReference<>() {
             };
 
-    private final EscrowReleaseUseCase escrowReleaseUseCase;
+    private final EscrowReleaseService escrowReleaseService;
     private final ObjectMapper objectMapper;
 
-    public OrderPurchaseConfirmedEventConsumer(EscrowReleaseUseCase escrowReleaseUseCase, ObjectMapper objectMapper) {
-        this.escrowReleaseUseCase = escrowReleaseUseCase;
+    public OrderPurchaseConfirmedEventConsumer(EscrowReleaseService escrowReleaseService, ObjectMapper objectMapper) {
+        this.escrowReleaseService = escrowReleaseService;
         this.objectMapper = objectMapper;
     }
 
@@ -50,7 +50,7 @@ public class OrderPurchaseConfirmedEventConsumer {
             );
             validateEvent(event);
             OrderPurchaseConfirmedMessage payload = event.payload();
-            escrowReleaseUseCase.releaseEscrow(new EscrowReleaseCommand(
+            escrowReleaseService.releaseEscrow(new EscrowReleaseCommand(
                     payload.orderId(),
                     payload.sellerMemberId(),
                     payload.confirmationType()

@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.AuctionClosedUnsoldPayload;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.common.event.contract.EventEnvelope;
@@ -19,7 +19,7 @@ public class AuctionClosedUnsoldNotificationEventHandler implements Notification
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String EVENT_TYPE = "AUCTION_CLOSED_UNSOLD";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -42,7 +42,7 @@ public class AuctionClosedUnsoldNotificationEventHandler implements Notification
 
         validateAuctionClosedUnsoldEvent(typedEvent);
 
-        notificationUsecase.createAuctionClosedUnsoldNotification(
+        notificationService.createAuctionClosedUnsoldNotification(
                 typedEvent.eventId(),
                 typedEvent.traceId(),
                 typedEvent.aggregateId(),

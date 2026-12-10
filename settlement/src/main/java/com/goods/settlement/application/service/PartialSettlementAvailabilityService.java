@@ -1,7 +1,6 @@
 package com.goods.settlement.application.service;
 
 import com.goods.settlement.application.dto.PartialSettlementAvailableItemResult;
-import com.goods.settlement.application.usecase.PartialSettlementAvailabilityUseCase;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.repository.SettlementItemRepository;
 import java.util.List;
@@ -15,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional(readOnly = true)
-public class PartialSettlementAvailabilityService implements PartialSettlementAvailabilityUseCase {
+public class PartialSettlementAvailabilityService {
 
     private final SettlementItemRepository settlementItemRepository;
 
@@ -23,7 +22,6 @@ public class PartialSettlementAvailabilityService implements PartialSettlementAv
         this.settlementItemRepository = settlementItemRepository;
     }
 
-    @Override
     public List<PartialSettlementAvailableItemResult> findAvailableItemsForPartialSettlement(UUID sellerId) {
         Objects.requireNonNull(sellerId, "sellerId must not be null.");
 

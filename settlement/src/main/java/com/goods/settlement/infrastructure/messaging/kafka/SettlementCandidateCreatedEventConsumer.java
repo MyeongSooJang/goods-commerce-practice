@@ -1,7 +1,7 @@
 package com.goods.settlement.infrastructure.messaging.kafka;
 
 import com.goods.settlement.application.dto.SettlementItemCreateCommand;
-import com.goods.settlement.application.usecase.MonthlySettlementUseCase;
+import com.goods.settlement.application.service.MonthlySettlementService;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaProcessingException;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaValidationException;
 import com.goods.settlement.infrastructure.messaging.kafka.contract.SettlementCandidateCreatedMessage;
@@ -28,10 +28,10 @@ public class SettlementCandidateCreatedEventConsumer {
             new TypeReference<>() {
             };
 
-    private final MonthlySettlementUseCase monthlySettlementService;
+    private final MonthlySettlementService monthlySettlementService;
     private final ObjectMapper objectMapper;
 
-    public SettlementCandidateCreatedEventConsumer(MonthlySettlementUseCase monthlySettlementService, ObjectMapper objectMapper) {
+    public SettlementCandidateCreatedEventConsumer(MonthlySettlementService monthlySettlementService, ObjectMapper objectMapper) {
         this.monthlySettlementService = monthlySettlementService;
         this.objectMapper = objectMapper;
     }

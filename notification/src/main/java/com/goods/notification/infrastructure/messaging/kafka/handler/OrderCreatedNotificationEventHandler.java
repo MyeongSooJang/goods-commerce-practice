@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderCreatedMessage;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.common.event.contract.EventEnvelope;
@@ -23,7 +23,7 @@ public class OrderCreatedNotificationEventHandler implements NotificationEventHa
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String ORDER_CREATED_EVENT_TYPE = "ORDER_CREATED";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -47,7 +47,7 @@ public class OrderCreatedNotificationEventHandler implements NotificationEventHa
         validateOrderCreatedEvent(typedEvent);
 
         OrderCreatedMessage payload = typedEvent.payload();
-        notificationUsecase.createOrderCreatedNotifications(
+        notificationService.createOrderCreatedNotifications(
                 typedEvent.eventId(),
                 typedEvent.traceId(),
                 payload.orderId(),

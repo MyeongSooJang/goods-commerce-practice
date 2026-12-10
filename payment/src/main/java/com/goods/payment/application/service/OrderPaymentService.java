@@ -3,7 +3,6 @@ package com.goods.payment.application.service;
 import com.goods.payment.application.dto.OrderPaymentCommand;
 import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
-import com.goods.payment.application.usecase.OrderPaymentUseCase;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Escrow;
@@ -34,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 주문 결제 유스케이스를 담당한다.
  * 구매자 wallet 차감과 orderItem 단위 escrow 생성을 하나의 흐름으로 처리하고, 중복 주문 결제 요청은 기존 결과를 재사용한다.
  */
-public class OrderPaymentService implements OrderPaymentUseCase {
+public class OrderPaymentService {
 
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
@@ -65,7 +64,6 @@ public class OrderPaymentService implements OrderPaymentUseCase {
         this.timeProvider = timeProvider;
     }
 
-    @Override
     /**
      * 주문 결제 요청을 검증한 뒤 구매자 wallet을 한 번 차감하고 orderItem 단위 escrow를 생성한다.
      * 이미 같은 orderId의 escrow가 있으면 추가 차감 없이 기존 결과를 반환해 멱등하게 처리한다.

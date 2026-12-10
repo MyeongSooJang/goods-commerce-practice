@@ -1,6 +1,5 @@
 package com.goods.order.application.service;
 
-import com.goods.order.application.usecase.ReturnRequestSearchUseCase;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import com.goods.order.domain.repository.ReturnRequestRepository;
 import com.goods.order.presentation.dto.response.ReturnRequestSummaryResponse;
@@ -15,11 +14,10 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class ReturnRequestSearchService implements ReturnRequestSearchUseCase {
+public class ReturnRequestSearchService {
 
     private final ReturnRequestRepository returnRequestRepository;
 
-    @Override
     public Page<ReturnRequestSummaryResponse> findForSeller(
             UUID sellerMemberId,
             ReturnRequestStatus status,

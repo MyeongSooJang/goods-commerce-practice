@@ -4,7 +4,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,7 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class RetryableFailedPayoutSchedulerTest {
 
     @Mock
-    private SettlementPayoutUseCase settlementPayoutService;
+    private SettlementPayoutService settlementPayoutService;
 
     @InjectMocks
     private RetryableFailedPayoutScheduler scheduler;

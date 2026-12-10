@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.CategoryUpdateUseCase;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.presentation.dto.request.CategoryUpdateRequest;
@@ -13,11 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class CategoryUpdateService implements CategoryUpdateUseCase {
+public class CategoryUpdateService {
 
     private final CategoryRepository categoryRepository;
 
-    @Override
     public CategoryResponse updateCategory(
             UUID categoryId,
             CategoryUpdateRequest request
@@ -31,7 +29,6 @@ public class CategoryUpdateService implements CategoryUpdateUseCase {
         return CategoryResponse.from(category);
     }
 
-    @Override
     public CategoryResponse updateCategoryBySeller(
             UUID categoryId,
             String sellerId,

@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmResult;
-import com.goods.payment.application.usecase.ChargeConfirmUseCase;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
@@ -29,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 요청 단계에서 생성된 PENDING charge를 기준으로 PG 승인 결과를 검증하고,
  * 승인 성공 시 charge와 wallet을 함께 반영한다.
  */
-public class ConfirmChargeService implements ChargeConfirmUseCase {
+public class ConfirmChargeService {
 
     private final ChargeRepository chargeRepository;
     private final WalletRepository walletRepository;
@@ -54,7 +53,6 @@ public class ConfirmChargeService implements ChargeConfirmUseCase {
         this.timeProvider = timeProvider;
     }
 
-    @Override
     /**
      * charge 요청 정보와 PG 승인 응답을 대조한 뒤 wallet 잔액을 증가시킨다.
      * PG 호출이 실패하면 charge만 FAILED로 기록하고 wallet 변경은 수행하지 않는다.

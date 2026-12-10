@@ -3,7 +3,6 @@ package com.goods.settlement.application.service;
 import com.goods.settlement.application.dto.MonthlySettlementAggregateCommand;
 import com.goods.settlement.application.dto.MonthlySettlementAggregateResult;
 import com.goods.settlement.application.dto.SettlementItemCreateCommand;
-import com.goods.settlement.application.usecase.MonthlySettlementUseCase;
 import com.goods.settlement.domain.entity.Settlement;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementType;
@@ -26,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class MonthlySettlementService implements MonthlySettlementUseCase {
+public class MonthlySettlementService {
 
     private static final long FEE_RATE_PERCENT = 10L;
     private static final long HUNDRED_PERCENT = 100L;
@@ -45,7 +44,6 @@ public class MonthlySettlementService implements MonthlySettlementUseCase {
     /**
      * payment에서 보낸 에스크로 해제된 정보를 settlement item으로 등록한다.
      */
-    @Override
     public SettlementItem registerSettlementItem(SettlementItemCreateCommand command) {
         validateSettlementItemCommand(command);
 
@@ -161,7 +159,6 @@ public class MonthlySettlementService implements MonthlySettlementUseCase {
     /**
      * 기준 시각의 직전월 기간을 계산해 월 정산 집계를 실행한다.
      */
-    @Override
     public MonthlySettlementAggregateResult aggregatePreviousMonth(LocalDateTime referenceDateTime) {
         // null 방어 코드, NullPointerException 발생 예외랑 같은 역할
         Objects.requireNonNull(referenceDateTime, "referenceDateTime must not be null.");

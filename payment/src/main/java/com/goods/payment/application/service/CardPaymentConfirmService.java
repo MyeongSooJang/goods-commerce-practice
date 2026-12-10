@@ -3,8 +3,6 @@ package com.goods.payment.application.service;
 import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.CardPaymentConfirmResult;
 import com.goods.payment.application.dto.OrderPaymentValidationCommand;
-import com.goods.payment.application.usecase.CardPaymentConfirmUseCase;
-import com.goods.payment.application.usecase.OrderPaymentValidationUseCase;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.entity.CardTransaction;
@@ -36,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-public class CardPaymentConfirmService implements CardPaymentConfirmUseCase {
+public class CardPaymentConfirmService {
 
     private static final String CARD_METHOD = "카드";
     private static final String EASY_PAY_METHOD = "간편결제";
@@ -46,7 +44,7 @@ public class CardPaymentConfirmService implements CardPaymentConfirmUseCase {
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
     private final TossPaymentGateway tossPaymentGateway;
-    private final OrderPaymentValidationUseCase orderPaymentValidationUseCase;
+    private final OrderPaymentValidationService orderPaymentValidationService;
     private final CardConfirmResultEventPublisher cardConfirmResultEventPublisher;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
@@ -57,7 +55,7 @@ public class CardPaymentConfirmService implements CardPaymentConfirmUseCase {
             OrderPaymentRepository orderPaymentRepository,
             OrderPaymentAllocationRepository orderPaymentAllocationRepository,
             TossPaymentGateway tossPaymentGateway,
-            OrderPaymentValidationUseCase orderPaymentValidationUseCase,
+            OrderPaymentValidationService orderPaymentValidationService,
             CardConfirmResultEventPublisher cardConfirmResultEventPublisher,
             IdentifierGenerator identifierGenerator,
             TimeProvider timeProvider
@@ -67,13 +65,12 @@ public class CardPaymentConfirmService implements CardPaymentConfirmUseCase {
         this.orderPaymentRepository = orderPaymentRepository;
         this.orderPaymentAllocationRepository = orderPaymentAllocationRepository;
         this.tossPaymentGateway = tossPaymentGateway;
-        this.orderPaymentValidationUseCase = orderPaymentValidationUseCase;
+        this.orderPaymentValidationService = orderPaymentValidationService;
         this.cardConfirmResultEventPublisher = cardConfirmResultEventPublisher;
         this.identifierGenerator = identifierGenerator;
         this.timeProvider = timeProvider;
     }
 
-    @Override
     public CardPaymentConfirmResult confirmCardPayment(CardPaymentConfirmCommand command) {
         try {
             validateCommand(command);
@@ -148,7 +145,7 @@ public class CardPaymentConfirmService implements CardPaymentConfirmUseCase {
     }
 
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
-        OrderPaymentValidationData validationData = orderPaymentValidationUseCase.validateOrderPayment(
+        OrderPaymentValidationData validationData = orderPaymentValidationService.validateOrderPayment(
                 new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), command.amount())
         );
         if (validationData == null || validationData.orderItems() == null || validationData.orderItems().isEmpty()) {

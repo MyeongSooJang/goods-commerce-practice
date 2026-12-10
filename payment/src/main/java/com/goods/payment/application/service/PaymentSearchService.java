@@ -9,7 +9,6 @@ import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
 import com.goods.payment.application.dto.WalletSummaryResult;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
 import com.goods.payment.application.dto.WithdrawListItemResult;
-import com.goods.payment.application.usecase.PaymentSearchUseCase;
 import com.goods.payment.common.exception.ChargeNotFoundException;
 import com.goods.payment.common.exception.OrderPaymentNotFoundException;
 import com.goods.payment.common.exception.WalletNotFoundException;
@@ -42,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional(readOnly = true)
-public class PaymentSearchService implements PaymentSearchUseCase {
+public class PaymentSearchService {
 
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -72,7 +71,9 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         this.orderPaymentRepository = orderPaymentRepository;
     }
 
-    @Override
+    /**
+     * 회원의 wallet 요약 정보를 조회한다.
+     */
     public WalletSummaryResult findWalletSummary(UUID memberId) {
         Wallet wallet = findWallet(memberId);
         return new WalletSummaryResult(
@@ -83,7 +84,9 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         );
     }
 
-    @Override
+    /**
+     * 회원의 충전 목록을 최신순으로 조회한다.
+     */
     public PagedResult<ChargeListItemResult> findAllCharges(UUID memberId, int page, int size) {
         Page<Charge> chargePage = chargeRepository.findByMemberId(
                 memberId,
@@ -93,7 +96,9 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         return toPagedResult(chargePage.map(this::toChargeListItemResult));
     }
 
-    @Override
+    /**
+     * 회원의 단건 charge 상세를 조회한다.
+     */
     public ChargeDetailResult findChargeDetail(UUID memberId, UUID chargeId) {
         Charge charge = chargeRepository.findByChargeIdAndMemberId(chargeId, memberId)
                 .orElseThrow(ChargeNotFoundException::new);
@@ -115,7 +120,9 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         );
     }
 
-    @Override
+    /**
+     * 회원 wallet의 거래 내역을 최신순으로 조회한다.
+     */
     public PagedResult<WalletTransactionItemResult> findAllTransactions(UUID memberId, int page, int size) {
         Wallet wallet = findWallet(memberId);
         Page<WalletTransaction> transactionPage = walletTransactionRepository.findByWalletId(
@@ -125,7 +132,9 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         return toPagedResult(transactionPage.map(this::toWalletTransactionItemResult));
     }
 
-    @Override
+    /**
+     * 판매자 기준 미정산 escrow 목록을 최신순으로 조회한다.
+     */
     public PagedResult<PendingSellerIncomeItemResult> findAllPendingSellerIncomes(UUID memberId, int page, int size) {
         Page<Escrow> escrowPage = escrowRepository.findPendingBySellerMemberId(
                 memberId,
@@ -135,7 +144,6 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         return toPagedResult(escrowPage.map(this::toPendingSellerIncomeItemResult));
     }
 
-    @Override
     public PagedResult<WithdrawListItemResult> findAllWithdrawRequests(UUID memberId, int page, int size) {
         Page<WithdrawRequest> withdrawRequestPage = withdrawRequestRepository.findByMemberId(
                 memberId,
@@ -145,7 +153,6 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         return toPagedResult(withdrawRequestPage.map(this::toWithdrawListItemResult));
     }
 
-    @Override
     public OrderPaymentDetailResult findOrderPaymentByOrderId(UUID memberId, UUID orderId) {
         OrderPayment orderPayment = orderPaymentRepository.findByOrderIdAndBuyerMemberId(orderId, memberId)
                 .orElseThrow(OrderPaymentNotFoundException::new);
@@ -160,7 +167,6 @@ public class PaymentSearchService implements PaymentSearchUseCase {
         );
     }
 
-    @Override
     public List<EscrowTransactionItemResult> findEscrowTransactionsByOrderId(UUID sellerMemberId, UUID orderId) {
         return escrowTransactionRepository.findAllByOrderIdAndSellerMemberIdOrderByOccurredAtAsc(orderId, sellerMemberId)
                 .stream()

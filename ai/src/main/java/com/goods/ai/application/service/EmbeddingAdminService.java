@@ -3,8 +3,6 @@ package com.goods.ai.application.service;
 import com.goods.ai.application.dto.EmbeddingAdminResult;
 import com.goods.ai.application.dto.ProductDeactivateCommand;
 import com.goods.ai.application.dto.ProductEmbeddingCommand;
-import com.goods.ai.application.usecase.EmbeddingAdminUseCase;
-import com.goods.ai.application.usecase.ProductEmbeddingUseCase;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
 import com.goods.ai.infrastructure.client.ProductCatalogClient;
 import java.time.LocalDateTime;
@@ -17,15 +15,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class EmbeddingAdminService implements EmbeddingAdminUseCase {
+public class EmbeddingAdminService {
 
     private static final String INACTIVE_STATUS = "INACTIVE";
 
     private final ProductCatalogClient productCatalogClient;
     private final ProductEmbeddingRepository productEmbeddingRepository;
-    private final ProductEmbeddingUseCase productEmbeddingUseCase;
+    private final ProductEmbeddingService productEmbeddingService;
 
-    @Override
     public EmbeddingAdminResult backfillMissing() {
         ProcessingCounter counter = new ProcessingCounter();
 
@@ -42,7 +39,7 @@ public class EmbeddingAdminService implements EmbeddingAdminUseCase {
                     return;
                 }
 
-                productEmbeddingUseCase.embedding(toEmbeddingCommand(product));
+                productEmbeddingService.embedding(toEmbeddingCommand(product));
                 counter.success++;
             } catch (RuntimeException e) {
                 counter.failed++;
@@ -53,7 +50,6 @@ public class EmbeddingAdminService implements EmbeddingAdminUseCase {
         return counter.toResult();
     }
 
-    @Override
     public EmbeddingAdminResult reindexAll() {
         ProcessingCounter counter = new ProcessingCounter();
 
@@ -61,7 +57,7 @@ public class EmbeddingAdminService implements EmbeddingAdminUseCase {
             counter.processed++;
             try {
                 if (isInactive(product.status())) {
-                    productEmbeddingUseCase.deactivate(new ProductDeactivateCommand(
+                    productEmbeddingService.deactivate(new ProductDeactivateCommand(
                             product.productId(),
                             safeSourceUpdatedAt(product.sourceUpdatedAt())
                     ));
@@ -69,7 +65,7 @@ public class EmbeddingAdminService implements EmbeddingAdminUseCase {
                     return;
                 }
 
-                productEmbeddingUseCase.embedding(toEmbeddingCommand(product));
+                productEmbeddingService.embedding(toEmbeddingCommand(product));
                 counter.success++;
             } catch (RuntimeException e) {
                 counter.failed++;

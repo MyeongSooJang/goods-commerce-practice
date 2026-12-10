@@ -1,6 +1,5 @@
 package com.goods.order.application.service;
 
-import com.goods.order.application.usecase.DeliveryShipUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.CourierCompany;
@@ -21,7 +20,7 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class DeliveryShipService implements DeliveryShipUseCase {
+public class DeliveryShipService {
 
     private final DeliveryRepository deliveryRepository;
     private final CourierRepository courierRepository;

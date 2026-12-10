@@ -5,8 +5,6 @@ import com.goods.payment.application.dto.PaymentRefundItemCommand;
 import com.goods.payment.application.dto.PaymentRefundItemResult;
 import com.goods.payment.application.dto.PaymentRefundResult;
 import com.goods.payment.application.dto.SellerRefundCommand;
-import com.goods.payment.application.usecase.PaymentCancellationUseCase;
-import com.goods.payment.application.usecase.SellerRefundUseCase;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.CardTransaction;
@@ -59,7 +57,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
-public class PaymentRefundService implements PaymentCancellationUseCase, SellerRefundUseCase {
+public class PaymentRefundService {
 
     private static final BigDecimal ROUND_TRIP_DELIVERY_FEE = BigDecimal.valueOf(6_000L);
 
@@ -110,13 +108,11 @@ public class PaymentRefundService implements PaymentCancellationUseCase, SellerR
         this.orderRefundResultOutboxEventSaver = orderRefundResultOutboxEventSaver;
     }
 
-    @Override
     @Transactional
     public PaymentRefundResult requestCancellation(PaymentRefundCommand command) {
         return processCancellation(command, CompletionFlow.CANCELLATION_API);
     }
 
-    @Override
     @Transactional
     public PaymentRefundResult requestSellerRefund(SellerRefundCommand command) {
         PaymentRefundCommand sellerRefundCommand = buildSellerRefundCommandFromEscrow(command);

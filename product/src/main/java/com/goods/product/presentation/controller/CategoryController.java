@@ -1,9 +1,9 @@
 package com.goods.product.presentation.controller;
 
-import com.goods.product.application.usecase.CategoryCreateUseCase;
-import com.goods.product.application.usecase.CategoryDeleteUseCase;
-import com.goods.product.application.usecase.CategorySearchUseCase;
-import com.goods.product.application.usecase.CategoryUpdateUseCase;
+import com.goods.product.application.service.CategoryCreateService;
+import com.goods.product.application.service.CategoryDeleteService;
+import com.goods.product.application.service.CategorySearchService;
+import com.goods.product.application.service.CategoryUpdateService;
 import com.goods.product.presentation.dto.request.CategoryCreateRequest;
 import com.goods.product.presentation.dto.request.CategoryUpdateRequest;
 import com.goods.product.presentation.dto.response.CategoryResponse;
@@ -32,10 +32,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class CategoryController {
 
-    private final CategoryCreateUseCase categoryCreateUseCase;
-    private final CategorySearchUseCase categorySearchUseCase;
-    private final CategoryUpdateUseCase categoryUpdateUseCase;
-    private final CategoryDeleteUseCase categoryDeleteUseCase;
+    private final CategoryCreateService categoryCreateService;
+    private final CategorySearchService categorySearchService;
+    private final CategoryUpdateService categoryUpdateService;
+    private final CategoryDeleteService categoryDeleteService;
 
     /**
      * 카테고리 생성 (관리자)
@@ -50,7 +50,7 @@ public class CategoryController {
     public ResponseEntity<CategoryResponse> createCategoryByAdmin(
             @Valid @RequestBody CategoryCreateRequest request
     ) {
-        CategoryResponse response = categoryCreateUseCase.createCategory(request);
+        CategoryResponse response = categoryCreateService.createCategory(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -67,7 +67,7 @@ public class CategoryController {
             @RequestHeader("X-User-Id") String sellerId,
             @Valid @RequestBody CategoryCreateRequest request
     ) {
-        CategoryResponse response = categoryCreateUseCase.createCategoryBySeller(sellerId, request);
+        CategoryResponse response = categoryCreateService.createCategoryBySeller(sellerId, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -84,11 +84,11 @@ public class CategoryController {
             @RequestParam(required = false) Integer depth
     ) {
         if (depth != null) {
-            List<CategoryResponse> response = categorySearchUseCase.getCategoriesByDepth(depth);
+            List<CategoryResponse> response = categorySearchService.getCategoriesByDepth(depth);
             return ResponseEntity.ok(response);
         }
 
-        List<CategoryResponse> response = categorySearchUseCase.getAllCategories();
+        List<CategoryResponse> response = categorySearchService.getAllCategories();
         return ResponseEntity.ok(response);
     }
 
@@ -102,7 +102,7 @@ public class CategoryController {
     public ResponseEntity<CategoryResponse> getCategoryById(
             @PathVariable UUID categoryId
     ) {
-        CategoryResponse response = categorySearchUseCase.getCategoryById(categoryId);
+        CategoryResponse response = categorySearchService.getCategoryById(categoryId);
         return ResponseEntity.ok(response);
     }
 
@@ -116,7 +116,7 @@ public class CategoryController {
     public ResponseEntity<List<CategoryResponse>> getChildCategories(
             @PathVariable UUID categoryId
     ) {
-        List<CategoryResponse> response = categorySearchUseCase.getChildCategories(categoryId);
+        List<CategoryResponse> response = categorySearchService.getChildCategories(categoryId);
         return ResponseEntity.ok(response);
     }
 
@@ -133,7 +133,7 @@ public class CategoryController {
             @PathVariable UUID categoryId,
             @Valid @RequestBody CategoryUpdateRequest request
     ) {
-        CategoryResponse response = categoryUpdateUseCase.updateCategory(categoryId, request);
+        CategoryResponse response = categoryUpdateService.updateCategory(categoryId, request);
         return ResponseEntity.ok(response);
     }
 
@@ -153,7 +153,7 @@ public class CategoryController {
             @RequestHeader("X-User-Id") String sellerId,
             @Valid @RequestBody CategoryUpdateRequest request
     ) {
-        CategoryResponse response = categoryUpdateUseCase.updateCategoryBySeller(categoryId, sellerId, request);
+        CategoryResponse response = categoryUpdateService.updateCategoryBySeller(categoryId, sellerId, request);
         return ResponseEntity.ok(response);
     }
 
@@ -167,7 +167,7 @@ public class CategoryController {
     public ResponseEntity<Void> deleteCategory(
             @PathVariable UUID categoryId
     ) {
-        categoryDeleteUseCase.deleteCategory(categoryId);
+        categoryDeleteService.deleteCategory(categoryId);
         return ResponseEntity.noContent().build();
     }
 }

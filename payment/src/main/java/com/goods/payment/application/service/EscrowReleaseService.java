@@ -3,7 +3,6 @@ package com.goods.payment.application.service;
 import com.goods.payment.application.dto.EscrowReleaseCommand;
 import com.goods.payment.application.dto.EscrowReleaseResult;
 import com.goods.payment.application.event.SettlementCandidateCreatedEvent;
-import com.goods.payment.application.usecase.EscrowReleaseUseCase;
 import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
@@ -26,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * escrow 해제 유스케이스를 담당한다.
  * 구매확정 이후 seller별 escrow들을 RELEASED로 전환하고 정산 후보 이벤트를 발행한다.
  */
-public class EscrowReleaseService implements EscrowReleaseUseCase {
+public class EscrowReleaseService {
 
     private final EscrowRepository escrowRepository;
     private final EscrowTransactionRepository escrowTransactionRepository;
@@ -48,7 +47,6 @@ public class EscrowReleaseService implements EscrowReleaseUseCase {
         this.timeProvider = timeProvider;
     }
 
-    @Override
     /**
      * orderId와 sellerMemberId에 해당하는 escrow들을 해제하고 후속 이벤트를 발행한다.
      * 이미 RELEASED 상태면 기존 결과를 그대로 반환해 멱등하게 처리한다.

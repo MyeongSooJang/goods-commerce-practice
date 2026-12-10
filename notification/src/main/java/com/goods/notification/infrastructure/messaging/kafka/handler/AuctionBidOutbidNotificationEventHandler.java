@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.common.event.contract.EventEnvelope;
 import java.time.Instant;
@@ -17,7 +17,7 @@ public class AuctionBidOutbidNotificationEventHandler implements NotificationEve
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String EVENT_TYPE = "AUCTION_BID_OUTBID";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
 
     @Override
     public String supportsEventType() {
@@ -28,7 +28,7 @@ public class AuctionBidOutbidNotificationEventHandler implements NotificationEve
     public void handle(EventEnvelope<JsonNode> event) {
         validateAuctionBidOutbidEvent(event);
 
-        notificationUsecase.createAuctionOutbidNotification(
+        notificationService.createAuctionOutbidNotification(
                 event.eventId(),
                 event.traceId(),
                 event.aggregateId(),

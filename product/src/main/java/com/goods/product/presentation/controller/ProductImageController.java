@@ -1,8 +1,8 @@
 package com.goods.product.presentation.controller;
 
-import com.goods.product.application.usecase.ProductImageDeleteUseCase;
-import com.goods.product.application.usecase.ProductImageUpdateUseCase;
-import com.goods.product.application.usecase.ProductImageUploadUseCase;
+import com.goods.product.application.service.ProductImageDeleteService;
+import com.goods.product.application.service.ProductImageUpdateService;
+import com.goods.product.application.service.ProductImageUploadService;
 import com.goods.product.presentation.dto.response.ProductImageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,9 +34,9 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class ProductImageController {
 
-    private final ProductImageUploadUseCase productImageUploadUseCase;
-    private final ProductImageUpdateUseCase productImageUpdateUseCase;
-    private final ProductImageDeleteUseCase productImageDeleteUseCase;
+    private final ProductImageUploadService productImageUploadService;
+    private final ProductImageUpdateService productImageUpdateService;
+    private final ProductImageDeleteService productImageDeleteService;
 
     @Operation(
             summary = "상품 이미지 추가 업로드",
@@ -62,7 +62,7 @@ public class ProductImageController {
         log.info("Upload image request: productId={}, sortOrder={}, isThumbnail={}",
                 productId, sortOrder, isThumbnail);
 
-        ProductImageResponse response = productImageUploadUseCase.uploadImage(
+        ProductImageResponse response = productImageUploadService.uploadImage(
                 productId,
                 file,
                 sortOrder,
@@ -90,7 +90,7 @@ public class ProductImageController {
     ) {
         log.info("Change thumbnail request: productId={}, imageId={}", productId, imageId);
 
-        productImageUpdateUseCase.changeThumbnail(productId, imageId);
+        productImageUpdateService.changeThumbnail(productId, imageId);
 
         return ResponseEntity.noContent().build();
     }
@@ -113,7 +113,7 @@ public class ProductImageController {
     ) {
         log.info("Delete image request: productId={}, imageId={}", productId, imageId);
 
-        productImageDeleteUseCase.deleteImage(productId, imageId);
+        productImageDeleteService.deleteImage(productId, imageId);
 
         return ResponseEntity.noContent().build();
     }

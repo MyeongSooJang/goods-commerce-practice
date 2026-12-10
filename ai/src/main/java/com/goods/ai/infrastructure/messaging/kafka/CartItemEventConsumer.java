@@ -1,6 +1,6 @@
 package com.goods.ai.infrastructure.messaging.kafka;
 
-import com.goods.ai.application.usecase.UserRecommendationUseCase;
+import com.goods.ai.application.service.UserRecommendationService;
 import com.goods.ai.infrastructure.messaging.kafka.contract.CartItemAddedMessage;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class CartItemEventConsumer {
 
-    private final UserRecommendationUseCase userRecommendationUseCase;
+    private final UserRecommendationService userRecommendationService;
     private final ObjectMapper objectMapper;
 
     @KafkaListener(
@@ -38,7 +38,7 @@ public class CartItemEventConsumer {
         }
 
         try {
-            userRecommendationUseCase.updateRecommendationsForUser(memberId, productId);
+            userRecommendationService.updateRecommendationsForUser(memberId, productId);
         } catch (RuntimeException e) {
             log.warn("사용자 추천 업데이트 실패 memberId={} productId={}", memberId, productId, e);
         }

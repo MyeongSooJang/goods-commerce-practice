@@ -1,6 +1,5 @@
 package com.goods.order.application.service;
 
-import com.goods.order.application.usecase.OrderSearchUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
@@ -28,7 +27,7 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class OrderSearchService implements OrderSearchUseCase {
+public class OrderSearchService {
 
     private final OrderRepository orderRepository;
     private final DeliveryRepository deliveryRepository;
@@ -36,7 +35,6 @@ public class OrderSearchService implements OrderSearchUseCase {
     @Value("${cloud.aws.s3.base-url}")
     private String s3BaseUrl;
 
-    @Override
     public Page<OrderSummaryResponse> findByMemberId(UUID memberId, OrderType orderType, String keyword, LocalDateTime startDate, LocalDateTime endDate, Pageable pageable) {
         LocalDateTime from = startDate != null ? startDate : LocalDateTime.of(2000, 1, 1, 0, 0, 0);
         LocalDateTime to = endDate != null ? endDate : LocalDateTime.of(2999, 12, 31, 23, 59, 59);
@@ -44,7 +42,6 @@ public class OrderSearchService implements OrderSearchUseCase {
         return orders.map(order -> OrderSummaryResponse.from(order, s3BaseUrl));
     }
 
-    @Override
     public MemberOrderWithdrawalSummaryResponse getWithdrawalSummary(UUID memberId) {
         Page<OrderSummaryResponse> orders = findByMemberId(
                 memberId,
@@ -63,7 +60,6 @@ public class OrderSearchService implements OrderSearchUseCase {
         return new MemberOrderWithdrawalSummaryResponse(hasActiveOrder);
     }
 
-    @Override
     public OrderDetailResponse getOrderDetail(UUID orderId, UUID memberId) {
         Order order = orderRepository.findByOrderIdAndBuyerId(orderId, memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
@@ -80,7 +76,6 @@ public class OrderSearchService implements OrderSearchUseCase {
         return OrderDetailResponse.from(order, orderItems);
     }
 
-    @Override
     public PaymentValidationResponse getPaymentValidation(UUID orderId, PaymentValidationRequest request) {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));

@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.dto.AuctionDepositResult;
-import com.goods.payment.application.usecase.AuctionDepositUseCase;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidAuctionBidFeeRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
@@ -24,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @Transactional
-public class AuctionDepositService implements AuctionDepositUseCase {
+public class AuctionDepositService {
 
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
@@ -46,7 +45,6 @@ public class AuctionDepositService implements AuctionDepositUseCase {
         this.timeProvider = timeProvider;
     }
 
-    @Override
     public AuctionDepositResult processAuctionDeposit(AuctionDepositCommand command) {
         validateCommand(command);
 

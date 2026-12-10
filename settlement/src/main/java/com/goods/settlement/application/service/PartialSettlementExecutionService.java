@@ -4,9 +4,6 @@ import com.goods.settlement.application.dto.PartialSettlementCreateCommand;
 import com.goods.settlement.application.dto.PartialSettlementCreateResult;
 import com.goods.settlement.application.dto.PartialSettlementExecutionCommand;
 import com.goods.settlement.application.dto.PartialSettlementExecutionResult;
-import com.goods.settlement.application.usecase.PartialSettlementCreationUseCase;
-import com.goods.settlement.application.usecase.PartialSettlementExecutionUseCase;
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,30 +13,29 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class PartialSettlementExecutionService implements PartialSettlementExecutionUseCase {
+public class PartialSettlementExecutionService {
 
-    private final PartialSettlementCreationUseCase partialSettlementCreationUseCase;
-    private final SettlementPayoutUseCase settlementPayoutUseCase;
+    private final PartialSettlementCreationService partialSettlementCreationService;
+    private final SettlementPayoutService settlementPayoutService;
 
     public PartialSettlementExecutionService(
-            PartialSettlementCreationUseCase partialSettlementCreationUseCase,
-            SettlementPayoutUseCase settlementPayoutUseCase
+            PartialSettlementCreationService partialSettlementCreationService,
+            SettlementPayoutService settlementPayoutService
     ) {
-        this.partialSettlementCreationUseCase = partialSettlementCreationUseCase;
-        this.settlementPayoutUseCase = settlementPayoutUseCase;
+        this.partialSettlementCreationService = partialSettlementCreationService;
+        this.settlementPayoutService = settlementPayoutService;
     }
 
-    @Override
     public PartialSettlementExecutionResult executePartialSettlement(PartialSettlementExecutionCommand command) {
         Objects.requireNonNull(command, "command must not be null.");
 
-        PartialSettlementCreateResult partialSettlementCreateResult = partialSettlementCreationUseCase.createPartialSettlement(
+        PartialSettlementCreateResult partialSettlementCreateResult = partialSettlementCreationService.createPartialSettlement(
                 new PartialSettlementCreateCommand(
                         command.sellerId(),
                         command.settlementItemIds()
                 )
         );
-        settlementPayoutUseCase.requestPayoutForPartialSettlement(partialSettlementCreateResult.settlementId());
+        settlementPayoutService.requestPayoutForPartialSettlement(partialSettlementCreateResult.settlementId());
 
         return new PartialSettlementExecutionResult(
                 partialSettlementCreateResult.settlementId(),

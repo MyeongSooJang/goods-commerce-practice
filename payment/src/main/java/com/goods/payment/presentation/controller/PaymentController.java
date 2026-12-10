@@ -12,16 +12,15 @@ import com.goods.payment.application.dto.PaymentRefundCommand;
 import com.goods.payment.application.dto.PaymentRefundItemCommand;
 import com.goods.payment.application.dto.SellerRefundCommand;
 import com.goods.payment.application.dto.WithdrawCommand;
-import com.goods.payment.application.usecase.AuctionDepositUseCase;
-import com.goods.payment.application.usecase.CardPaymentConfirmUseCase;
-import com.goods.payment.application.usecase.ChargeConfirmFailureUseCase;
-import com.goods.payment.application.usecase.ChargeConfirmUseCase;
-import com.goods.payment.application.usecase.ChargeCreateUseCase;
-import com.goods.payment.application.usecase.OrderPaymentApiUseCase;
-import com.goods.payment.application.usecase.PaymentCancellationUseCase;
-import com.goods.payment.application.usecase.PaymentSearchUseCase;
-import com.goods.payment.application.usecase.SellerRefundUseCase;
-import com.goods.payment.application.usecase.WithdrawUseCase;
+import com.goods.payment.application.service.AuctionDepositService;
+import com.goods.payment.application.service.CardPaymentConfirmService;
+import com.goods.payment.application.service.ConfirmChargeFailureService;
+import com.goods.payment.application.service.ConfirmChargeService;
+import com.goods.payment.application.service.CreateChargeService;
+import com.goods.payment.application.service.OrderPaymentApiService;
+import com.goods.payment.application.service.PaymentRefundService;
+import com.goods.payment.application.service.PaymentSearchService;
+import com.goods.payment.application.service.WithdrawService;
 import com.goods.payment.presentation.dto.request.CardPaymentConfirmRequest;
 import com.goods.payment.presentation.dto.request.ChargeConfirmFailureRequest;
 import com.goods.payment.presentation.dto.request.ChargeConfirmRequest;
@@ -70,39 +69,36 @@ import org.springframework.web.server.ResponseStatusException;
 @Tag(name = "Payment", description = "충전/지갑/환불 API")
 public class PaymentController {
 
-    private final AuctionDepositUseCase auctionDepositUseCase;
-    private final ChargeCreateUseCase chargeCreateUseCase;
-    private final ChargeConfirmUseCase chargeConfirmUseCase;
-    private final CardPaymentConfirmUseCase cardPaymentConfirmUseCase;
-    private final ChargeConfirmFailureUseCase chargeConfirmFailureUseCase;
-    private final PaymentCancellationUseCase paymentCancellationUseCase;
-    private final SellerRefundUseCase sellerRefundUseCase;
-    private final PaymentSearchUseCase paymentSearchUseCase;
-    private final OrderPaymentApiUseCase orderPaymentApiUseCase;
-    private final WithdrawUseCase withdrawUseCase;
+    private final AuctionDepositService auctionDepositService;
+    private final CreateChargeService createChargeService;
+    private final ConfirmChargeService confirmChargeService;
+    private final CardPaymentConfirmService cardPaymentConfirmService;
+    private final ConfirmChargeFailureService confirmChargeFailureService;
+    private final PaymentRefundService paymentRefundService;
+    private final PaymentSearchService paymentSearchService;
+    private final OrderPaymentApiService orderPaymentApiService;
+    private final WithdrawService withdrawService;
 
     public PaymentController(
-            AuctionDepositUseCase auctionDepositUseCase,
-            ChargeCreateUseCase chargeCreateUseCase,
-            ChargeConfirmUseCase chargeConfirmUseCase,
-            CardPaymentConfirmUseCase cardPaymentConfirmUseCase,
-            ChargeConfirmFailureUseCase chargeConfirmFailureUseCase,
-            PaymentCancellationUseCase paymentCancellationUseCase,
-            SellerRefundUseCase sellerRefundUseCase,
-            PaymentSearchUseCase paymentSearchUseCase,
-            OrderPaymentApiUseCase orderPaymentApiUseCase,
-            WithdrawUseCase withdrawUseCase
+            AuctionDepositService auctionDepositService,
+            CreateChargeService createChargeService,
+            ConfirmChargeService confirmChargeService,
+            CardPaymentConfirmService cardPaymentConfirmService,
+            ConfirmChargeFailureService confirmChargeFailureService,
+            PaymentRefundService paymentRefundService,
+            PaymentSearchService paymentSearchService,
+            OrderPaymentApiService orderPaymentApiService,
+            WithdrawService withdrawService
     ) {
-        this.auctionDepositUseCase = auctionDepositUseCase;
-        this.chargeCreateUseCase = chargeCreateUseCase;
-        this.chargeConfirmUseCase = chargeConfirmUseCase;
-        this.cardPaymentConfirmUseCase = cardPaymentConfirmUseCase;
-        this.chargeConfirmFailureUseCase = chargeConfirmFailureUseCase;
-        this.paymentCancellationUseCase = paymentCancellationUseCase;
-        this.sellerRefundUseCase = sellerRefundUseCase;
-        this.paymentSearchUseCase = paymentSearchUseCase;
-        this.orderPaymentApiUseCase = orderPaymentApiUseCase;
-        this.withdrawUseCase = withdrawUseCase;
+        this.auctionDepositService = auctionDepositService;
+        this.createChargeService = createChargeService;
+        this.confirmChargeService = confirmChargeService;
+        this.cardPaymentConfirmService = cardPaymentConfirmService;
+        this.confirmChargeFailureService = confirmChargeFailureService;
+        this.paymentRefundService = paymentRefundService;
+        this.paymentSearchService = paymentSearchService;
+        this.orderPaymentApiService = orderPaymentApiService;
+        this.withdrawService = withdrawService;
     }
 
     @PostMapping("/auctions/bid-fees")
@@ -111,7 +107,7 @@ public class PaymentController {
             @Valid @RequestBody AuctionFeeVerificationRequest request
     ) {
         AuctionFeeVerificationResponse response = AuctionFeeVerificationResponse.success(
-                auctionDepositUseCase.processAuctionDeposit(new AuctionDepositCommand(
+                auctionDepositService.processAuctionDeposit(new AuctionDepositCommand(
                         request.bidId(),
                         request.auctionId(),
                         request.highestBidderId(),
@@ -127,7 +123,7 @@ public class PaymentController {
             @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         WalletSummaryResponse response = WalletSummaryResponse.from(
-                paymentSearchUseCase.findWalletSummary(authenticatedMember.memberId())
+                paymentSearchService.findWalletSummary(authenticatedMember.memberId())
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -139,7 +135,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = paymentSearchUseCase.findAllCharges(authenticatedMember.memberId(), page, size);
+        var result = paymentSearchService.findAllCharges(authenticatedMember.memberId(), page, size);
         List<ChargeListItemResponse> items = result.items()
                                                    .stream()
                                                    .map(ChargeListItemResponse::from)
@@ -162,7 +158,7 @@ public class PaymentController {
             @PathVariable UUID chargeId
     ) {
         ChargeDetailResponse response = ChargeDetailResponse.from(
-                paymentSearchUseCase.findChargeDetail(authenticatedMember.memberId(), chargeId)
+                paymentSearchService.findChargeDetail(authenticatedMember.memberId(), chargeId)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -174,7 +170,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = paymentSearchUseCase.findAllTransactions(authenticatedMember.memberId(), page, size);
+        var result = paymentSearchService.findAllTransactions(authenticatedMember.memberId(), page, size);
         List<WalletTransactionItemResponse> items = result.items().stream()
                                                           .map(WalletTransactionItemResponse::from)
                                                           .toList();
@@ -196,7 +192,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = paymentSearchUseCase.findAllPendingSellerIncomes(authenticatedMember.memberId(), page, size);
+        var result = paymentSearchService.findAllPendingSellerIncomes(authenticatedMember.memberId(), page, size);
         List<PendingSellerIncomeItemResponse> items = result.items().stream()
                                                             .map(PendingSellerIncomeItemResponse::from)
                                                             .toList();
@@ -218,7 +214,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = paymentSearchUseCase.findAllWithdrawRequests(authenticatedMember.memberId(), page, size);
+        var result = paymentSearchService.findAllWithdrawRequests(authenticatedMember.memberId(), page, size);
         List<WithdrawListItemResponse> items = result.items().stream()
                                                      .map(WithdrawListItemResponse::from)
                                                      .toList();
@@ -243,7 +239,7 @@ public class PaymentController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "판매자 권한이 필요합니다.");
         }
 
-        List<EscrowTransactionItemResponse> response = paymentSearchUseCase.findEscrowTransactionsByOrderId(
+        List<EscrowTransactionItemResponse> response = paymentSearchService.findEscrowTransactionsByOrderId(
                                                                                    authenticatedMember.memberId(),
                                                                                    orderId
                                                                            ).stream()
@@ -264,7 +260,7 @@ public class PaymentController {
         );
         // response 형 변환이 컨트롤러에서 이루어지는 것은 아쉽지만 클린아키텍처상 application 결과를 외부 응답 형식으로
         // 바꾸는 것은 외부 계층의 책임이는 ai의 판단이 적절하다고 생각함.
-        ChargeCreateResponse response = ChargeCreateResponse.from(chargeCreateUseCase.createCharge(command));
+        ChargeCreateResponse response = ChargeCreateResponse.from(createChargeService.createCharge(command));
         // 코딩 컨벤션에서 정한 공통 응답으로 반환
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
@@ -280,7 +276,7 @@ public class PaymentController {
                 request.message()
         );
         ChargeConfirmFailureResponse response = ChargeConfirmFailureResponse.from(
-                chargeConfirmFailureUseCase.confirmChargeFailure(command)
+                confirmChargeFailureService.confirmChargeFailure(command)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -296,7 +292,7 @@ public class PaymentController {
                 request.orderId(),
                 request.amount()
         );
-        ChargeConfirmResponse response = ChargeConfirmResponse.from(chargeConfirmUseCase.confirmCharge(command));
+        ChargeConfirmResponse response = ChargeConfirmResponse.from(confirmChargeService.confirmCharge(command));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -313,7 +309,7 @@ public class PaymentController {
                 request.amount()
         );
         CardPaymentConfirmResponse response = CardPaymentConfirmResponse.from(
-                cardPaymentConfirmUseCase.confirmCardPayment(command)
+                cardPaymentConfirmService.confirmCardPayment(command)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -334,7 +330,7 @@ public class PaymentController {
                        .toList()
         );
         PaymentRefundResponse response = PaymentRefundResponse.from(
-                paymentCancellationUseCase.requestCancellation(command));
+                paymentRefundService.requestCancellation(command));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -358,7 +354,7 @@ public class PaymentController {
                        .map(item -> item.orderItemId())
                        .toList()
         );
-        PaymentRefundResponse response = PaymentRefundResponse.from(sellerRefundUseCase.requestSellerRefund(command));
+        PaymentRefundResponse response = PaymentRefundResponse.from(paymentRefundService.requestSellerRefund(command));
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -369,7 +365,7 @@ public class PaymentController {
             @PathVariable UUID orderId
     ) {
         OrderPaymentDetailResponse response = OrderPaymentDetailResponse.from(
-                paymentSearchUseCase.findOrderPaymentByOrderId(authenticatedMember.memberId(), orderId)
+                paymentSearchService.findOrderPaymentByOrderId(authenticatedMember.memberId(), orderId)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -379,7 +375,7 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<OrderPaymentApiResponse>> payOrder(
             @Valid @RequestBody OrderPaymentApiRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(orderPaymentApiUseCase.payOrder(request)));
+        return ResponseEntity.ok(ApiResponse.success(orderPaymentApiService.payOrder(request)));
     }
 
     @PostMapping("/withdrawals")
@@ -388,7 +384,7 @@ public class PaymentController {
             @CurrentMember AuthenticatedMember authenticatedMember,
             @Valid @RequestBody WithdrawCreateRequest request
     ) {
-        WithdrawResponse response = WithdrawResponse.from(withdrawUseCase.withdraw(
+        WithdrawResponse response = WithdrawResponse.from(withdrawService.withdraw(
                 new WithdrawCommand(
                         authenticatedMember.memberId(),
                         request.amount(),

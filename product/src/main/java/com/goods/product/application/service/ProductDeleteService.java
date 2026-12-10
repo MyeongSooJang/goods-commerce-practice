@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductDeleteUseCase;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.repository.ProductRepository;
@@ -13,12 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProductDeleteService implements ProductDeleteUseCase {
+public class ProductDeleteService {
 
     private final ProductRepository productRepository;
     private final ProductOutboxEventService productOutboxEventService;
 
-    @Override
     public void deleteProduct(String sellerId, String productId) {
         Product product = productRepository.findById(UUID.fromString(productId))
                 .orElseThrow(ProductNotFoundException::new);

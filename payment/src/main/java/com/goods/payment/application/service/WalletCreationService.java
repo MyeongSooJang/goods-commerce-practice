@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.application.dto.CreateWalletResult;
-import com.goods.payment.application.usecase.CreateWalletUseCase;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.repository.WalletRepository;
@@ -17,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 회원의 payment wallet 생성 유스케이스를 담당한다.
  * 이미 wallet이 있으면 기존 정보를 반환하고, 없으면 새 wallet을 생성한다.
  */
-public class WalletCreationService implements CreateWalletUseCase {
+public class WalletCreationService {
 
     private final WalletRepository walletRepository;
     private final IdentifierGenerator identifierGenerator;
@@ -30,7 +29,6 @@ public class WalletCreationService implements CreateWalletUseCase {
         this.identifierGenerator = identifierGenerator;
     }
 
-    @Override
     /**
      * memberId 기준 wallet 존재 여부를 먼저 확인한 뒤 없을 때만 생성한다.
      * 중복 생성 경쟁이 발생해도 기존 wallet을 다시 조회해 멱등하게 응답한다.

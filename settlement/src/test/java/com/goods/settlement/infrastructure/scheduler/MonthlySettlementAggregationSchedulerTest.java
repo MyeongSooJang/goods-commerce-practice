@@ -6,8 +6,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.goods.settlement.application.dto.MonthlySettlementAggregateResult;
-import com.goods.settlement.application.usecase.MonthlySettlementUseCase;
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.MonthlySettlementService;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,10 +20,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class MonthlySettlementAggregationSchedulerTest {
 
     @Mock
-    private MonthlySettlementUseCase monthlySettlementService;
+    private MonthlySettlementService monthlySettlementService;
 
     @Mock
-    private SettlementPayoutUseCase settlementPayoutService;
+    private SettlementPayoutService settlementPayoutService;
 
     @InjectMocks
     private MonthlySettlementAggregationScheduler scheduler;

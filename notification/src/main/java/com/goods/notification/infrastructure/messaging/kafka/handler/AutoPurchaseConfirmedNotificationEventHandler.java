@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.AutoPurchaseConfirmedMessage;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.common.event.contract.EventEnvelope;
@@ -20,7 +20,7 @@ public class AutoPurchaseConfirmedNotificationEventHandler implements Notificati
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String AUTO_PURCHASE_CONFIRMED_EVENT_TYPE = "AUTO_PURCHASE_CONFIRMED";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -43,7 +43,7 @@ public class AutoPurchaseConfirmedNotificationEventHandler implements Notificati
 
         validateAutoPurchaseConfirmedEvent(typedEvent);
 
-        notificationUsecase.createAutoPurchaseConfirmedNotification(
+        notificationService.createAutoPurchaseConfirmedNotification(
                 typedEvent.eventId(),
                 typedEvent.traceId(),
                 typedEvent.payload().orderId(),

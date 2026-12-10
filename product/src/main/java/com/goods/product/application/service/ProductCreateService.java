@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductCreateUseCase;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.repository.CategoryRepository;
@@ -24,7 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProductCreateService implements ProductCreateUseCase {
+public class ProductCreateService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
@@ -32,7 +31,15 @@ public class ProductCreateService implements ProductCreateUseCase {
     private final FileStorageRepository fileStorageRepository;
     private final ProductOutboxEventService productOutboxEventService;
 
-    @Override
+    /**
+     * 상품 생성 (이미지 포함)
+     *
+     * @param sellerId 판매자 ID
+     * @param request 상품 생성 요청
+     * @param images 업로드할 이미지 파일 배열 (선택사항)
+     * @param thumbnailIndex 썸네일로 사용할 이미지 인덱스 (기본값: 0)
+     * @return 생성된 상품 정보 (이미지 포함)
+     */
     public ProductResponse createProduct(
             String sellerId,
             ProductCreateRequest request,

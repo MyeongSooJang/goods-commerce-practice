@@ -1,10 +1,10 @@
 package com.goods.order.presentation.controller;
 
-import com.goods.order.application.usecase.AuctionWinAcceptUseCase;
-import com.goods.order.application.usecase.OrderCancelUseCase;
-import com.goods.order.application.usecase.OrderConfirmUseCase;
-import com.goods.order.application.usecase.OrderCreateUseCase;
-import com.goods.order.application.usecase.OrderSearchUseCase;
+import com.goods.order.application.service.AuctionWinAcceptService;
+import com.goods.order.application.service.OrderCancelService;
+import com.goods.order.application.service.OrderConfirmService;
+import com.goods.order.application.service.OrderCreateService;
+import com.goods.order.application.service.OrderSearchService;
 import com.goods.order.domain.enumtype.OrderType;
 import com.goods.order.presentation.dto.request.AuctionWinAcceptRequest;
 import com.goods.order.presentation.dto.request.OrderCancelRequest;
@@ -45,11 +45,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class OrderController {
 
-    private final OrderCreateUseCase orderCreateUseCase;
-    private final OrderSearchUseCase orderSearchUseCase;
-    private final OrderCancelUseCase orderCancelUseCase;
-    private final OrderConfirmUseCase orderConfirmUseCase;
-    private final AuctionWinAcceptUseCase auctionWinAcceptUseCase;
+    private final OrderCreateService orderCreateService;
+    private final OrderSearchService orderSearchService;
+    private final OrderCancelService orderCancelService;
+    private final OrderConfirmService orderConfirmService;
+    private final AuctionWinAcceptService auctionWinAcceptService;
 
     @PostMapping("/deposit")
     public ResponseEntity<ApiResponse<OrderCreateResponse>> createByDeposit(
@@ -57,7 +57,7 @@ public class OrderController {
             @Valid @RequestBody OrderCreateRequest request
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(orderCreateUseCase.createByDeposit(memberId, request)));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(orderCreateService.createByDeposit(memberId, request)));
     }
 
     @PostMapping("/pg")
@@ -66,7 +66,7 @@ public class OrderController {
             @Valid @RequestBody OrderCreateRequest request
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderCreateUseCase.createByPg(memberId, request)));
+        return ResponseEntity.ok(ApiResponse.success(orderCreateService.createByPg(memberId, request)));
     }
 
     @GetMapping
@@ -81,7 +81,7 @@ public class OrderController {
         UUID memberId = authenticatedMember.memberId();
         LocalDateTime startDateTime = startDate != null ? startDate.atStartOfDay() : null;
         LocalDateTime endDateTime = endDate != null ? endDate.atTime(23, 59, 59) : null;
-        return ResponseEntity.ok(ApiResponse.success(orderSearchUseCase.findByMemberId(memberId, orderType, keyword, startDateTime, endDateTime, pageable)));
+        return ResponseEntity.ok(ApiResponse.success(orderSearchService.findByMemberId(memberId, orderType, keyword, startDateTime, endDateTime, pageable)));
     }
 
     @GetMapping("{orderId}")
@@ -90,7 +90,7 @@ public class OrderController {
             @PathVariable UUID orderId
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderSearchUseCase.getOrderDetail(orderId, memberId)));
+        return ResponseEntity.ok(ApiResponse.success(orderSearchService.getOrderDetail(orderId, memberId)));
     }
 
     @PostMapping("/{orderId}/payment-validation")
@@ -98,7 +98,7 @@ public class OrderController {
             @PathVariable UUID orderId,
             @Valid @RequestBody PaymentValidationRequest request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(orderSearchUseCase.getPaymentValidation(orderId, request)));
+        return ResponseEntity.ok(ApiResponse.success(orderSearchService.getPaymentValidation(orderId, request)));
     }
 
     @PostMapping("/{orderId}/cancel")
@@ -108,7 +108,7 @@ public class OrderController {
             @Valid @RequestBody OrderCancelRequest request
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderCancelUseCase.cancelOrder(orderId, memberId, request)));
+        return ResponseEntity.ok(ApiResponse.success(orderCancelService.cancelOrder(orderId, memberId, request)));
     }
 
     @PostMapping("/{orderId}/confirm")
@@ -117,7 +117,7 @@ public class OrderController {
             @PathVariable UUID orderId
     ) {
         UUID memberId = authenticatedMember.memberId();
-        orderConfirmUseCase.confirm(orderId, memberId);
+        orderConfirmService.confirm(orderId, memberId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -128,7 +128,7 @@ public class OrderController {
             @PathVariable UUID orderItemId
     ) {
         UUID memberId = authenticatedMember.memberId();
-        orderConfirmUseCase.confirmItem(orderId, orderItemId, memberId);
+        orderConfirmService.confirmItem(orderId, orderItemId, memberId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
@@ -138,7 +138,7 @@ public class OrderController {
             @Valid @RequestBody AuctionWinAcceptRequest request
     ) {
         UUID memberId = authenticatedMember.memberId();
-        OrderCreateResponse response = auctionWinAcceptUseCase.acceptWinByDeposit(memberId, request);
+        OrderCreateResponse response = auctionWinAcceptService.acceptWinByDeposit(memberId, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -148,7 +148,7 @@ public class OrderController {
             @Valid @RequestBody AuctionWinAcceptRequest request
     ) {
         UUID memberId = authenticatedMember.memberId();
-        OrderCreateResponse response = auctionWinAcceptUseCase.acceptWinByPg(memberId, request);
+        OrderCreateResponse response = auctionWinAcceptService.acceptWinByPg(memberId, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

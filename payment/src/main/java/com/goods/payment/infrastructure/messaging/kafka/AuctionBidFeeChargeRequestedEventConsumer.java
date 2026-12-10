@@ -3,7 +3,7 @@ package com.goods.payment.infrastructure.messaging.kafka;
 import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.dto.AuctionDepositResult;
 import com.goods.payment.application.service.AuctionDepositBatchService;
-import com.goods.payment.application.usecase.AuctionDepositUseCase;
+import com.goods.payment.application.service.AuctionDepositService;
 import com.goods.payment.common.exception.AuctionBidFeeEventValidationException;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.common.exception.ErrorCode;
@@ -47,7 +47,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
             new TypeReference<>() {
             };
 
-    private final AuctionDepositUseCase auctionDepositUseCase;
+    private final AuctionDepositService auctionDepositService;
     private final AuctionDepositBatchService auctionDepositBatchService;
     private final TransactionTemplate transactionTemplate;
     private final AuctionBidFeeChargeResultOutboxEventSaver resultOutboxEventSaver;
@@ -56,7 +56,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
     private final TimeProvider timeProvider;
 
     public AuctionBidFeeChargeRequestedEventConsumer(
-            AuctionDepositUseCase auctionDepositUseCase,
+            AuctionDepositService auctionDepositService,
             AuctionDepositBatchService auctionDepositBatchService,
             TransactionTemplate transactionTemplate,
             AuctionBidFeeChargeResultOutboxEventSaver resultOutboxEventSaver,
@@ -64,7 +64,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
             IdentifierGenerator identifierGenerator,
             TimeProvider timeProvider
     ) {
-        this.auctionDepositUseCase = auctionDepositUseCase;
+        this.auctionDepositService = auctionDepositService;
         this.auctionDepositBatchService = auctionDepositBatchService;
         this.transactionTemplate = transactionTemplate;
         this.resultOutboxEventSaver = resultOutboxEventSaver;
@@ -257,7 +257,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
         DataIntegrityViolationException lastError = null;
         for (int attempt = 1; attempt <= MAX_HELD_CONFLICT_RETRY; attempt++) {
             try {
-                return auctionDepositUseCase.processAuctionDeposit(command);
+                return auctionDepositService.processAuctionDeposit(command);
             } catch (DataIntegrityViolationException e) {
                 lastError = e;
                 log.warn("auction_deposit HELD UNIQUE 충돌 — 재시도 {}/{}: auctionId={}, bidId={}",

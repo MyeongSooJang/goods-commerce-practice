@@ -7,7 +7,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.consumer.NotificationEventConsumer;
 import com.goods.notification.infrastructure.messaging.kafka.contract.AuctionClosedSoldPayload;
 import com.goods.notification.infrastructure.messaging.kafka.contract.AuctionClosedUnsoldPayload;
@@ -56,7 +56,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class NotificationEventConsumerTest {
 
     @Mock
-    private NotificationUsecase notificationUsecase;
+    private NotificationService notificationService;
 
     @Mock
     private NotificationConsumerExceptionClassifier exceptionClassifier;
@@ -74,42 +74,42 @@ class NotificationEventConsumerTest {
 
         NotificationEventHandlerRegistry registry = new NotificationEventHandlerRegistry(List.of(
                 new MemberSignedUpNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new OrderCreatedNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new OrderCanceledNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new AutoPurchaseConfirmedNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new OrderPaymentResultNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new SellerSettlementPayoutResultNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new AuctionBidOutbidNotificationEventHandler(
-                        notificationUsecase
+                        notificationService
                 ),
                 new AuctionWonNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new AuctionClosedSoldNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 ),
                 new AuctionClosedUnsoldNotificationEventHandler(
-                        notificationUsecase,
+                        notificationService,
                         objectMapper
                 )
         ));
@@ -141,7 +141,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createMemberSignedUpNotification(
+        verify(notificationService).createMemberSignedUpNotification(
                 eventId,
                 "mock-trace-id",
                 memberId,
@@ -178,7 +178,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createOrderPaymentSucceededNotification(
+        verify(notificationService).createOrderPaymentSucceededNotification(
                 eventId,
                 "mock-trace-id",
                 orderId,
@@ -234,7 +234,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createOrderCreatedNotifications(
+        verify(notificationService).createOrderCreatedNotifications(
                 eventId,
                 "mock-trace-id",
                 orderId,
@@ -288,7 +288,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createOrderCanceledNotifications(
+        verify(notificationService).createOrderCanceledNotifications(
                 eventId,
                 "mock-trace-id",
                 orderId,
@@ -322,7 +322,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createAutoPurchaseConfirmedNotification(
+        verify(notificationService).createAutoPurchaseConfirmedNotification(
                 eventId,
                 "mock-trace-id",
                 orderId,
@@ -361,7 +361,7 @@ class NotificationEventConsumerTest {
                 any(IllegalArgumentException.class),
                 eq(decision)
         );
-        verifyNoInteractions(notificationUsecase);
+        verifyNoInteractions(notificationService);
     }
 
     @Test
@@ -393,7 +393,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(payload);
 
-        verify(notificationUsecase).createSellerSettlementPayoutSucceededNotification(
+        verify(notificationService).createSellerSettlementPayoutSucceededNotification(
                 eventId,
                 "mock-trace-id",
                 settlementId,
@@ -432,7 +432,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(payload);
 
-        verify(notificationUsecase).createSellerSettlementPayoutFailedNotification(
+        verify(notificationService).createSellerSettlementPayoutFailedNotification(
                 eventId,
                 "mock-trace-id",
                 settlementId,
@@ -499,7 +499,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createAuctionWonNotification(
+        verify(notificationService).createAuctionWonNotification(
                 eventId,
                 "mock-trace-id",
                 auctionId,
@@ -530,7 +530,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createAuctionOutbidNotification(
+        verify(notificationService).createAuctionOutbidNotification(
                 eventId,
                 "mock-trace-id",
                 auctionId,
@@ -559,7 +559,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createAuctionClosedSoldNotification(
+        verify(notificationService).createAuctionClosedSoldNotification(
                 eventId,
                 "mock-trace-id",
                 auctionId,
@@ -590,7 +590,7 @@ class NotificationEventConsumerTest {
 
         consumer.listen(message);
 
-        verify(notificationUsecase).createAuctionClosedUnsoldNotification(
+        verify(notificationService).createAuctionClosedUnsoldNotification(
                 eventId,
                 "mock-trace-id",
                 auctionId,
@@ -652,7 +652,7 @@ class NotificationEventConsumerTest {
                 any(IllegalArgumentException.class),
                 eq(decision)
         );
-        verifyNoInteractions(notificationUsecase);
+        verifyNoInteractions(notificationService);
     }
 
     @Test

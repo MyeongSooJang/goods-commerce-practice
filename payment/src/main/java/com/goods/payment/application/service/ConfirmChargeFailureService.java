@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.ChargeConfirmFailureCommand;
 import com.goods.payment.application.dto.ChargeConfirmFailureResult;
-import com.goods.payment.application.usecase.ChargeConfirmFailureUseCase;
 import com.goods.payment.common.exception.ChargeNotFoundException;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Charge;
@@ -14,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-public class ConfirmChargeFailureService implements ChargeConfirmFailureUseCase {
+public class ConfirmChargeFailureService {
 
     private final ChargeRepository chargeRepository;
     private final TimeProvider timeProvider;
@@ -27,7 +26,6 @@ public class ConfirmChargeFailureService implements ChargeConfirmFailureUseCase 
         this.timeProvider = timeProvider;
     }
 
-    @Override
     public ChargeConfirmFailureResult confirmChargeFailure(ChargeConfirmFailureCommand command) {
         validateCommand(command);
 

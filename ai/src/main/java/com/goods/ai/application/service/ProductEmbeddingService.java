@@ -2,7 +2,6 @@ package com.goods.ai.application.service;
 
 import com.goods.ai.application.dto.ProductDeactivateCommand;
 import com.goods.ai.application.dto.ProductEmbeddingCommand;
-import com.goods.ai.application.usecase.ProductEmbeddingUseCase;
 import com.goods.ai.common.exception.AiEmbeddingException;
 import com.goods.ai.domain.entity.ProductEmbedding;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
@@ -19,13 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProductEmbeddingService implements ProductEmbeddingUseCase {
+public class ProductEmbeddingService {
 
     private final ProductEmbeddingTextComposer textComposer;
     private final EmbeddingGenerator embeddingGenerator;
     private final ProductEmbeddingRepository productEmbeddingRepository;
 
-    @Override
     @CacheEvict(cacheNames = RecommendationCacheConfig.RECOMMENDATION_CACHE_NAME, allEntries = true)
     public void embedding(ProductEmbeddingCommand command) {
         validateCommand(command);
@@ -45,7 +43,6 @@ public class ProductEmbeddingService implements ProductEmbeddingUseCase {
         log.info("Product embedding success: productId={}", command.productId());
     }
 
-    @Override
     @CacheEvict(cacheNames = RecommendationCacheConfig.RECOMMENDATION_CACHE_NAME, allEntries = true)
     public void deactivate(ProductDeactivateCommand command) {
         validateDeactivateCommand(command);

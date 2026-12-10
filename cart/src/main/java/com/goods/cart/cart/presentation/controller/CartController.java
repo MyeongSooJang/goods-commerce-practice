@@ -1,8 +1,8 @@
 package com.goods.cart.cart.presentation.controller;
 
-import com.goods.cart.cart.application.usecase.CartDeleteUseCase;
-import com.goods.cart.cart.application.usecase.CartSearchUseCase;
-import com.goods.cart.cart.application.usecase.CartUpdateUseCase;
+import com.goods.cart.cart.application.service.CartDeleteService;
+import com.goods.cart.cart.application.service.CartSearchService;
+import com.goods.cart.cart.application.service.CartUpdateService;
 import com.goods.cart.cart.presentation.dto.request.AddCartItemRequest;
 import com.goods.cart.cart.presentation.dto.request.DeleteCartItemsRequest;
 import com.goods.cart.cart.presentation.dto.request.DeleteOrderedItemsRequest;
@@ -31,9 +31,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class CartController {
 
-    private final CartSearchUseCase cartSearchUseCase;
-    private final CartUpdateUseCase cartUpdateUseCase;
-    private final CartDeleteUseCase cartDeleteUseCase;
+    private final CartSearchService cartSearchService;
+    private final CartUpdateService cartUpdateService;
+    private final CartDeleteService cartDeleteService;
 
     /**
      * 장바구니 조회 API
@@ -45,7 +45,7 @@ public class CartController {
     public ResponseEntity<CartResponse> findCart(
         @CurrentMember AuthenticatedMember authenticatedMember
     ) {
-        CartResponse response = cartSearchUseCase.findCart(authenticatedMember.memberId());
+        CartResponse response = cartSearchService.findCart(authenticatedMember.memberId());
         return ResponseEntity.ok(response);
     }
 
@@ -59,7 +59,7 @@ public class CartController {
     public ResponseEntity<Void> clearCart(
             @CurrentMember AuthenticatedMember authenticatedMember
     ) {
-        cartDeleteUseCase.clearCart(authenticatedMember.memberId());
+        cartDeleteService.clearCart(authenticatedMember.memberId());
         return ResponseEntity.noContent().build();
     }
 
@@ -76,7 +76,7 @@ public class CartController {
         @Valid @RequestBody AddCartItemRequest request
     ) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                cartUpdateUseCase.addCartItem(authenticatedMember.memberId(), request));
+                cartUpdateService.addCartItem(authenticatedMember.memberId(), request));
     }
 
 
@@ -94,7 +94,7 @@ public class CartController {
         @PathVariable UUID cartId,
         @Valid @RequestBody UpdateCartItemRequest request
     ) {
-        CartResponse response = cartUpdateUseCase.updateCartItem(authenticatedMember.memberId(), cartId, request);
+        CartResponse response = cartUpdateService.updateCartItem(authenticatedMember.memberId(), cartId, request);
         return ResponseEntity.ok(response);
     }
 
@@ -111,7 +111,7 @@ public class CartController {
         @CurrentMember AuthenticatedMember authenticatedMember,
         @Valid @RequestBody DeleteCartItemsRequest request
     ) {
-        CartResponse response = cartDeleteUseCase.deleteCartItems(authenticatedMember.memberId(), request);
+        CartResponse response = cartDeleteService.deleteCartItems(authenticatedMember.memberId(), request);
         return ResponseEntity.ok(response);
     }
 
@@ -125,7 +125,7 @@ public class CartController {
     public ResponseEntity<Void> deleteOrderedItems(
         @Valid @RequestBody DeleteOrderedItemsRequest request
     ) {
-        cartDeleteUseCase.deleteOrderedItems(request.getMemberId(), request.getProductIds());
+        cartDeleteService.deleteOrderedItems(request.getMemberId(), request.getProductIds());
         return ResponseEntity.noContent().build();
     }
 }

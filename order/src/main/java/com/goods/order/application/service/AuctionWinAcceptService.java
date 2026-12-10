@@ -1,7 +1,6 @@
 package com.goods.order.application.service;
 
 import com.goods.order.application.processor.PaymentProcessor;
-import com.goods.order.application.usecase.AuctionWinAcceptUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
@@ -25,7 +24,7 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class AuctionWinAcceptService implements AuctionWinAcceptUseCase {
+public class AuctionWinAcceptService {
 
     private final OrderRepository orderRepository;
     private final OutboxRepository outboxRepository;
@@ -35,7 +34,6 @@ public class AuctionWinAcceptService implements AuctionWinAcceptUseCase {
     private final DeliveryCreateService deliveryCreateService;
 
     @Transactional
-    @Override
     public OrderCreateResponse acceptWinByDeposit(UUID memberId, AuctionWinAcceptRequest request) {
         Order order = findAndValidate(memberId, request.orderId());
 
@@ -62,7 +60,6 @@ public class AuctionWinAcceptService implements AuctionWinAcceptUseCase {
     }
 
     @Transactional
-    @Override
     public OrderCreateResponse acceptWinByPg(UUID memberId, AuctionWinAcceptRequest request) {
         Order order = findAndValidate(memberId, request.orderId());
 

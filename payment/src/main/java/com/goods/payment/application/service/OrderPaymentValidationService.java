@@ -1,14 +1,13 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.OrderPaymentValidationCommand;
-import com.goods.payment.application.usecase.OrderPaymentValidationUseCase;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationGateway;
 import org.springframework.stereotype.Service;
 
 @Service
-public class OrderPaymentValidationService implements OrderPaymentValidationUseCase {
+public class OrderPaymentValidationService {
 
     private final OrderPaymentValidationGateway orderPaymentValidationGateway;
 
@@ -16,7 +15,6 @@ public class OrderPaymentValidationService implements OrderPaymentValidationUseC
         this.orderPaymentValidationGateway = orderPaymentValidationGateway;
     }
 
-    @Override
     public OrderPaymentValidationData validateOrderPayment(OrderPaymentValidationCommand command) {
         validateCommand(command);
         return orderPaymentValidationGateway.validate(command.orderId(), command.buyerId(), command.amount());

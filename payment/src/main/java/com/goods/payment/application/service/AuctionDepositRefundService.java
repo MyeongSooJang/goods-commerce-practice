@@ -1,6 +1,5 @@
 package com.goods.payment.application.service;
 
-import com.goods.payment.application.usecase.AuctionDepositRefundUseCase;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
@@ -20,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @Transactional
-public class AuctionDepositRefundService implements AuctionDepositRefundUseCase {
+public class AuctionDepositRefundService {
 
     private final AuctionDepositRepository auctionDepositRepository;
     private final WalletRepository walletRepository;
@@ -42,7 +41,6 @@ public class AuctionDepositRefundService implements AuctionDepositRefundUseCase 
         this.timeProvider = timeProvider;
     }
 
-    @Override
     public void refund(UUID bidId) {
         AuctionDeposit deposit = auctionDepositRepository.findByBidIdForUpdate(bidId)
                 .orElse(null);

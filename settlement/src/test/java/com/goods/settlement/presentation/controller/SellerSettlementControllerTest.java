@@ -8,7 +8,7 @@ import static org.mockito.Mockito.when;
 import com.goods.settlement.application.dto.PagedResult;
 import com.goods.settlement.application.dto.SellerSettlementDetailResult;
 import com.goods.settlement.application.dto.SellerSettlementListItemResult;
-import com.goods.settlement.application.usecase.SellerSettlementSearchUseCase;
+import com.goods.settlement.application.service.SellerSettlementSearchService;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
 import com.goods.settlement.domain.enumtype.SettlementType;
 import com.goods.settlement.presentation.dto.response.ApiResponse;
@@ -41,7 +41,7 @@ class SellerSettlementControllerTest {
             new AuthenticatedMember(UUID.randomUUID(), MemberRole.USER, UUID.randomUUID());
 
     @Mock
-    private SellerSettlementSearchUseCase sellerSettlementSearchUseCase;
+    private SellerSettlementSearchService sellerSettlementSearchService;
 
     @InjectMocks
     private SellerSettlementController sellerSettlementController;
@@ -49,7 +49,7 @@ class SellerSettlementControllerTest {
     @Test
     @DisplayName("판매자 정산 목록 조회 요청이 유효하면 200 응답을 반환한다")
     void findSettlementsReturnsOk() {
-        when(sellerSettlementSearchUseCase.findSettlements(
+        when(sellerSettlementSearchService.findSettlements(
                 SELLER.memberId(),
                 SettlementType.MONTHLY,
                 SettlementStatus.COMPLETED,
@@ -103,7 +103,7 @@ class SellerSettlementControllerTest {
     @DisplayName("판매자 정산 상세 조회 요청이 유효하면 200 응답을 반환한다")
     void findSettlementDetailReturnsOk() {
         UUID settlementId = UUID.randomUUID();
-        when(sellerSettlementSearchUseCase.findSettlementDetail(SELLER.memberId(), settlementId))
+        when(sellerSettlementSearchService.findSettlementDetail(SELLER.memberId(), settlementId))
                 .thenReturn(new SellerSettlementDetailResult(
                         settlementId,
                         SELLER.memberId(),
@@ -128,7 +128,7 @@ class SellerSettlementControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().success()).isTrue();
-        verify(sellerSettlementSearchUseCase).findSettlementDetail(SELLER.memberId(), settlementId);
+        verify(sellerSettlementSearchService).findSettlementDetail(SELLER.memberId(), settlementId);
     }
 
     @Test

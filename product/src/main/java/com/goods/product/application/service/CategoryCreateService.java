@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.CategoryCreateUseCase;
 import com.goods.product.common.exception.SellerCannotCreateRootCategoryException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.repository.CategoryRepository;
@@ -14,11 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class CategoryCreateService implements CategoryCreateUseCase {
+public class CategoryCreateService {
 
     private final CategoryRepository categoryRepository;
 
-    @Override
     public CategoryResponse createCategory(CategoryCreateRequest request) {
         if (request.parentId() == null) {
             return buildRootCategory(request);
@@ -26,7 +24,6 @@ public class CategoryCreateService implements CategoryCreateUseCase {
         return buildChildCategoryByAdmin(request);
     }
 
-    @Override
     public CategoryResponse createCategoryBySeller(String sellerId, CategoryCreateRequest request) {
         validateSellerCanCreateCategory(request);
 

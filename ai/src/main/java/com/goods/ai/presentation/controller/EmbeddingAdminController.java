@@ -1,6 +1,6 @@
 package com.goods.ai.presentation.controller;
 
-import com.goods.ai.application.usecase.EmbeddingAdminUseCase;
+import com.goods.ai.application.service.EmbeddingAdminService;
 import com.goods.ai.presentation.dto.response.ApiResponse;
 import com.goods.ai.presentation.dto.response.EmbeddingAdminResponse;
 import com.goods.common.security.auth.annotation.CurrentMember;
@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "AI Embedding Admin", description = "AI 임베딩 관리자 API")
 public class EmbeddingAdminController {
 
-    private final EmbeddingAdminUseCase embeddingAdminUseCase;
+    private final EmbeddingAdminService embeddingAdminService;
 
     @PostMapping("/backfill-missing")
     @Operation(summary = "누락 임베딩 추가")
@@ -99,7 +99,7 @@ public class EmbeddingAdminController {
             @Parameter(hidden = true) @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         RoleGuard.requireAdmin(authenticatedMember);
-        EmbeddingAdminResponse response = EmbeddingAdminResponse.from(embeddingAdminUseCase.backfillMissing());
+        EmbeddingAdminResponse response = EmbeddingAdminResponse.from(embeddingAdminService.backfillMissing());
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -149,7 +149,7 @@ public class EmbeddingAdminController {
             @Parameter(hidden = true) @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         RoleGuard.requireAdmin(authenticatedMember);
-        EmbeddingAdminResponse response = EmbeddingAdminResponse.from(embeddingAdminUseCase.reindexAll());
+        EmbeddingAdminResponse response = EmbeddingAdminResponse.from(embeddingAdminService.reindexAll());
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

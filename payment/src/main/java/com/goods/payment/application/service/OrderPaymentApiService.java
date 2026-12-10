@@ -3,8 +3,6 @@ package com.goods.payment.application.service;
 import com.goods.payment.application.dto.OrderPaymentCommand;
 import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
-import com.goods.payment.application.usecase.OrderPaymentApiUseCase;
-import com.goods.payment.application.usecase.OrderPaymentUseCase;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
@@ -27,24 +25,23 @@ import org.springframework.stereotype.Service;
  * 기존 Kafka consumer가 수행하던 요청 검증, orderItem 단위 정규화, 실패 코드 매핑을 담당한다.
  */
 @Service
-public class OrderPaymentApiService implements OrderPaymentApiUseCase {
+public class OrderPaymentApiService {
 
-    private final OrderPaymentUseCase orderPaymentUseCase;
+    private final OrderPaymentService orderPaymentService;
     private final OrderPaymentResultOutboxEventSaver orderPaymentResultOutboxEventSaver;
 
     public OrderPaymentApiService(
-            OrderPaymentUseCase orderPaymentUseCase,
+            OrderPaymentService orderPaymentService,
             OrderPaymentResultOutboxEventSaver orderPaymentResultOutboxEventSaver
     ) {
-        this.orderPaymentUseCase = orderPaymentUseCase;
+        this.orderPaymentService = orderPaymentService;
         this.orderPaymentResultOutboxEventSaver = orderPaymentResultOutboxEventSaver;
     }
 
-    @Override
     public OrderPaymentApiResponse payOrder(OrderPaymentApiRequest request) {
         validateRequest(request);
         try {
-            OrderPaymentResult result = orderPaymentUseCase.payOrder(new OrderPaymentCommand(
+            OrderPaymentResult result = orderPaymentService.payOrder(new OrderPaymentCommand(
                     request.orderId(),
                     request.buyerId(),
                     toAmount(request.totalPrice()),

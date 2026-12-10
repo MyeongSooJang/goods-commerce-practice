@@ -2,7 +2,7 @@ package com.goods.settlement.presentation.controller;
 
 import com.goods.settlement.application.dto.PagedResult;
 import com.goods.settlement.application.dto.SellerSettlementListItemResult;
-import com.goods.settlement.application.usecase.SellerSettlementSearchUseCase;
+import com.goods.settlement.application.service.SellerSettlementSearchService;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
 import com.goods.settlement.domain.enumtype.SettlementType;
 import com.goods.settlement.presentation.dto.response.ApiResponse;
@@ -30,10 +30,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Tag(name = "Seller Settlement", description = "판매자 정산 조회 API")
 public class SellerSettlementController {
 
-    private final SellerSettlementSearchUseCase sellerSettlementSearchUseCase;
+    private final SellerSettlementSearchService sellerSettlementSearchService;
 
-    public SellerSettlementController(SellerSettlementSearchUseCase sellerSettlementSearchUseCase) {
-        this.sellerSettlementSearchUseCase = sellerSettlementSearchUseCase;
+    public SellerSettlementController(SellerSettlementSearchService sellerSettlementSearchService) {
+        this.sellerSettlementSearchService = sellerSettlementSearchService;
     }
 
     @GetMapping
@@ -49,7 +49,7 @@ public class SellerSettlementController {
     ) {
         validateSellerRole(authenticatedMember);
 
-        PagedResult<SellerSettlementListItemResult> result = sellerSettlementSearchUseCase.findSettlements(
+        PagedResult<SellerSettlementListItemResult> result = sellerSettlementSearchService.findSettlements(
                 authenticatedMember.memberId(),
                 type,
                 status,
@@ -81,7 +81,7 @@ public class SellerSettlementController {
         validateSellerRole(authenticatedMember);
 
         return ResponseEntity.ok(ApiResponse.success(SellerSettlementDetailResponse.from(
-                sellerSettlementSearchUseCase.findSettlementDetail(authenticatedMember.memberId(), settlementId)
+                sellerSettlementSearchService.findSettlementDetail(authenticatedMember.memberId(), settlementId)
         )));
     }
 

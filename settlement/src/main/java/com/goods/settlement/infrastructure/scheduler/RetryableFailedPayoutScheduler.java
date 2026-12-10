@@ -1,6 +1,6 @@
 package com.goods.settlement.infrastructure.scheduler;
 
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.slf4j.Logger;
@@ -17,9 +17,9 @@ public class RetryableFailedPayoutScheduler {
     private static final Logger log = LoggerFactory.getLogger(RetryableFailedPayoutScheduler.class);
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
 
-    private final SettlementPayoutUseCase settlementPayoutService;
+    private final SettlementPayoutService settlementPayoutService;
 
-    public RetryableFailedPayoutScheduler(SettlementPayoutUseCase settlementPayoutService) {
+    public RetryableFailedPayoutScheduler(SettlementPayoutService settlementPayoutService) {
         this.settlementPayoutService = settlementPayoutService;
     }
 

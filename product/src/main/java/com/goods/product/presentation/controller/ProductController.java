@@ -1,9 +1,9 @@
 package com.goods.product.presentation.controller;
 
-import com.goods.product.application.usecase.ProductCreateUseCase;
-import com.goods.product.application.usecase.ProductDeleteUseCase;
-import com.goods.product.application.usecase.ProductSearchUseCase;
-import com.goods.product.application.usecase.ProductUpdateUseCase;
+import com.goods.product.application.service.ProductCreateService;
+import com.goods.product.application.service.ProductDeleteService;
+import com.goods.product.application.service.ProductSearchService;
+import com.goods.product.application.service.ProductUpdateService;
 import com.goods.product.presentation.dto.request.ProductCheckRequest;
 import com.goods.product.presentation.dto.request.ProductCreateRequest;
 import com.goods.product.presentation.dto.request.ProductStatusUpdateRequest;
@@ -50,10 +50,10 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class ProductController {
 
-    private final ProductCreateUseCase productCreateUseCase;
-    private final ProductSearchUseCase productSearchUseCase;
-    private final ProductUpdateUseCase productUpdateUseCase;
-    private final ProductDeleteUseCase productDeleteUseCase;
+    private final ProductCreateService productCreateService;
+    private final ProductSearchService productSearchService;
+    private final ProductUpdateService productUpdateService;
+    private final ProductDeleteService productDeleteService;
     private final MultipartJsonParser jsonParser;
 
     @Operation(
@@ -85,7 +85,7 @@ public class ProductController {
     ) {
         ProductCreateRequest request = jsonParser.parseAndValidate(productDataJson, ProductCreateRequest.class);
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productCreateUseCase.createProduct(sellerId, request, images, thumbnailIndex);
+        ProductResponse response = productCreateService.createProduct(sellerId, request, images, thumbnailIndex);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -99,7 +99,7 @@ public class ProductController {
     public ResponseEntity<List<ProductAvailabilityResponse>> deductStock(
             @Valid @RequestBody List<ProductCheckRequest> productRequests
     ) {
-        List<ProductAvailabilityResponse> response = productUpdateUseCase.deductStock(productRequests);
+        List<ProductAvailabilityResponse> response = productUpdateService.deductStock(productRequests);
         return ResponseEntity.ok(response);
     }
 
@@ -113,7 +113,7 @@ public class ProductController {
     public ResponseEntity<List<ProductResponse>> findProductsByIds(
             @RequestParam List<UUID> productIds
     ) {
-        List<ProductResponse> response = productSearchUseCase.findByProductIds(productIds);
+        List<ProductResponse> response = productSearchService.findByProductIds(productIds);
         return ResponseEntity.ok(response);
     }
 
@@ -135,7 +135,7 @@ public class ProductController {
             @RequestParam(required = false) java.math.BigDecimal maxPrice,
             Pageable pageable
     ) {
-        Page<ProductResponse> response = productSearchUseCase.findDisplayProducts(
+        Page<ProductResponse> response = productSearchService.findDisplayProducts(
                 categoryId,
                 keyword,
                 minPrice,
@@ -155,7 +155,7 @@ public class ProductController {
     )
     @GetMapping("/popular")
     public ResponseEntity<Page<ProductResponse>> findPopularProducts(Pageable pageable) {
-        Page<ProductResponse> response = productSearchUseCase.findPopularProducts(pageable);
+        Page<ProductResponse> response = productSearchService.findPopularProducts(pageable);
         return ResponseEntity.ok(response);
     }
 
@@ -168,7 +168,7 @@ public class ProductController {
      */
     @GetMapping("/admin/all")
     public ResponseEntity<Page<ProductResponse>> findAllProducts(Pageable pageable) {
-        Page<ProductResponse> response = productSearchUseCase.getAllProducts(pageable);
+        Page<ProductResponse> response = productSearchService.getAllProducts(pageable);
         return ResponseEntity.ok(response);
     }
 
@@ -178,13 +178,13 @@ public class ProductController {
             Pageable pageable
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        Page<ProductResponse> response = productSearchUseCase.findBySellerId(sellerId, pageable);
+        Page<ProductResponse> response = productSearchService.findBySellerId(sellerId, pageable);
         return ResponseEntity.ok(response);
     }
 
     @GetMapping("/{productId}")
     public ResponseEntity<ProductResponse> findProduct(@PathVariable String productId) {
-        return ResponseEntity.ok(productSearchUseCase.findById(productId));
+        return ResponseEntity.ok(productSearchService.findById(productId));
     }
 
     /**
@@ -202,7 +202,7 @@ public class ProductController {
             @Valid @RequestBody ProductUpdateRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateUseCase.updateProduct(sellerId, productId, request);
+        ProductResponse response = productUpdateService.updateProduct(sellerId, productId, request);
         return ResponseEntity.ok(response);
     }
 
@@ -219,7 +219,7 @@ public class ProductController {
             @PathVariable String productId
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        productDeleteUseCase.deleteProduct(sellerId, productId);
+        productDeleteService.deleteProduct(sellerId, productId);
         return ResponseEntity.noContent().build();
     }
 
@@ -241,7 +241,7 @@ public class ProductController {
             @Valid @RequestBody StockAdjustmentRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateUseCase.increaseStock(sellerId, productId, request.quantity());
+        ProductResponse response = productUpdateService.increaseStock(sellerId, productId, request.quantity());
         return ResponseEntity.ok(response);
     }
 
@@ -263,7 +263,7 @@ public class ProductController {
             @Valid @RequestBody StockAdjustmentRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateUseCase.decreaseStock(sellerId, productId, request.quantity());
+        ProductResponse response = productUpdateService.decreaseStock(sellerId, productId, request.quantity());
         return ResponseEntity.ok(response);
     }
 
@@ -285,7 +285,7 @@ public class ProductController {
             @Valid @RequestBody ProductStatusUpdateRequest request
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateUseCase.updateStatus(sellerId, productId, request.status());
+        ProductResponse response = productUpdateService.updateStatus(sellerId, productId, request.status());
         return ResponseEntity.ok(response);
     }
 
@@ -306,7 +306,7 @@ public class ProductController {
             @PathVariable String productId
     ) {
         String sellerId = authenticatedMember.memberId().toString();
-        ProductResponse response = productUpdateUseCase.restoreProduct(sellerId, productId);
+        ProductResponse response = productUpdateService.restoreProduct(sellerId, productId);
         return ResponseEntity.ok(response);
     }
 }

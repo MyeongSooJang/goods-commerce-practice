@@ -4,7 +4,6 @@ import com.goods.settlement.application.dto.PagedResult;
 import com.goods.settlement.application.dto.SellerSettlementDetailItemResult;
 import com.goods.settlement.application.dto.SellerSettlementDetailResult;
 import com.goods.settlement.application.dto.SellerSettlementListItemResult;
-import com.goods.settlement.application.usecase.SellerSettlementSearchUseCase;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.entity.Settlement;
@@ -25,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional(readOnly = true)
-public class SellerSettlementSearchService implements SellerSettlementSearchUseCase {
+public class SellerSettlementSearchService {
 
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -40,7 +39,6 @@ public class SellerSettlementSearchService implements SellerSettlementSearchUseC
         this.settlementItemRepository = settlementItemRepository;
     }
 
-    @Override
     public PagedResult<SellerSettlementListItemResult> findSettlements(
             UUID sellerId,
             SettlementType settlementType,
@@ -78,7 +76,6 @@ public class SellerSettlementSearchService implements SellerSettlementSearchUseC
         );
     }
 
-    @Override
     public SellerSettlementDetailResult findSettlementDetail(UUID sellerId, UUID settlementId) {
         validateSellerId(sellerId);
         if (settlementId == null) {

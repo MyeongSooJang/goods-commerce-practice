@@ -1,7 +1,6 @@
 package com.goods.settlement.application.service;
 
 import com.goods.settlement.application.dto.FailedPayoutReplayResult;
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.entity.Settlement;
@@ -29,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class SettlementPayoutService implements SettlementPayoutUseCase {
+public class SettlementPayoutService {
 
     private static final Logger log = LoggerFactory.getLogger(SettlementPayoutService.class);
 
@@ -56,7 +55,6 @@ public class SettlementPayoutService implements SettlementPayoutUseCase {
      * - 조회 조건이 PENDING 이므로 아직 지급 요청 전인 건만 대상으로 삼는다.
      * - 상태를 선반영하지 않고 이벤트만 발행하므로, 발행 성공/실패와 DB 상태 정합성은 별도 검토가 필요하다.
      */
-    @Override
     public int requestMonthlyPayouts(int settlementYear, int settlementMonth) {
         // 입력값 검증: 연도는 양수, 월은 1~12 범위로 제한한다. 잘못된 입력은 즉시 예외로 차단한다.
         if (settlementYear <= 0) {
@@ -87,7 +85,6 @@ public class SettlementPayoutService implements SettlementPayoutUseCase {
         return pendingSettlements.size();
     }
 
-    @Override
     public void requestPayoutForPartialSettlement(UUID settlementId) {
         if (settlementId == null) {
             throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "settlementId는 필수입니다.");
@@ -124,7 +121,6 @@ public class SettlementPayoutService implements SettlementPayoutUseCase {
      * - 동일 성공 이벤트가 중복으로 들어올 수 있으므로 COMPLETED 상태는 no-op 처리한다.
      * - 실패 사유는 재시도 가능 여부 판단 기준으로 사용된다.
      */
-    @Override
     public void applyPayoutResult(SellerSettlementPayoutResultMessage event) {
         // 외부 이벤트 검증
         validatePayoutResult(event);
@@ -170,7 +166,6 @@ public class SettlementPayoutService implements SettlementPayoutUseCase {
      * - 자동 재시도는 "재시도 가능한 실패"에만 한정한다.
      * - 사유가 불명확하거나 non-retryable이면 자동화 대상에서 제외한다.
      */
-    @Override
     public int requestRetryableFailedPayouts(int settlementYear, int settlementMonth) {
         if (settlementYear <= 0) {
             throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "settlementYear는 1 이상이어야 합니다.");
@@ -213,7 +208,6 @@ public class SettlementPayoutService implements SettlementPayoutUseCase {
      * 수동 재지급은 NON_RETRYABLE 또는 알 수 없는 실패 사유에만 허용한다.
      * RETRYABLE 실패 사유는 자동 재시도 오케스트레이션 경로를 사용한다.
      */
-    @Override
     public boolean requestManualFailedPayout(UUID settlementId) {
         if (settlementId == null) {
             throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "settlementId는 필수입니다.");
@@ -323,7 +317,6 @@ public class SettlementPayoutService implements SettlementPayoutUseCase {
      * - FAILED 외 상태: skip 처리
      * - 미존재 settlementId: not found로 집계
      */
-    @Override
     public FailedPayoutReplayResult replayFailedPayouts(List<UUID> settlementIds) {
         if (settlementIds == null) {
             throw new CustomException(ErrorCode.INVALID_INPUT_VALUE, "settlementIds는 필수입니다.");

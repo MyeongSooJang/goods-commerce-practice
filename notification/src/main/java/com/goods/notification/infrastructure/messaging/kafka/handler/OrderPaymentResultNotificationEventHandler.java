@@ -1,6 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.handler;
 
-import com.goods.notification.application.usecase.NotificationUsecase;
+import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentResultMessage;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderPaymentResultStatus;
@@ -23,7 +23,7 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
     private static final String ORDER_PAYMENT_RESULT_EVENT_TYPE = "ORDER_PAYMENT_RESULT";
 
-    private final NotificationUsecase notificationUsecase;
+    private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -49,7 +49,7 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
         LocalDateTime occurredAt = toKoreaLocalDateTime(typedEvent.occurredAt());
         OrderPaymentResultMessage payload = typedEvent.payload();
         if (payload.status() == OrderPaymentResultStatus.SUCCESS) {
-            notificationUsecase.createOrderPaymentSucceededNotification(
+            notificationService.createOrderPaymentSucceededNotification(
                     typedEvent.eventId(),
                     typedEvent.traceId(),
                     payload.orderId(),
@@ -60,7 +60,7 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
             return;
         }
 
-        notificationUsecase.createOrderPaymentFailedNotification(
+        notificationService.createOrderPaymentFailedNotification(
                 typedEvent.eventId(),
                 typedEvent.traceId(),
                 payload.orderId(),

@@ -1,7 +1,7 @@
 package com.goods.order.presentation.controller;
 
-import com.goods.order.application.usecase.ReturnInspectUseCase;
-import com.goods.order.application.usecase.ReturnRequestSearchUseCase;
+import com.goods.order.application.service.ReturnInspectService;
+import com.goods.order.application.service.ReturnRequestSearchService;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import com.goods.order.presentation.dto.request.ReturnInspectRequest;
 import com.goods.order.presentation.dto.response.ApiResponse;
@@ -30,8 +30,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReturnRequestController {
 
-    private final ReturnInspectUseCase returnInspectUseCase;
-    private final ReturnRequestSearchUseCase returnRequestSearchUseCase;
+    private final ReturnInspectService returnInspectService;
+    private final ReturnRequestSearchService returnRequestSearchService;
 
     @GetMapping("/seller")
     public ResponseEntity<ApiResponse<Page<ReturnRequestSummaryResponse>>> findForSeller(
@@ -41,7 +41,7 @@ public class ReturnRequestController {
     ) {
         UUID sellerMemberId = authenticatedMember.memberId();
         Page<ReturnRequestSummaryResponse> response =
-                returnRequestSearchUseCase.findForSeller(sellerMemberId, status, pageable);
+                returnRequestSearchService.findForSeller(sellerMemberId, status, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -52,7 +52,7 @@ public class ReturnRequestController {
             @Valid @RequestBody ReturnInspectRequest request
     ) {
         UUID sellerMemberId = authenticatedMember.memberId();
-        ReturnInspectResponse response = returnInspectUseCase.inspect(returnRequestId, sellerMemberId, request);
+        ReturnInspectResponse response = returnInspectService.inspect(returnRequestId, sellerMemberId, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.WithdrawCommand;
 import com.goods.payment.application.dto.WithdrawResult;
-import com.goods.payment.application.usecase.WithdrawUseCase;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 import com.goods.payment.common.exception.InvalidWithdrawRequestException;
@@ -28,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-public class WithdrawService implements WithdrawUseCase {
+public class WithdrawService {
 
     private static final BigDecimal MINIMUM_WITHDRAW_AMOUNT = BigDecimal.valueOf(5_000L);
     private static final BigDecimal WITHDRAW_FEE = BigDecimal.valueOf(1_000L);
@@ -60,7 +59,6 @@ public class WithdrawService implements WithdrawUseCase {
         this.withdrawAccountMaskingService = withdrawAccountMaskingService;
     }
 
-    @Override
     public WithdrawResult withdraw(WithdrawCommand command) {
         validateCommand(command);
 

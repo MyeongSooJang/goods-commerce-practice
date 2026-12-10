@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductImageUploadUseCase;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
@@ -22,14 +21,22 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class ProductImageUploadService implements ProductImageUploadUseCase {
+public class ProductImageUploadService {
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final ProductOutboxEventService productOutboxEventService;
 
-    @Override
+    /**
+     * 상품 이미지 업로드
+     *
+     * @param productId 상품 ID
+     * @param file 업로드할 이미지 파일
+     * @param sortOrder 정렬 순서
+     * @param isThumbnail 썸네일 여부
+     * @return 업로드된 이미지 정보
+     */
     @Transactional
     public ProductImageResponse uploadImage(
             UUID productId,

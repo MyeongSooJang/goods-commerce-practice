@@ -1,6 +1,6 @@
 package com.goods.settlement.presentation.controller;
 
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.presentation.dto.request.FailedPayoutReplayRequest;
 import com.goods.settlement.presentation.dto.request.ManualFailedPayoutRequest;
@@ -33,9 +33,9 @@ public class SettlementOpsController {
 
     private static final int MAX_REPLAY_BATCH_SIZE = 100;
 
-    private final SettlementPayoutUseCase settlementPayoutService;
+    private final SettlementPayoutService settlementPayoutService;
 
-    public SettlementOpsController(SettlementPayoutUseCase settlementPayoutService) {
+    public SettlementOpsController(SettlementPayoutService settlementPayoutService) {
         this.settlementPayoutService = settlementPayoutService;
     }
 

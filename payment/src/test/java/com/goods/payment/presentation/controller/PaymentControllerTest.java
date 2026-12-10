@@ -5,10 +5,10 @@ import static org.mockito.BDDMockito.given;
 
 import com.goods.payment.application.dto.ChargeCreateResult;
 import com.goods.payment.application.dto.WalletSummaryResult;
-import com.goods.payment.application.usecase.ChargeConfirmUseCase;
-import com.goods.payment.application.usecase.ChargeCreateUseCase;
-import com.goods.payment.application.usecase.OrderPaymentApiUseCase;
-import com.goods.payment.application.usecase.PaymentSearchUseCase;
+import com.goods.payment.application.service.ConfirmChargeService;
+import com.goods.payment.application.service.CreateChargeService;
+import com.goods.payment.application.service.OrderPaymentApiService;
+import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.presentation.dto.request.ChargeCreateRequest;
 import com.goods.payment.presentation.dto.request.OrderPaymentApiOrderLineRequest;
@@ -37,16 +37,16 @@ import org.springframework.http.ResponseEntity;
 class PaymentControllerTest {
 
     @Mock
-    private ChargeCreateUseCase chargeCreateUseCase;
+    private CreateChargeService createChargeService;
 
     @Mock
-    private ChargeConfirmUseCase chargeConfirmUseCase;
+    private ConfirmChargeService confirmChargeService;
 
     @Mock
-    private PaymentSearchUseCase paymentSearchUseCase;
+    private PaymentSearchService paymentSearchService;
 
     @Mock
-    private OrderPaymentApiUseCase orderPaymentApiUseCase;
+    private OrderPaymentApiService orderPaymentApiService;
 
     @InjectMocks
     private PaymentController paymentController;
@@ -59,7 +59,7 @@ class PaymentControllerTest {
         UUID chargeId = UUID.randomUUID();
         UUID walletId = UUID.randomUUID();
 
-        given(chargeCreateUseCase.createCharge(org.mockito.ArgumentMatchers.any()))
+        given(createChargeService.createCharge(org.mockito.ArgumentMatchers.any()))
                 .willReturn(new ChargeCreateResult(
                         chargeId,
                         walletId,
@@ -90,7 +90,7 @@ class PaymentControllerTest {
         AuthenticatedMember authenticatedMember = new AuthenticatedMember(memberId, MemberRole.USER,UUID.randomUUID());
         UUID walletId = UUID.randomUUID();
 
-        given(paymentSearchUseCase.findWalletSummary(memberId)).willReturn(new WalletSummaryResult(
+        given(paymentSearchService.findWalletSummary(memberId)).willReturn(new WalletSummaryResult(
                 walletId,
                 memberId,
                 BigDecimal.valueOf(5000L),
@@ -127,7 +127,7 @@ class PaymentControllerTest {
                         BigDecimal.valueOf(12000L)
                 ))
         );
-        given(orderPaymentApiUseCase.payOrder(request)).willReturn(new OrderPaymentApiResponse(
+        given(orderPaymentApiService.payOrder(request)).willReturn(new OrderPaymentApiResponse(
                 orderId,
                 buyerId,
                 BigDecimal.valueOf(12000L),

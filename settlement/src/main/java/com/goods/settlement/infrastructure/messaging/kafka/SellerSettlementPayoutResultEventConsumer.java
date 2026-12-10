@@ -1,6 +1,6 @@
 package com.goods.settlement.infrastructure.messaging.kafka;
 
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import com.goods.settlement.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaProcessingException;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaValidationException;
@@ -24,10 +24,10 @@ public class SellerSettlementPayoutResultEventConsumer {
             new TypeReference<>() {
             };
 
-    private final SettlementPayoutUseCase settlementPayoutService;
+    private final SettlementPayoutService settlementPayoutService;
     private final ObjectMapper objectMapper;
 
-    public SellerSettlementPayoutResultEventConsumer(SettlementPayoutUseCase settlementPayoutService, ObjectMapper objectMapper) {
+    public SellerSettlementPayoutResultEventConsumer(SettlementPayoutService settlementPayoutService, ObjectMapper objectMapper) {
         this.settlementPayoutService = settlementPayoutService;
         this.objectMapper = objectMapper;
     }

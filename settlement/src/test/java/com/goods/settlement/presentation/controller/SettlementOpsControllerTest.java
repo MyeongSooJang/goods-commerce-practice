@@ -5,7 +5,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.goods.settlement.application.dto.FailedPayoutReplayResult;
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import com.goods.settlement.presentation.dto.request.FailedPayoutReplayRequest;
 import com.goods.settlement.presentation.dto.request.ManualFailedPayoutRequest;
 import com.goods.settlement.presentation.dto.response.ApiResponse;
@@ -32,7 +32,7 @@ class SettlementOpsControllerTest {
             new AuthenticatedMember(UUID.randomUUID(), MemberRole.ADMIN, UUID.randomUUID());
 
     @Mock
-    private SettlementPayoutUseCase settlementPayoutService;
+    private SettlementPayoutService settlementPayoutService;
 
     @InjectMocks
     private SettlementOpsController settlementOpsController;

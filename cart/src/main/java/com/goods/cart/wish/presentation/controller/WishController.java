@@ -2,9 +2,9 @@ package com.goods.cart.wish.presentation.controller;
 
 import com.goods.common.security.auth.annotation.CurrentMember;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
-import com.goods.cart.wish.application.usecase.WishCreateUseCase;
-import com.goods.cart.wish.application.usecase.WishDeleteUseCase;
-import com.goods.cart.wish.application.usecase.WishSearchUseCase;
+import com.goods.cart.wish.application.service.WishCreateService;
+import com.goods.cart.wish.application.service.WishDeleteService;
+import com.goods.cart.wish.application.service.WishSearchService;
 import com.goods.cart.wish.presentation.dto.response.WishListResponse;
 import com.goods.cart.wish.presentation.dto.response.WishToggleResponse;
 import java.util.UUID;
@@ -23,15 +23,15 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class WishController {
 
-    private final WishCreateUseCase wishCreateUseCase;
-    private final WishSearchUseCase wishSearchUseCase;
-    private final WishDeleteUseCase wishDeleteUseCase;
+    private final WishCreateService wishCreateService;
+    private final WishSearchService wishSearchService;
+    private final WishDeleteService wishDeleteService;
 
     @GetMapping
     public ResponseEntity<WishListResponse> findWishes(
         @CurrentMember AuthenticatedMember authenticatedMember
     ) {
-        WishListResponse response = wishSearchUseCase.findWishes(authenticatedMember.memberId());
+        WishListResponse response = wishSearchService.findWishes(authenticatedMember.memberId());
         return ResponseEntity.ok(response);
     }
 
@@ -40,7 +40,7 @@ public class WishController {
         @CurrentMember AuthenticatedMember authenticatedMember,
         @PathVariable UUID productId
     ) {
-        WishToggleResponse response = wishCreateUseCase.toggleWish(authenticatedMember.memberId(), productId);
+        WishToggleResponse response = wishCreateService.toggleWish(authenticatedMember.memberId(), productId);
         return ResponseEntity.ok(response);
     }
 
@@ -49,7 +49,7 @@ public class WishController {
         @CurrentMember AuthenticatedMember authenticatedMember,
         @PathVariable UUID wishId
     ) {
-        wishDeleteUseCase.moveToCart(authenticatedMember.memberId(), wishId);
+        wishDeleteService.moveToCart(authenticatedMember.memberId(), wishId);
         return ResponseEntity.noContent().build();
     }
 }

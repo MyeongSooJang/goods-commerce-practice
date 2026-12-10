@@ -2,7 +2,6 @@ package com.goods.order.application.service;
 
 import com.goods.order.application.port.dto.response.PaymentRefundResult;
 import com.goods.order.application.processor.PaymentProcessor;
-import com.goods.order.application.usecase.ReturnInspectUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Claim;
@@ -38,7 +37,7 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ReturnInspectService implements ReturnInspectUseCase {
+public class ReturnInspectService {
 
     private final ReturnRequestRepository returnRequestRepository;
     private final DeliveryRepository deliveryRepository;
@@ -46,7 +45,6 @@ public class ReturnInspectService implements ReturnInspectUseCase {
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
-    @Override
     @Transactional
     public ReturnInspectResponse inspect(UUID returnRequestId, UUID sellerMemberId, ReturnInspectRequest request) {
         validateRequest(request);

@@ -1,8 +1,8 @@
 package com.goods.order.presentation.controller;
 
-import com.goods.order.application.usecase.DeliverySellerUseCase;
-import com.goods.order.application.usecase.DeliveryShipUseCase;
-import com.goods.order.application.usecase.DeliveryTrackingUseCase;
+import com.goods.order.application.service.DeliverySellerService;
+import com.goods.order.application.service.DeliveryShipService;
+import com.goods.order.application.service.DeliveryTrackingService;
 import com.goods.order.presentation.dto.request.DeliveryShipRequest;
 import com.goods.order.presentation.dto.response.ApiResponse;
 import com.goods.order.presentation.dto.response.DeliveryShipResponse;
@@ -36,9 +36,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class DeliveryController {
 
-    private final DeliveryTrackingUseCase deliveryTrackingUseCase;
-    private final DeliveryShipUseCase deliveryShipUseCase;
-    private final DeliverySellerUseCase deliverySellerUseCase;
+    private final DeliveryTrackingService deliveryTrackingService;
+    private final DeliveryShipService deliveryShipService;
+    private final DeliverySellerService deliverySellerService;
 
     @GetMapping("/{deliveryId}/tracking")
     public ResponseEntity<ApiResponse<DeliveryTrackingResponse>> getTrackingInfo(
@@ -46,7 +46,7 @@ public class DeliveryController {
             @PathVariable UUID deliveryId
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(deliveryTrackingUseCase.getTrackingInfo(deliveryId, memberId)));
+        return ResponseEntity.ok(ApiResponse.success(deliveryTrackingService.getTrackingInfo(deliveryId, memberId)));
     }
 
     @GetMapping("/seller")
@@ -63,7 +63,7 @@ public class DeliveryController {
     ) {
         UUID sellerId = authenticatedMember.memberId();
         return ResponseEntity.ok(ApiResponse.success(
-                deliverySellerUseCase.getDeliveries(
+                deliverySellerService.getDeliveries(
                         sellerId, status, orderNumber, receiver, productName, courierName, dateFrom, dateTo, pageable
                 )
         ));
@@ -74,7 +74,7 @@ public class DeliveryController {
             @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         UUID sellerId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(deliverySellerUseCase.getStatusCounts(sellerId)));
+        return ResponseEntity.ok(ApiResponse.success(deliverySellerService.getStatusCounts(sellerId)));
     }
 
     @PostMapping("/{deliveryId}/ship")
@@ -84,7 +84,7 @@ public class DeliveryController {
             @Valid @RequestBody DeliveryShipRequest request
     ) {
         UUID sellerId = authenticatedMember.memberId();
-        DeliveryShipResponse response = deliveryShipUseCase.startShip(deliveryId, sellerId, request);
+        DeliveryShipResponse response = deliveryShipService.startShip(deliveryId, sellerId, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

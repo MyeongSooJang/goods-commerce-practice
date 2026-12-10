@@ -1,6 +1,5 @@
 package com.goods.cart.cart.application.service;
 
-import com.goods.cart.cart.application.usecase.CartUpdateUseCase;
 import com.goods.cart.cart.domain.entity.Cart;
 import com.goods.cart.cart.domain.repository.CartRepository;
 import com.goods.cart.cart.infrastructure.kafka.CartEventPublisher;
@@ -21,14 +20,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class CartUpdateService implements CartUpdateUseCase {
+public class CartUpdateService {
 
     private static final int MAX_CART_ITEMS = 10;
 
     private final CartRepository cartRepository;
     private final CartEventPublisher cartEventPublisher;
 
-    @Override
     public CartResponse addCartItem(UUID memberId,
                                     AddCartItemRequest request) {
         validateDuplicateItem(memberId, request);
@@ -55,7 +53,6 @@ public class CartUpdateService implements CartUpdateUseCase {
         }
     }
 
-    @Override
     public CartResponse updateCartItem(UUID memberId,
                                        UUID cartId,
                                        UpdateCartItemRequest request) {

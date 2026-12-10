@@ -1,6 +1,5 @@
 package com.goods.order.application.service;
 
-import com.goods.order.application.usecase.OrderConfirmUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
@@ -24,13 +23,12 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class OrderConfirmService implements OrderConfirmUseCase {
+public class OrderConfirmService {
 
     private final OrderRepository orderRepository;
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
-    @Override
     @Transactional
     public void confirm(UUID orderId, UUID memberId) {
         Order order = orderRepository.findByOrderIdAndBuyerId(orderId, memberId)
@@ -45,7 +43,6 @@ public class OrderConfirmService implements OrderConfirmUseCase {
         log.info("구매 확정 완료. orderId={}", orderId);
     }
 
-    @Override
     @Transactional
     public void confirmItem(UUID orderId, UUID orderItemId, UUID memberId) {
         Order order = orderRepository.findByOrderIdAndBuyerId(orderId, memberId)

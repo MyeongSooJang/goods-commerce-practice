@@ -1,6 +1,5 @@
 package com.goods.cart.cart.application.service;
 
-import com.goods.cart.cart.application.usecase.CartDeleteUseCase;
 import com.goods.cart.cart.domain.entity.Cart;
 import com.goods.cart.cart.domain.repository.CartRepository;
 import com.goods.cart.cart.presentation.dto.request.DeleteCartItemsRequest;
@@ -16,23 +15,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class CartDeleteService implements CartDeleteUseCase {
+public class CartDeleteService {
 
     private final CartRepository cartRepository;
 
-    @Override
     public CartResponse deleteCartItems(UUID memberId, DeleteCartItemsRequest request) {
         cartRepository.deleteAllByMemberIdAndCartIdIn(memberId, request.getCartIds());
 
         return getCartResponse(memberId);
     }
 
-    @Override
     public void clearCart(UUID memberId) {
         cartRepository.deleteAllByMemberId(memberId);
     }
 
-    @Override
     public void deleteOrderedItems(UUID memberId, List<UUID> productIds) {
         cartRepository.deleteByMemberIdAndProductIdIn(memberId, productIds);
     }

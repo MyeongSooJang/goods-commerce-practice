@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductUpdateUseCase;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
@@ -23,13 +22,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProductUpdateService implements ProductUpdateUseCase {
+public class ProductUpdateService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final ProductOutboxEventService productOutboxEventService;
 
-    @Override
     public ProductResponse updateProduct(String sellerId, String productId, ProductUpdateRequest request) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
@@ -45,7 +43,6 @@ public class ProductUpdateService implements ProductUpdateUseCase {
         return ProductResponse.from(saved);
     }
 
-    @Override
     public ProductResponse increaseStock(String sellerId, String productId, Integer quantity) {
         Product product = findProductWithLock(productId);
         validateSellerAuthorization(product, sellerId);
@@ -54,7 +51,6 @@ public class ProductUpdateService implements ProductUpdateUseCase {
         return ProductResponse.from(saved);
     }
 
-    @Override
     public ProductResponse decreaseStock(String sellerId, String productId, Integer quantity) {
         Product product = findProductWithLock(productId);
         validateSellerAuthorization(product, sellerId);
@@ -63,7 +59,6 @@ public class ProductUpdateService implements ProductUpdateUseCase {
         return ProductResponse.from(saved);
     }
 
-    @Override
     public ProductResponse updateStatus(String sellerId, String productId, ProductStatus status) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
@@ -73,7 +68,6 @@ public class ProductUpdateService implements ProductUpdateUseCase {
         return ProductResponse.from(saved);
     }
 
-    @Override
     public ProductResponse restoreProduct(String sellerId, String productId) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
@@ -83,7 +77,6 @@ public class ProductUpdateService implements ProductUpdateUseCase {
         return ProductResponse.from(saved);
     }
 
-    @Override
     public List<ProductAvailabilityResponse> deductStock(List<ProductCheckRequest> productRequests) {
         return productRequests.stream()
                 .map(this::validateAndDeductStock)

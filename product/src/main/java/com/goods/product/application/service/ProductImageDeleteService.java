@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.ProductImageDeleteUseCase;
 import com.goods.product.common.exception.ImageNotOwnedByProductException;
 import com.goods.product.common.exception.ProductImageNotFoundException;
 import com.goods.product.common.exception.ProductNotFoundException;
@@ -21,14 +20,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class ProductImageDeleteService implements ProductImageDeleteUseCase {
+public class ProductImageDeleteService {
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final ProductOutboxEventService productOutboxEventService;
 
-    @Override
+    /**
+     * 상품 이미지 삭제
+     * 썸네일 이미지 삭제 시 남은 이미지 중 첫 번째를 썸네일로 자동 지정
+     *
+     * @param productId 상품 ID
+     * @param imageId   이미지 ID
+     */
     public void deleteImage(UUID productId, UUID imageId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(ProductNotFoundException::new);

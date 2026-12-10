@@ -1,6 +1,5 @@
 package com.goods.product.application.service;
 
-import com.goods.product.application.usecase.CategoryDeleteUseCase;
 import com.goods.product.common.exception.CategoryHasChildrenException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.repository.CategoryRepository;
@@ -12,11 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 @Transactional
-public class CategoryDeleteService implements CategoryDeleteUseCase {
+public class CategoryDeleteService {
 
     private final CategoryRepository categoryRepository;
 
-    @Override
     public void deleteCategory(UUID categoryId) {
         if (categoryRepository.hasChildren(categoryId)) {
             throw new CategoryHasChildrenException();

@@ -1,6 +1,5 @@
 package com.goods.cart.cart.application.service;
 
-import com.goods.cart.cart.application.usecase.CartSearchUseCase;
 import com.goods.cart.cart.domain.entity.Cart;
 import com.goods.cart.cart.domain.repository.CartRepository;
 import com.goods.cart.cart.presentation.dto.response.CartItemResponse;
@@ -15,11 +14,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class CartSearchService implements CartSearchUseCase {
+public class CartSearchService {
 
     private final CartRepository cartRepository;
 
-    @Override
     public CartResponse findCart(UUID memberId) {
         List<Cart> cartItems = cartRepository.findAllByMemberId(memberId);
 

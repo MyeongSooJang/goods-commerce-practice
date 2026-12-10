@@ -1,8 +1,8 @@
 package com.goods.settlement.infrastructure.scheduler;
 
 import com.goods.settlement.application.dto.MonthlySettlementAggregateResult;
-import com.goods.settlement.application.usecase.MonthlySettlementUseCase;
-import com.goods.settlement.application.usecase.SettlementPayoutUseCase;
+import com.goods.settlement.application.service.MonthlySettlementService;
+import com.goods.settlement.application.service.SettlementPayoutService;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import lombok.extern.slf4j.Slf4j;
@@ -17,12 +17,12 @@ import org.springframework.stereotype.Component;
 public class MonthlySettlementAggregationScheduler {
     private static final ZoneId KOREA_ZONE_ID = ZoneId.of("Asia/Seoul");
 
-    private final MonthlySettlementUseCase monthlySettlementService;
-    private final SettlementPayoutUseCase settlementPayoutService;
+    private final MonthlySettlementService monthlySettlementService;
+    private final SettlementPayoutService settlementPayoutService;
 
     public MonthlySettlementAggregationScheduler(
-            MonthlySettlementUseCase monthlySettlementService,
-            SettlementPayoutUseCase settlementPayoutService
+            MonthlySettlementService monthlySettlementService,
+            SettlementPayoutService settlementPayoutService
     ) {
         this.monthlySettlementService = monthlySettlementService;
         this.settlementPayoutService = settlementPayoutService;

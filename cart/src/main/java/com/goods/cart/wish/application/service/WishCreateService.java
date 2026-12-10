@@ -1,6 +1,5 @@
 package com.goods.cart.wish.application.service;
 
-import com.goods.cart.wish.application.usecase.WishCreateUseCase;
 import com.goods.cart.wish.domain.entity.Wish;
 import com.goods.cart.wish.domain.repository.WishRepository;
 import com.goods.cart.wish.presentation.dto.response.WishToggleResponse;
@@ -12,11 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 @RequiredArgsConstructor
-public class WishCreateService implements WishCreateUseCase {
+public class WishCreateService {
 
     private final WishRepository wishRepository;
 
-    @Override
     public WishToggleResponse toggleWish(UUID memberId, UUID productId) {
         if (wishRepository.existsByMemberIdAndProductId(memberId, productId)) {
             wishRepository.deleteByMemberIdAndProductId(memberId, productId);

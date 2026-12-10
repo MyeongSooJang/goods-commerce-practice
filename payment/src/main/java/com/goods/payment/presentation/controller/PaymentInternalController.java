@@ -3,7 +3,7 @@ package com.goods.payment.presentation.controller;
 import com.goods.payment.application.dto.PagedResult;
 import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
 import com.goods.payment.application.dto.WithdrawListItemResult;
-import com.goods.payment.application.usecase.PaymentSearchUseCase;
+import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.presentation.dto.response.ApiResponse;
 import com.goods.payment.presentation.dto.response.PaymentSellerWithdrawalSummaryResponse;
@@ -18,10 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/internal/payments")
 public class PaymentInternalController {
 
-    private final PaymentSearchUseCase paymentSearchUseCase;
+    private final PaymentSearchService paymentSearchService;
 
-    public PaymentInternalController(PaymentSearchUseCase paymentSearchUseCase) {
-        this.paymentSearchUseCase = paymentSearchUseCase;
+    public PaymentInternalController(PaymentSearchService paymentSearchService) {
+        this.paymentSearchService = paymentSearchService;
     }
 
     @GetMapping("/sellers/{sellerId}/withdrawal-summary")
@@ -29,9 +29,9 @@ public class PaymentInternalController {
             @PathVariable UUID sellerId
     ) {
         PagedResult<PendingSellerIncomeItemResult> pendingIncomes =
-                paymentSearchUseCase.findAllPendingSellerIncomes(sellerId, 0, 1);
+                paymentSearchService.findAllPendingSellerIncomes(sellerId, 0, 1);
         PagedResult<WithdrawListItemResult> withdrawRequests =
-                paymentSearchUseCase.findAllWithdrawRequests(sellerId, 0, 20);
+                paymentSearchService.findAllWithdrawRequests(sellerId, 0, 20);
 
         boolean hasPendingWithdrawRequest = withdrawRequests.items().stream()
                 .map(WithdrawListItemResult::status)

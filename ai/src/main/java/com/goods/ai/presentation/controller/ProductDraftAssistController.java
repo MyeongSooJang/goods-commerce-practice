@@ -1,6 +1,6 @@
 package com.goods.ai.presentation.controller;
 
-import com.goods.ai.application.usecase.ProductDraftAssistUseCase;
+import com.goods.ai.application.service.ProductDraftAssistService;
 import com.goods.ai.common.exception.ProductDraftAssistInputFieldInvalidException;
 import com.goods.ai.presentation.dto.request.ProductDraftAssistRequest;
 import com.goods.ai.presentation.dto.response.ApiResponse;
@@ -30,7 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(name = "AI Product Draft Assist", description = "이미지 기반 상품 등록 보조 API")
 public class ProductDraftAssistController {
 
-    private final ProductDraftAssistUseCase productDraftAssistUseCase;
+    private final ProductDraftAssistService productDraftAssistService;
     private final ObjectMapper objectMapper;
 
     @PostMapping(
@@ -155,7 +155,7 @@ public class ProductDraftAssistController {
     ) {
         ProductDraftAssistRequest request = parseRequest(requestJson);
         ProductDraftAssistResponse response = ProductDraftAssistResponse.from(
-                productDraftAssistUseCase.createProductDraft(request.toCommand(images))
+                productDraftAssistService.createProductDraft(request.toCommand(images))
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }

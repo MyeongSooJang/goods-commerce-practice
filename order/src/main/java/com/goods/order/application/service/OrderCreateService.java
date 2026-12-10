@@ -4,7 +4,6 @@ import com.goods.order.application.port.dto.request.ProductStockDeductRequest;
 import com.goods.order.application.port.dto.response.ProductInfo;
 import com.goods.order.application.processor.PaymentProcessor;
 import com.goods.order.application.processor.ProductProcessor;
-import com.goods.order.application.usecase.OrderCreateUseCase;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
@@ -31,7 +30,7 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class OrderCreateService implements OrderCreateUseCase {
+public class OrderCreateService {
 
     private final OrderRepository orderRepository;
     private final ProductProcessor productProcessor;
@@ -43,7 +42,6 @@ public class OrderCreateService implements OrderCreateUseCase {
     private final OrderNumberGenerator orderNumberGenerator;
 
     @Transactional
-    @Override
     public OrderCreateResponse createByDeposit(UUID memberId, OrderCreateRequest request) {
         Order order = createOrder(memberId, request);
 
@@ -81,7 +79,6 @@ public class OrderCreateService implements OrderCreateUseCase {
     }
 
     @Transactional
-    @Override
     public OrderCreateResponse createByPg(UUID memberId, OrderCreateRequest request) {
         Order order = createOrder(memberId, request);
         return OrderCreateResponse.from(order);

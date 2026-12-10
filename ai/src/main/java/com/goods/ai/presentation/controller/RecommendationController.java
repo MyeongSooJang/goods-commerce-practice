@@ -1,6 +1,6 @@
 package com.goods.ai.presentation.controller;
 
-import com.goods.ai.application.usecase.RecommendationUseCase;
+import com.goods.ai.application.service.RecommendationService;
 import com.goods.ai.presentation.dto.response.ApiResponse;
 import com.goods.ai.presentation.dto.response.RecommendedProductResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "AI Recommendation", description = "연관 상품 추천 API")
 public class RecommendationController {
 
-    private final RecommendationUseCase recommendationUseCase;
+    private final RecommendationService recommendationService;
 
     @GetMapping("/products/{productId}")
     @Operation(
@@ -88,7 +88,7 @@ public class RecommendationController {
             )
             @PathVariable UUID productId
     ) {
-        List<RecommendedProductResponse> response = recommendationUseCase.recommend(productId)
+        List<RecommendedProductResponse> response = recommendationService.recommend(productId)
                 .stream()
                 .map(RecommendedProductResponse::from)
                 .toList();

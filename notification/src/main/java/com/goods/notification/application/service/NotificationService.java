@@ -1,7 +1,6 @@
 package com.goods.notification.application.service;
 
 import com.goods.notification.application.monitoring.NotificationMetricsRecorder;
-import com.goods.notification.application.usecase.NotificationUsecase;
 import com.goods.notification.common.exception.NotificationNotFoundException;
 import com.goods.notification.domain.entity.Notification;
 import com.goods.notification.domain.enumtype.NotificationChannel;
@@ -33,13 +32,12 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class NotificationService implements NotificationUsecase {
+public class NotificationService {
 
     private final NotificationJpaRepository notificationJpaRepository;
     private final NotificationPushService notificationPushService;
     private final NotificationMetricsRecorder notificationMetricsRecorder;
 
-    @Override
     public PagedResponse<NotificationResponse> getMyNotifications(UUID memberId, int page, int size) {
         var pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         var result = notificationJpaRepository.findAllByMemberIdOrderByCreatedAtDesc(memberId, pageable);
@@ -57,12 +55,10 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     public NotificationUnreadCountResponse getUnreadNotificationCount(UUID memberId) {
         return new NotificationUnreadCountResponse(notificationJpaRepository.countByMemberIdAndReadFalse(memberId));
     }
 
-    @Override
     @Transactional
     public NotificationResponse markAsRead(UUID memberId, UUID notificationId) {
         Notification notification = notificationJpaRepository.findById(notificationId)
@@ -78,7 +74,6 @@ public class NotificationService implements NotificationUsecase {
         return NotificationResponse.from(notification);
     }
 
-    @Override
     @Transactional
     public void createMemberSignedUpNotification(
             UUID eventId,
@@ -100,7 +95,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createSellerPromotedNotification(
             UUID eventId,
@@ -122,7 +116,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createAccountVerificationExpiredNotification(
             UUID eventId,
@@ -144,7 +137,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createAccountVerificationFailedNotification(
             UUID eventId,
@@ -166,7 +158,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createMemberOauthLinkedNotification(
             UUID eventId,
@@ -193,7 +184,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createOrderCreatedNotifications(
             UUID eventId,
@@ -236,7 +226,6 @@ public class NotificationService implements NotificationUsecase {
         }
     }
 
-    @Override
     @Transactional
     public void createOrderCanceledNotifications(
             UUID eventId,
@@ -280,7 +269,6 @@ public class NotificationService implements NotificationUsecase {
         }
     }
 
-    @Override
     @Transactional
     public void createAutoPurchaseConfirmedNotification(
             UUID eventId,
@@ -307,7 +295,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createOrderPaymentSucceededNotification(
             UUID eventId,
@@ -333,7 +320,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createOrderPaymentFailedNotification(
             UUID eventId,
@@ -364,7 +350,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createSellerSettlementPayoutSucceededNotification(
             UUID eventId,
@@ -395,7 +380,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createSellerSettlementPayoutFailedNotification(
             UUID eventId,
@@ -426,7 +410,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createAuctionOutbidNotification(
             UUID eventId,
@@ -453,7 +436,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createAuctionWonNotification(
             UUID eventId,
@@ -481,7 +463,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createAuctionClosedSoldNotification(
             UUID eventId,
@@ -509,7 +490,6 @@ public class NotificationService implements NotificationUsecase {
         );
     }
 
-    @Override
     @Transactional
     public void createAuctionClosedUnsoldNotification(
             UUID eventId,

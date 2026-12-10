@@ -1,8 +1,6 @@
 package com.goods.ai.application.service;
 
 import com.goods.ai.application.dto.RecommendedProductResult;
-import com.goods.ai.application.usecase.RecommendationUseCase;
-import com.goods.ai.application.usecase.UserRecommendationUseCase;
 import com.goods.ai.infrastructure.recommendation.UserRecommendationRedisRepository;
 import java.util.List;
 import java.util.UUID;
@@ -13,19 +11,17 @@ import org.springframework.stereotype.Service;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class UserRecommendationService implements UserRecommendationUseCase {
+public class UserRecommendationService {
 
-    private final RecommendationUseCase recommendationUseCase;
+    private final RecommendationService recommendationService;
     private final UserRecommendationRedisRepository userRecommendationRedisRepository;
 
-    @Override
     public void updateRecommendationsForUser(UUID memberId, UUID productId) {
-        List<RecommendedProductResult> results = recommendationUseCase.recommend(productId);
+        List<RecommendedProductResult> results = recommendationService.recommend(productId);
         userRecommendationRedisRepository.save(memberId, results);
         log.debug("사용자 추천 업데이트 완료 memberId={} productId={} count={}", memberId, productId, results.size());
     }
 
-    @Override
     public List<RecommendedProductResult> getRecommendationsForUser(UUID memberId) {
         return userRecommendationRedisRepository.findByMemberId(memberId);
     }

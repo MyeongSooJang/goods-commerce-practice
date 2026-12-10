@@ -1,7 +1,6 @@
 package com.goods.ai.application.service;
 
 import com.goods.ai.application.dto.RecommendedProductResult;
-import com.goods.ai.application.usecase.RecommendationUseCase;
 import com.goods.ai.common.exception.AiEmbeddingException;
 import com.goods.ai.domain.entity.ProductEmbedding;
 import com.goods.ai.domain.repository.ProductEmbeddingRepository;
@@ -27,12 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
         keyGenerator = "recommendationCacheKeyGenerator"
 )
 @Transactional(readOnly = true)
-public class RecommendationService implements RecommendationUseCase {
+public class RecommendationService {
 
     private final ProductEmbeddingRepository productEmbeddingRepository;
     private final RecommendationReranker recommendationReranker;
 
-    @Override
     @Cacheable(sync = true)
     public List<RecommendedProductResult> recommend(UUID productId) {
         if (productId == null) {

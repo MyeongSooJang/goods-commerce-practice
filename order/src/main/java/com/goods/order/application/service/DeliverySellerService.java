@@ -1,6 +1,5 @@
 package com.goods.order.application.service;
 
-import com.goods.order.application.usecase.DeliverySellerUseCase;
 import com.goods.order.domain.entity.CourierCompany;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.enumtype.DeliveryStatus;
@@ -24,13 +23,12 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-public class DeliverySellerService implements DeliverySellerUseCase {
+public class DeliverySellerService {
 
     private final DeliveryRepository deliveryRepository;
     private final CourierRepository courierRepository;
 
     @Transactional(readOnly = true)
-    @Override
     public Page<SellerDeliveryResponse> getDeliveries(
             UUID sellerId,
             DeliveryStatus status,
@@ -78,7 +76,6 @@ public class DeliverySellerService implements DeliverySellerUseCase {
     }
 
     @Transactional(readOnly = true)
-    @Override
     public DeliveryStatusCountResponse getStatusCounts(UUID sellerId) {
         Map<DeliveryStatus, Long> map = deliveryRepository.countByStatus(sellerId);
         return new DeliveryStatusCountResponse(
