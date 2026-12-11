@@ -152,7 +152,7 @@ public class PaymentSearchService {
                 createPageRequest(page, size, "requestedAt")
         );
 
-        return toPagedResult(withdrawRequestPage.map(this::toWithdrawListItemResult));
+        return toPagedResult(withdrawRequestPage.map(WithdrawListItemResult::new));
     }
 
     /**
@@ -256,19 +256,6 @@ public class PaymentSearchService {
                 escrowTransaction.getDescription(),
                 escrowTransaction.getOccurredAt(),
                 escrowTransaction.getCreatedAt()
-        );
-    }
-
-    private WithdrawListItemResult toWithdrawListItemResult(WithdrawRequest withdrawRequest) {
-        return new WithdrawListItemResult(
-                withdrawRequest.getWithdrawRequestId(),
-                withdrawRequest.getAmount().amount(),
-                withdrawRequest.getFee().amount(),
-                withdrawRequest.getActualAmount().amount(),
-                withdrawRequest.getMaskedBankAccount(),
-                withdrawRequest.getStatus(),
-                withdrawRequest.getRequestedAt(),
-                withdrawRequest.getProcessedAt()
         );
     }
 

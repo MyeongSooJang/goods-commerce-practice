@@ -80,7 +80,7 @@ public class WithdrawService {
         withdrawRequest.complete(timeProvider.now());
         withdrawRequestRepository.save(withdrawRequest);
 
-        return toWithdrawListItemResult(withdrawRequest);
+        return new WithdrawListItemResult(withdrawRequest);
     }
 
     /**
@@ -100,7 +100,7 @@ public class WithdrawService {
         withdrawRequestRepository.save(withdrawRequest);
         walletRepository.save(wallet);
         walletTransactionRepository.save(refundTransaction);
-        return toWithdrawListItemResult(withdrawRequest);
+        return new WithdrawListItemResult(withdrawRequest);
     }
 
     private void saveWithdrawal(Wallet wallet, WalletTransaction walletTransaction, WithdrawRequest withdrawRequest) {
@@ -135,16 +135,5 @@ public class WithdrawService {
                                   wallet.getBalance().amount(),
                                   withdrawRequest.getRequestedAt(),
                                   withdrawRequest.getProcessedAt());
-    }
-
-    private WithdrawListItemResult toWithdrawListItemResult(WithdrawRequest withdrawRequest) {
-        return new WithdrawListItemResult(withdrawRequest.getWithdrawRequestId(),
-                                          withdrawRequest.getAmount().amount(),
-                                          withdrawRequest.getFee().amount(),
-                                          withdrawRequest.getActualAmount().amount(),
-                                          withdrawRequest.getMaskedBankAccount(),
-                                          withdrawRequest.getStatus(),
-                                          withdrawRequest.getRequestedAt(),
-                                          withdrawRequest.getProcessedAt());
     }
 }
