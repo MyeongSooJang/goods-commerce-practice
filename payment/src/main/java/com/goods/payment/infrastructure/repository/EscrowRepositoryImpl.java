@@ -63,4 +63,9 @@ public class EscrowRepositoryImpl implements EscrowRepository {
     public Page<Escrow> findPendingBySellerMemberId(UUID sellerMemberId, Pageable pageable) {
         return escrowJpaRepository.findBySellerMemberIdAndEscrowStatus(sellerMemberId, EscrowStatus.HELD, pageable);
     }
+
+    @Override
+    public boolean existsPendingBySellerMemberId(UUID sellerMemberId) {
+        return escrowJpaRepository.existsBySellerMemberIdAndEscrowStatus(sellerMemberId, EscrowStatus.HELD);
+    }
 }

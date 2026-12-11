@@ -1,11 +1,19 @@
 package com.goods.payment.application.dto;
 
-import java.util.UUID;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
+/**
+ * 출금 요청 입력이다. Controller가 요청 본문으로 그대로 받는다. 요청한 회원은 인증 정보에서 따로 받는다.
+ */
 public record WithdrawCommand(
-        UUID memberId,
-        long amount,
+        @NotNull(message = "금액은 필수입니다.")
+        @Positive(message = "금액은 0보다 커야 합니다.")
+        Long amount,
+        @NotBlank(message = "계좌번호는 필수입니다.")
         String bankAccount,
+        @NotBlank(message = "예금주는 필수입니다.")
         String accountHolder
 ) {
 }

@@ -1,26 +1,25 @@
 package com.goods.payment.domain.enumtype;
 
 public enum WalletTransactionType {
-    CHARGE(Direction.IN, "wallet charge"),
-    PURCHASE(Direction.OUT, "order purchase"),
-    AUCTION_DEPOSIT_HOLD(Direction.OUT, "auction deposit hold"),
-    AUCTION_DEPOSIT_REFUND(Direction.IN, "auction deposit refund"),
-    WITHDRAWAL(Direction.OUT, "wallet withdraw"),
-    SETTLEMENT(Direction.IN, "정산 지급"),
-    REFUND(Direction.IN, "order refund");
+    CHARGE(BalanceDirection.INCREASE, "지갑 충전"),
+    PURCHASE(BalanceDirection.DECREASE, "주문 결제"),
+    AUCTION_DEPOSIT_HOLD(BalanceDirection.DECREASE, "경매 보증금 예치"),
+    AUCTION_DEPOSIT_REFUND(BalanceDirection.INCREASE, "경매 보증금 환불"),
+    WITHDRAWAL(BalanceDirection.DECREASE, "출금"),
+    WITHDRAWAL_REFUND(BalanceDirection.INCREASE, "출금 실패 환불"),
+    SETTLEMENT(BalanceDirection.INCREASE, "정산 지급"),
+    REFUND(BalanceDirection.INCREASE, "주문 환불");
 
-    private enum Direction { IN, OUT }
-
-    private final Direction direction;
+    private final BalanceDirection direction;
     private final String description;
 
-    WalletTransactionType(Direction direction, String description) {
+    WalletTransactionType(BalanceDirection direction, String description) {
         this.direction = direction;
         this.description = description;
     }
 
     public boolean increasesBalance() {
-        return direction == Direction.IN;
+        return direction == BalanceDirection.INCREASE;
     }
 
     public String description() {

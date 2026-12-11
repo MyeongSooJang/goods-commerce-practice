@@ -4,16 +4,14 @@ import com.goods.payment.application.dto.OrderPaymentValidationCommand;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationGateway;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
+@RequiredArgsConstructor
 public class OrderPaymentValidationService {
 
     private final OrderPaymentValidationGateway orderPaymentValidationGateway;
-
-    public OrderPaymentValidationService(OrderPaymentValidationGateway orderPaymentValidationGateway) {
-        this.orderPaymentValidationGateway = orderPaymentValidationGateway;
-    }
 
     public OrderPaymentValidationData validateOrderPayment(OrderPaymentValidationCommand command) {
         validateCommand(command);

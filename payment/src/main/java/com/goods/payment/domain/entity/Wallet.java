@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.MoneyConverter;
@@ -150,6 +151,23 @@ public class Wallet {
                                           withdrawnAt);
     }
 
+    /**
+     * 송금에 실패한 출금액을 지갑으로 되돌린다.
+     */
+    public WalletTransaction refundWithdrawal(UUID transactionId,
+                                              Money amount,
+                                              UUID withdrawRequestId,
+                                              LocalDateTime refundedAt)
+    {
+        increaseBalance(amount, refundedAt);
+        return WalletTransaction.refundWithdrawal(transactionId,
+                                                  id,
+                                                  amount,
+                                                  balance,
+                                                  withdrawRequestId,
+                                                  refundedAt);
+    }
+
     public boolean canCover(Money amount, Money pendingRefund) {
         return balance.plus(pendingRefund).isEnough(amount);
     }
@@ -175,7 +193,7 @@ public class Wallet {
 
     private void validateSufficientBalance(Money amount) {
         if (!balance.isEnough(amount)) {
-            throw new IllegalArgumentException("잔액이 부족합니다.");
+            throw new InsufficientWalletBalanceException();
         }
     }
 }

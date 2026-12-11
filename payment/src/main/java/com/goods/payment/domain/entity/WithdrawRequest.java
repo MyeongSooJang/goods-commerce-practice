@@ -2,6 +2,7 @@ package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.domain.model.MoneyConverter;
 import com.goods.payment.domain.model.WithdrawPolicy;
 import jakarta.persistence.Column;
@@ -62,9 +63,6 @@ public class WithdrawRequest {
     @Column(name = "failure_reason")
     private String failureReason;
 
-    @Column(name = "wallet_transaction_id")
-    private UUID walletTransactionId;
-
     @Column(name = "requested_at", nullable = false, updatable = false)
     private LocalDateTime requestedAt;
 
@@ -89,7 +87,6 @@ public class WithdrawRequest {
             String maskedBankAccount,
             WithdrawStatus status,
             String failureReason,
-            UUID walletTransactionId,
             LocalDateTime requestedAt,
             LocalDateTime processedAt,
             LocalDateTime createdAt,
@@ -106,24 +103,21 @@ public class WithdrawRequest {
         this.maskedBankAccount = Objects.requireNonNull(maskedBankAccount);
         this.status = Objects.requireNonNull(status);
         this.failureReason = failureReason;
-        this.walletTransactionId = walletTransactionId;
         this.requestedAt = Objects.requireNonNull(requestedAt);
         this.processedAt = processedAt;
         this.createdAt = Objects.requireNonNull(createdAt);
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    public static WithdrawRequest request(UUID withdrawRequestId,
-                                          UUID memberId,
-                                          UUID walletId,
-                                          Money amount,
-                                          String encryptedBankAccount,
-                                          String encryptedAccountHolder,
-                                          String maskedBankAccount,
-                                          LocalDateTime requestedAt)
+    public static WithdrawRequest create(UUID withdrawRequestId,
+                                         UUID memberId,
+                                         UUID walletId,
+                                         Money amount,
+                                         ProtectedBankAccount bankAccount,
+                                         LocalDateTime requestedAt)
     {
         WithdrawPolicy.validateAmount(amount);
-        Money fee = WithdrawPolicy.calculateFee(amount);
+        Money fee = WithdrawPolicy.calculateFee();
         Money actualAmount = amount.minus(fee);
         return new WithdrawRequest(withdrawRequestId,
                                    memberId,
@@ -131,11 +125,10 @@ public class WithdrawRequest {
                                    amount,
                                    fee,
                                    actualAmount,
-                                   encryptedBankAccount,
-                                   encryptedAccountHolder,
-                                   maskedBankAccount,
-                                   WithdrawStatus.REQUESTED,
-                                   null,
+                                   bankAccount.encryptedBankAccount(),
+                                   bankAccount.encryptedAccountHolder(),
+                                   bankAccount.maskedBankAccount(),
+                                   WithdrawStatus.PROCESSING,
                                    null,
                                    requestedAt,
                                    null,
@@ -143,18 +136,26 @@ public class WithdrawRequest {
                                    requestedAt);
     }
 
-    public void awaitTransfer(UUID walletTransactionId, LocalDateTime processingAt) {
-        validateStatus(WithdrawStatus.REQUESTED);
-        this.walletTransactionId = Objects.requireNonNull(walletTransactionId);
-        this.status = WithdrawStatus.PROCESSING;
-        this.updatedAt = Objects.requireNonNull(processingAt);
-    }
-
     public void complete(LocalDateTime processedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
         this.status = WithdrawStatus.COMPLETED;
         this.processedAt = Objects.requireNonNull(processedAt);
         this.updatedAt = processedAt;
+    }
+
+    public void fail(String failureReason, LocalDateTime failedAt) {
+        validateStatus(WithdrawStatus.PROCESSING);
+        validateFailureReason(failureReason);
+        this.status = WithdrawStatus.FAILED;
+        this.failureReason = failureReason;
+        this.processedAt = Objects.requireNonNull(failedAt);
+        this.updatedAt = failedAt;
+    }
+
+    private void validateFailureReason(String failureReason) {
+        if (failureReason == null || failureReason.isBlank()) {
+            throw new IllegalArgumentException("출금 실패 사유는 필수입니다.");
+        }
     }
 
     private void validateStatus(WithdrawStatus expected) {

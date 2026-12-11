@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.application.dto.OrderPaymentCommand;
 import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
@@ -239,7 +240,7 @@ class OrderPaymentServiceTest {
             given(timeProvider.now()).willReturn(now);
 
             assertThatThrownBy(() -> orderPaymentService.payOrder(command))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(InsufficientWalletBalanceException.class);
 
             verify(walletRepository, never()).save(any());
             verify(walletTransactionRepository, never()).save(any());

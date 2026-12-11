@@ -26,11 +26,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class CardPaymentConfirmService {
 
     private static final String CARD_METHOD = "카드";
@@ -45,28 +47,6 @@ public class CardPaymentConfirmService {
     private final CardConfirmResultEventPublisher cardConfirmResultEventPublisher;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-
-    public CardPaymentConfirmService(
-            CardTransactionRepository cardTransactionRepository,
-            EscrowRepository escrowRepository,
-            OrderPaymentRepository orderPaymentRepository,
-            OrderPaymentAllocationRepository orderPaymentAllocationRepository,
-            TossPaymentGateway tossPaymentGateway,
-            OrderPaymentValidationService orderPaymentValidationService,
-            CardConfirmResultEventPublisher cardConfirmResultEventPublisher,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider
-    ) {
-        this.cardTransactionRepository = cardTransactionRepository;
-        this.escrowRepository = escrowRepository;
-        this.orderPaymentRepository = orderPaymentRepository;
-        this.orderPaymentAllocationRepository = orderPaymentAllocationRepository;
-        this.tossPaymentGateway = tossPaymentGateway;
-        this.orderPaymentValidationService = orderPaymentValidationService;
-        this.cardConfirmResultEventPublisher = cardConfirmResultEventPublisher;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-    }
 
     public CardPaymentConfirmResult confirmCardPayment(CardPaymentConfirmCommand command) {
         try {

@@ -1,7 +1,9 @@
 package com.goods.payment.infrastructure.repository;
 
 import com.goods.payment.domain.entity.WithdrawRequest;
+import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,5 +26,15 @@ public class WithdrawRequestRepositoryImpl implements WithdrawRequestRepository 
     @Override
     public Page<WithdrawRequest> findByMemberId(UUID memberId, Pageable pageable) {
         return withdrawRequestJpaRepository.findByMemberId(memberId, pageable);
+    }
+
+    @Override
+    public Optional<WithdrawRequest> findByIdForUpdate(UUID withdrawRequestId) {
+        return withdrawRequestJpaRepository.findByIdForUpdate(withdrawRequestId);
+    }
+
+    @Override
+    public boolean existsProcessingByMemberId(UUID memberId) {
+        return withdrawRequestJpaRepository.existsByMemberIdAndStatus(memberId, WithdrawStatus.PROCESSING);
     }
 }

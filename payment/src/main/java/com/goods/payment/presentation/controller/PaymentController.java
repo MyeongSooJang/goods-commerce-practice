@@ -30,7 +30,6 @@ import com.goods.payment.presentation.dto.request.ChargeCreateRequest;
 import com.goods.payment.presentation.dto.request.AuctionFeeVerificationRequest;
 import com.goods.payment.presentation.dto.request.PaymentCancellationRequest;
 import com.goods.payment.presentation.dto.request.SellerRefundConfirmRequest;
-import com.goods.payment.presentation.dto.request.WithdrawCreateRequest;
 import com.goods.payment.presentation.dto.response.ApiResponse;
 import com.goods.payment.presentation.dto.response.AuctionFeeVerificationResponse;
 import com.goods.payment.presentation.dto.response.CardPaymentConfirmResponse;
@@ -382,16 +381,11 @@ public class PaymentController {
     @Operation(summary = "예치금 출금 요청")
     public ResponseEntity<ApiResponse<WithdrawResponse>> withdraw(
             @CurrentMember AuthenticatedMember authenticatedMember,
-            @Valid @RequestBody WithdrawCreateRequest request
+            @Valid @RequestBody WithdrawCommand command
     ) {
-        WithdrawResponse response = WithdrawResponse.from(withdrawService.withdraw(
-                new WithdrawCommand(
-                        authenticatedMember.memberId(),
-                        request.amount(),
-                        request.bankAccount(),
-                        request.accountHolder()
-                )
-        ));
+        WithdrawResponse response = WithdrawResponse.from(
+                withdrawService.withdraw(authenticatedMember.memberId(), command)
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(response));
     }
 }

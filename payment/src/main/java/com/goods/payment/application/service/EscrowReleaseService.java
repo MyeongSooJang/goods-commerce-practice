@@ -15,6 +15,7 @@ import com.goods.payment.application.port.PaymentEventPort;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * escrow 해제 유스케이스를 담당한다.
  * 구매확정 이후 seller별 escrow들을 RELEASED로 전환하고 정산 후보 이벤트를 발행한다.
  */
+@RequiredArgsConstructor
 public class EscrowReleaseService {
 
     private final EscrowRepository escrowRepository;
@@ -31,20 +33,6 @@ public class EscrowReleaseService {
     private final IdentifierGenerator identifierGenerator;
     private final PaymentEventPort paymentEventPort;
     private final TimeProvider timeProvider;
-
-    public EscrowReleaseService(
-            EscrowRepository escrowRepository,
-            EscrowTransactionRepository escrowTransactionRepository,
-            IdentifierGenerator identifierGenerator,
-            PaymentEventPort paymentEventPort,
-            TimeProvider timeProvider
-    ) {
-        this.escrowRepository = escrowRepository;
-        this.escrowTransactionRepository = escrowTransactionRepository;
-        this.identifierGenerator = identifierGenerator;
-        this.paymentEventPort = paymentEventPort;
-        this.timeProvider = timeProvider;
-    }
 
     /**
      * orderId와 sellerMemberId에 해당하는 escrow들을 해제하고 후속 이벤트를 발행한다.

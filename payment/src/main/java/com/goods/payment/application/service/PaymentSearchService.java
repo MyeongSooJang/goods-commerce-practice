@@ -7,6 +7,7 @@ import com.goods.payment.application.dto.EscrowTransactionItemResult;
 import com.goods.payment.application.dto.OrderPaymentDetailResult;
 import com.goods.payment.application.dto.PagedResult;
 import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
+import com.goods.payment.application.dto.SellerWithdrawalSummaryResult;
 import com.goods.payment.application.dto.WalletSummaryResult;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
 import com.goods.payment.application.dto.WithdrawListItemResult;
@@ -29,6 +30,7 @@ import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -42,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class PaymentSearchService {
 
     private static final int MAX_PAGE_SIZE = 100;
@@ -53,24 +56,6 @@ public class PaymentSearchService {
     private final EscrowTransactionRepository escrowTransactionRepository;
     private final WithdrawRequestRepository withdrawRequestRepository;
     private final OrderPaymentRepository orderPaymentRepository;
-
-    public PaymentSearchService(
-            WalletRepository walletRepository,
-            ChargeRepository chargeRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            EscrowRepository escrowRepository,
-            EscrowTransactionRepository escrowTransactionRepository,
-            WithdrawRequestRepository withdrawRequestRepository,
-            OrderPaymentRepository orderPaymentRepository
-    ) {
-        this.walletRepository = walletRepository;
-        this.chargeRepository = chargeRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.escrowRepository = escrowRepository;
-        this.escrowTransactionRepository = escrowTransactionRepository;
-        this.withdrawRequestRepository = withdrawRequestRepository;
-        this.orderPaymentRepository = orderPaymentRepository;
-    }
 
     /**
      * 회원의 wallet 요약 정보를 조회한다.
@@ -151,7 +136,15 @@ public class PaymentSearchService {
                 createPageRequest(page, size, "requestedAt")
         );
 
-        return toPagedResult(withdrawRequestPage.map(this::toWithdrawListItemResult));
+        return toPagedResult(withdrawRequestPage.map(WithdrawListItemResult::new));
+    }
+
+    /**
+     * 판매자에게 정산 대기 금액(보관 중 에스크로)이나 처리 중인 출금이 있는지 조회한다. 회원 탈퇴 검사에 쓰인다.
+     */
+    public SellerWithdrawalSummaryResult findSellerWithdrawalSummary(UUID sellerId) {
+        return new SellerWithdrawalSummaryResult(escrowRepository.existsPendingBySellerMemberId(sellerId),
+                                                 withdrawRequestRepository.existsProcessingByMemberId(sellerId));
     }
 
     public OrderPaymentDetailResult findOrderPaymentByOrderId(UUID memberId, UUID orderId) {
@@ -247,19 +240,6 @@ public class PaymentSearchService {
                 escrowTransaction.getDescription(),
                 escrowTransaction.getOccurredAt(),
                 escrowTransaction.getCreatedAt()
-        );
-    }
-
-    private WithdrawListItemResult toWithdrawListItemResult(WithdrawRequest withdrawRequest) {
-        return new WithdrawListItemResult(
-                withdrawRequest.getWithdrawRequestId(),
-                withdrawRequest.getAmount().amount(),
-                withdrawRequest.getFee().amount(),
-                withdrawRequest.getActualAmount().amount(),
-                withdrawRequest.getMaskedBankAccount(),
-                withdrawRequest.getStatus(),
-                withdrawRequest.getRequestedAt(),
-                withdrawRequest.getProcessedAt()
         );
     }
 

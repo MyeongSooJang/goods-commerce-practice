@@ -7,8 +7,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.WithdrawAmountBelowMinimumException;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class WithdrawPolicyTest {
 
@@ -26,9 +24,8 @@ class WithdrawPolicyTest {
                 .isEqualTo(ErrorCode.WITHDRAW_AMOUNT_BELOW_MINIMUM);
     }
 
-    @ParameterizedTest
-    @ValueSource(longs = {5_000L, 1_000_000L})
-    void 출금_수수료는_금액과_관계없이_1000원이다(long amount) {
-        assertThat(WithdrawPolicy.calculateFee(new Money(amount))).isEqualTo(new Money(1_000L));
+    @Test
+    void 출금_수수료는_1000원이다() {
+        assertThat(WithdrawPolicy.calculateFee()).isEqualTo(new Money(1_000L));
     }
 }

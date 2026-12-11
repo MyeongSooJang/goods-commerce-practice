@@ -20,7 +20,6 @@ public enum ErrorCode {
     AUCTION_BID_FEE_HIGHEST_FEE_INVALID(HttpStatus.BAD_REQUEST, "경매 입찰 수수료 요청의 최고 입찰자 보증금이 올바르지 않습니다."),
     INVALID_CARD_PAYMENT_REQUEST(HttpStatus.BAD_REQUEST, "카드 결제 요청이 올바르지 않습니다."),
     INVALID_ORDER_PAYMENT_REQUEST(HttpStatus.BAD_REQUEST, "주문 결제 요청이 올바르지 않습니다."),
-    INVALID_WITHDRAW_REQUEST(HttpStatus.BAD_REQUEST, "출금 요청이 올바르지 않습니다."),
     INVALID_WITHDRAW_ACCOUNT(HttpStatus.BAD_REQUEST, "출금 계좌 정보가 올바르지 않습니다."),
     WITHDRAW_AMOUNT_BELOW_MINIMUM(HttpStatus.BAD_REQUEST, "최소 출금 금액보다 적은 금액은 출금할 수 없습니다."),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
@@ -29,6 +28,7 @@ public enum ErrorCode {
     ORDER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "주문 결제 정보를 찾을 수 없습니다."),
     ESCROW_NOT_FOUND(HttpStatus.NOT_FOUND, "에스크로 정보를 찾을 수 없습니다."),
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "지갑 정보를 찾을 수 없습니다."),
+    WITHDRAW_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "출금 요청을 찾을 수 없습니다."),
 
     INSUFFICIENT_WALLET_BALANCE(HttpStatus.CONFLICT, "예치금 잔액이 부족합니다."),
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),
