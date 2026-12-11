@@ -108,6 +108,11 @@ spring:
               predicates:
                 - Path=/api/payments/**
 
+            - id: payment-admin-service
+              uri: http://payment:8082
+              predicates:
+                - Path=/api/admin/payments/**
+
             - id: settlement-service
               uri: http://settlement:8085
               predicates:
@@ -319,6 +324,9 @@ gateway:
         allowed-roles: [ADMIN]
       - methods: [POST]
         pattern: /api/admin/products/**
+        allowed-roles: [ADMIN]
+      - methods: [POST]
+        pattern: /api/admin/payments/**
         allowed-roles: [ADMIN]
       - methods: [GET, PATCH]
         pattern: /api/admin/member-reports/**
