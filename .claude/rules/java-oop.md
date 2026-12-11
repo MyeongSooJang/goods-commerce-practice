@@ -23,6 +23,9 @@ paths:
 - 판단 뒤에 상태 변경이 이어지면 둘을 한 도메인 메서드로 합친다. Service에 `canX()` 다음 `changeX()`를 잇지 않는다 — 도메인 메서드 안에서 검사하고 바꾼다.
 - DB·외부 시스템을 봐야만 알 수 있는 사실(중복 여부, 다른 서비스 응답)은 Service가 조회해 **결과만** 도메인 메서드 인자로 넘긴다. 판단은 도메인이 한다.
 - 행동이 없는 단순 조회·CRUD에는 억지로 적용하지 않는다. 응답 DTO 변환용 getter는 둔다.
+- 원인 객체를 먼저 만들어 규칙을 검증한 뒤 돈·상태를 바꾼다. 예: `WithdrawRequest.create(...)`(최소 금액·수수료) → `wallet.withdraw(...)`. 규칙에 어긋난 요청은 지갑을 건드리기 전에 거절된다.
+- "있는지"는 목록을 가져와 메모리에서 세지 말고 `exists` 조회로 판단한다. 페이지 크기로 잘린 목록으로 판단하면 범위 밖 데이터를 놓친다.
+- Controller에는 판단을 두지 않는다. 여러 조회를 조합한 판단도 Service 메서드로 옮긴다.
 
 ## Service의 입력과 출력
 
@@ -41,6 +44,10 @@ paths:
 - 컬렉션은 수정 불가능하게만 노출하고, 변경은 애그리거트 루트의 `addX`/`removeX`에서 규칙을 검증한 뒤 한다.
 - 연쇄 접근(`order.getItems().get(0).getProduct()`) 대신 의도 메서드를 둔다.
 - 규칙은 한 곳에만 둔다. 같은 판단이 이미 엔티티나 enum에 있으면 재사용한다 (`OrderItem.canCancel()`, `Product.validateSeller()`).
+- 생성 직후 같은 트랜잭션에서 바로 바뀌는 상태를 두지 않는다. 처음 저장되는 상태로 만든다 (출금 요청은 `REQUESTED` 없이 `PROCESSING`으로 생성).
+- 두 엔티티의 연결은 한 방향으로 둔다. 결과(원장, 이력)가 원인을 참조하고, 원인이 결과의 ID를 되받아 저장하지 않는다 (`wallet_transaction.reference_id` → 출금 요청).
+- 형식 규칙이 있는 값(금액, 계좌번호 등)은 record 값 객체의 compact constructor에서 정규화·검증한다 (payment의 `Money`, `BankAccount`). 금액 값 객체는 `common`으로 올리지 않고 모듈마다 두며, 그 모듈을 리팩터링할 때 도입한다. DB 매핑은 `AttributeConverter`. 서비스 사이 메시지·DTO의 금액은 숫자 타입으로 둔다.
+- 클래스·enum·record 안에 다른 타입을 선언하지 않는다. 필요한 타입은 최상위 파일로 만든다.
 
 ## 예외
 
@@ -49,6 +56,7 @@ paths:
 ## 시간
 
 - 도메인 메서드 안에서 `LocalDateTime.now()`를 호출하지 않는다. 현재 시각은 인자로 받는다 (`Auction.extendTimeIfNearEnd(now)`, `EmailVerification.isExpiredAt(now)`). 테스트에서 시간을 고정할 수 있어야 하기 때문이다.
+- Service 메서드에서 현재 시각은 한 번만 읽어 변수에 담고, 같은 사건(요청 생성, 원장, 상태 변경)에 같은 값을 넘긴다. `timeProvider.now()`를 여러 번 부르면 한 사건의 시각이 어긋난다.
 
 ## 분기와 상속
 
@@ -57,7 +65,7 @@ paths:
 
 ## 의존성
 
-- 협력 객체는 내부 `new` 대신 생성자 주입한다.
+- 협력 객체는 내부 `new` 대신 생성자 주입한다. Service 생성자는 직접 쓰지 않고 `@RequiredArgsConstructor`로 만든다 (`private final` 필드만 주입).
 - 도메인의 JPA 어노테이션과 `domain/repository`의 `JpaRepository` 상속은 이 프로젝트 관례로 허용한다. 저장소를 위해 별도 Port를 만들지 않는다.
 - DB 외에 **바깥으로 나가는 의존성**(Kafka 발행, Redis, 다른 서비스 HTTP 호출, S3, 외부 API)은 `application/port`에 `~Port` 인터페이스를 두고 `infrastructure`가 구현한다 (order의 `ProductPort` ← `ProductClientAdapter`). Service는 Port만 안다. 다른 서비스와 연결하는 방식이 바뀌어도(HTTP → 같은 프로세스 호출) 어댑터만 바뀌고 Service는 그대로다.
 - Port 메서드의 인자·반환 타입은 application이나 domain 타입이다. Kafka 메시지, HTTP 응답 DTO 같은 infrastructure 타입을 Port 시그니처에 노출하지 않는다.

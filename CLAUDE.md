@@ -21,7 +21,7 @@ docker compose --env-file .env-local up -d postgres kafka redis   # 로컬 인�
 ## 아키텍처
 
 - 각 서비스의 계층 방향은 `presentation → application → domain ← infrastructure`. 패키지 루트는 `com.goods.{module}`.
-- 비즈니스 로직은 Entity(Fat Domain)에 두고, Service는 오케스트레이션만 담당한다. 상세 규칙은 `.claude/rules/java-oop.md`, 설계 판단은 `oop-principles` 스킬.
+- 비즈니스 로직은 Entity(Fat Domain)에 두고, Service는 오케스트레이션만 담당한다. 상세 규칙은 `.claude/rules/java-oop.md`, 설계 판단은 `oop-principles` 스킬. 모듈·도메인 단위 리팩터링은 그 스킬의 `references/refactoring-workflow.md` 순서를 따른다.
 - 서비스 간 통신: 응답 결과에 따라 다음 로직이 달라지면 Feign(동기), 단순 후처리·통지면 Kafka(비동기, fire-and-forget).
 - 서비스는 독립 배포되는 MSA다. 다른 서비스의 코드를 직접 import하지 않고 Feign/Kafka로만 통신한다.
 - 인증(JWT)은 `gateway`에서 처리하고, 라우팅은 `gateway`에 정적으로 설정되어 있다. 서비스를 추가하면 라우팅도 함께 추가해야 한다.
