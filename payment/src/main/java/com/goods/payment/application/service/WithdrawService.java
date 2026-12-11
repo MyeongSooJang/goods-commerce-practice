@@ -19,11 +19,13 @@ import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class WithdrawService {
 
     private final WalletRepository walletRepository;
@@ -32,22 +34,6 @@ public class WithdrawService {
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
     private final WithdrawAccountProtectionPort withdrawAccountProtectionPort;
-
-    public WithdrawService(
-            WalletRepository walletRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            WithdrawRequestRepository withdrawRequestRepository,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider,
-            WithdrawAccountProtectionPort withdrawAccountProtectionPort
-    ) {
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.withdrawRequestRepository = withdrawRequestRepository;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-        this.withdrawAccountProtectionPort = withdrawAccountProtectionPort;
-    }
 
     public WithdrawResult withdraw(UUID memberId, WithdrawCommand command) {
         Money amount = new Money(command.amount());

@@ -19,6 +19,7 @@ import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.domain.model.Money;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 요청 단계에서 생성된 PENDING charge를 기준으로 PG 승인 결과를 검증하고,
  * 승인 성공 시 charge와 wallet을 함께 반영한다.
  */
+@RequiredArgsConstructor
 public class ConfirmChargeService {
 
     private final ChargeRepository chargeRepository;
@@ -37,22 +39,6 @@ public class ConfirmChargeService {
     private final TossPaymentGateway tossPaymentGateway;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-
-    public ConfirmChargeService(
-            ChargeRepository chargeRepository,
-            WalletRepository walletRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            TossPaymentGateway tossPaymentGateway,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider
-    ) {
-        this.chargeRepository = chargeRepository;
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.tossPaymentGateway = tossPaymentGateway;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-    }
 
     /**
      * charge 요청 정보와 PG 승인 응답을 대조한 뒤 wallet 잔액을 증가시킨다.

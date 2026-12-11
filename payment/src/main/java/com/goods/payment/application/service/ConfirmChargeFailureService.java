@@ -8,23 +8,17 @@ import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.service.TimeProvider;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class ConfirmChargeFailureService {
 
     private final ChargeRepository chargeRepository;
     private final TimeProvider timeProvider;
-
-    public ConfirmChargeFailureService(
-            ChargeRepository chargeRepository,
-            TimeProvider timeProvider
-    ) {
-        this.chargeRepository = chargeRepository;
-        this.timeProvider = timeProvider;
-    }
 
     public ChargeConfirmFailureResult confirmChargeFailure(ChargeConfirmFailureCommand command) {
         validateCommand(command);

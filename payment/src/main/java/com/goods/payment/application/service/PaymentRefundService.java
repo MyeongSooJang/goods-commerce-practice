@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,7 @@ import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class PaymentRefundService {
 
     private static final BigDecimal ROUND_TRIP_DELIVERY_FEE = BigDecimal.valueOf(6_000L);
@@ -71,38 +73,6 @@ public class PaymentRefundService {
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderRefundNotificationGateway orderRefundNotificationGateway;
     private final PaymentEventPort paymentEventPort;
-
-    public PaymentRefundService(
-            PaymentRefundRepository paymentRefundRepository,
-            PaymentRefundAllocationRepository paymentRefundAllocationRepository,
-            PaymentRefundItemRepository paymentRefundItemRepository,
-            WalletRepository walletRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            CardTransactionRepository cardTransactionRepository,
-            EscrowRepository escrowRepository,
-            EscrowTransactionRepository escrowTransactionRepository,
-            TossPaymentGateway tossPaymentGateway,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider,
-            OrderPaymentRepository orderPaymentRepository,
-            OrderRefundNotificationGateway orderRefundNotificationGateway,
-            PaymentEventPort paymentEventPort
-    ) {
-        this.paymentRefundRepository = paymentRefundRepository;
-        this.paymentRefundAllocationRepository = paymentRefundAllocationRepository;
-        this.paymentRefundItemRepository = paymentRefundItemRepository;
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.cardTransactionRepository = cardTransactionRepository;
-        this.escrowRepository = escrowRepository;
-        this.escrowTransactionRepository = escrowTransactionRepository;
-        this.tossPaymentGateway = tossPaymentGateway;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-        this.orderPaymentRepository = orderPaymentRepository;
-        this.orderRefundNotificationGateway = orderRefundNotificationGateway;
-        this.paymentEventPort = paymentEventPort;
-    }
 
     @Transactional
     public PaymentRefundResult requestCancellation(PaymentRefundCommand command) {

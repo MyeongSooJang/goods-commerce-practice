@@ -12,6 +12,7 @@ import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,24 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
  * 실제 충전 승인과 지갑 잔액 반영은 별도 confirm 단계에서 처리하고,
  * 이 서비스는 PG 주문 식별자와 PENDING charge 생성까지만 책임진다.
  */
+@RequiredArgsConstructor
 public class CreateChargeService {
 
     private final ChargeRepository chargeRepository;
     private final WalletRepository walletRepository;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-
-    public CreateChargeService(
-            ChargeRepository chargeRepository,
-            WalletRepository walletRepository,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider
-    ) {
-        this.chargeRepository = chargeRepository;
-        this.walletRepository = walletRepository;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-    }
 
     /**
      * 충전 요청을 검증한 뒤 wallet 소유 여부를 확인하고 PENDING charge를 생성한다.

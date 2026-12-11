@@ -30,6 +30,7 @@ import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
 import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -43,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional(readOnly = true)
+@RequiredArgsConstructor
 public class PaymentSearchService {
 
     private static final int MAX_PAGE_SIZE = 100;
@@ -54,24 +56,6 @@ public class PaymentSearchService {
     private final EscrowTransactionRepository escrowTransactionRepository;
     private final WithdrawRequestRepository withdrawRequestRepository;
     private final OrderPaymentRepository orderPaymentRepository;
-
-    public PaymentSearchService(
-            WalletRepository walletRepository,
-            ChargeRepository chargeRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            EscrowRepository escrowRepository,
-            EscrowTransactionRepository escrowTransactionRepository,
-            WithdrawRequestRepository withdrawRequestRepository,
-            OrderPaymentRepository orderPaymentRepository
-    ) {
-        this.walletRepository = walletRepository;
-        this.chargeRepository = chargeRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.escrowRepository = escrowRepository;
-        this.escrowTransactionRepository = escrowTransactionRepository;
-        this.withdrawRequestRepository = withdrawRequestRepository;
-        this.orderPaymentRepository = orderPaymentRepository;
-    }
 
     /**
      * 회원의 wallet 요약 정보를 조회한다.

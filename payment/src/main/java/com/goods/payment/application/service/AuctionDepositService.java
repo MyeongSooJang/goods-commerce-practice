@@ -16,6 +16,7 @@ import com.goods.payment.domain.service.TimeProvider;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class AuctionDepositService {
 
     private final WalletRepository walletRepository;
@@ -30,20 +32,6 @@ public class AuctionDepositService {
     private final AuctionDepositRepository auctionDepositRepository;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-
-    public AuctionDepositService(
-            WalletRepository walletRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            AuctionDepositRepository auctionDepositRepository,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider
-    ) {
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.auctionDepositRepository = auctionDepositRepository;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-    }
 
     public AuctionDepositResult processAuctionDeposit(AuctionDepositCommand command) {
         validateCommand(command);

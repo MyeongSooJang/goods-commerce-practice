@@ -7,6 +7,7 @@ import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,18 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
  * 회원의 payment wallet 생성 유스케이스를 담당한다.
  * 이미 wallet이 있으면 기존 정보를 반환하고, 없으면 새 wallet을 생성한다.
  */
+@RequiredArgsConstructor
 public class WalletCreationService {
 
     private final WalletRepository walletRepository;
     private final IdentifierGenerator identifierGenerator;
-
-    public WalletCreationService(
-            WalletRepository walletRepository,
-            IdentifierGenerator identifierGenerator
-    ) {
-        this.walletRepository = walletRepository;
-        this.identifierGenerator = identifierGenerator;
-    }
 
     /**
      * memberId 기준 wallet 존재 여부를 먼저 확인한 뒤 없을 때만 생성한다.

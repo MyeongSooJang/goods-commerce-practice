@@ -26,6 +26,7 @@ import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 주문 결제 유스케이스를 담당한다.
  * 구매자 wallet 차감과 orderItem 단위 escrow 생성을 하나의 흐름으로 처리하고, 중복 주문 결제 요청은 기존 결과를 재사용한다.
  */
+@RequiredArgsConstructor
 public class OrderPaymentService {
 
     private final WalletRepository walletRepository;
@@ -45,26 +47,6 @@ public class OrderPaymentService {
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-
-    public OrderPaymentService(
-            WalletRepository walletRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            EscrowRepository escrowRepository,
-            EscrowTransactionRepository escrowTransactionRepository,
-            OrderPaymentRepository orderPaymentRepository,
-            OrderPaymentAllocationRepository orderPaymentAllocationRepository,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider
-    ) {
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.escrowRepository = escrowRepository;
-        this.escrowTransactionRepository = escrowTransactionRepository;
-        this.orderPaymentRepository = orderPaymentRepository;
-        this.orderPaymentAllocationRepository = orderPaymentAllocationRepository;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-    }
 
     /**
      * 주문 결제 요청을 검증한 뒤 구매자 wallet을 한 번 차감하고 orderItem 단위 escrow를 생성한다.

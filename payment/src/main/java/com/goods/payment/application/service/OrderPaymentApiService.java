@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
  * 기존 Kafka consumer가 수행하던 요청 검증, orderItem 단위 정규화, 실패 코드 매핑을 담당한다.
  */
 @Service
+@RequiredArgsConstructor
 public class OrderPaymentApiService {
 
     private static final String SUCCESS_STATUS = "SUCCESS";
@@ -30,14 +32,6 @@ public class OrderPaymentApiService {
 
     private final OrderPaymentService orderPaymentService;
     private final PaymentEventPort paymentEventPort;
-
-    public OrderPaymentApiService(
-            OrderPaymentService orderPaymentService,
-            PaymentEventPort paymentEventPort
-    ) {
-        this.orderPaymentService = orderPaymentService;
-        this.paymentEventPort = paymentEventPort;
-    }
 
     public OrderPaymentApiResult payOrder(OrderPaymentApiCommand request) {
         validateRequest(request);

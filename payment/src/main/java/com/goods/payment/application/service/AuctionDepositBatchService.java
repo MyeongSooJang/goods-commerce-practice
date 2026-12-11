@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeSet;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
+@RequiredArgsConstructor
 public class AuctionDepositBatchService {
 
     private final WalletRepository walletRepository;
@@ -36,20 +38,6 @@ public class AuctionDepositBatchService {
     private final AuctionDepositRepository auctionDepositRepository;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
-
-    public AuctionDepositBatchService(
-            WalletRepository walletRepository,
-            WalletTransactionRepository walletTransactionRepository,
-            AuctionDepositRepository auctionDepositRepository,
-            IdentifierGenerator identifierGenerator,
-            TimeProvider timeProvider
-    ) {
-        this.walletRepository = walletRepository;
-        this.walletTransactionRepository = walletTransactionRepository;
-        this.auctionDepositRepository = auctionDepositRepository;
-        this.identifierGenerator = identifierGenerator;
-        this.timeProvider = timeProvider;
-    }
 
     public List<BidFeeOutcome> processBatch(List<AuctionDepositCommand> commands) {
         LocalDateTime now = timeProvider.now();
