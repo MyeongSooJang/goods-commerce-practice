@@ -143,7 +143,7 @@ public class WithdrawRequest {
                                    requestedAt);
     }
 
-    public void awaitTransfer(UUID walletTransactionId, LocalDateTime processingAt) {
+    public void startProcessing(UUID walletTransactionId, LocalDateTime processingAt) {
         validateStatus(WithdrawStatus.REQUESTED);
         this.walletTransactionId = Objects.requireNonNull(walletTransactionId);
         this.status = WithdrawStatus.PROCESSING;

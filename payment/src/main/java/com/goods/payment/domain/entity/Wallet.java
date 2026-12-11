@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.MoneyConverter;
@@ -192,7 +193,7 @@ public class Wallet {
 
     private void validateSufficientBalance(Money amount) {
         if (!balance.isEnough(amount)) {
-            throw new IllegalArgumentException("잔액이 부족합니다.");
+            throw new InsufficientWalletBalanceException();
         }
     }
 }

@@ -30,7 +30,7 @@ class WithdrawRequestTest {
 
     private WithdrawRequest processingWithdraw() {
         WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
-        withdrawRequest.awaitTransfer(UUID.randomUUID(), processingAt);
+        withdrawRequest.startProcessing(UUID.randomUUID(), processingAt);
         return withdrawRequest;
     }
 
@@ -62,7 +62,7 @@ class WithdrawRequestTest {
         WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
         UUID walletTransactionId = UUID.randomUUID();
 
-        withdrawRequest.awaitTransfer(walletTransactionId, processingAt);
+        withdrawRequest.startProcessing(walletTransactionId, processingAt);
 
         assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
         assertThat(withdrawRequest.getWalletTransactionId()).isEqualTo(walletTransactionId);
@@ -73,7 +73,7 @@ class WithdrawRequestTest {
     void 이미_송금_대기_중인_출금은_다시_송금_대기로_바꿀_수_없다() {
         WithdrawRequest withdrawRequest = processingWithdraw();
 
-        assertThatThrownBy(() -> withdrawRequest.awaitTransfer(UUID.randomUUID(), processingAt))
+        assertThatThrownBy(() -> withdrawRequest.startProcessing(UUID.randomUUID(), processingAt))
                 .isInstanceOf(IllegalStateException.class);
     }
 

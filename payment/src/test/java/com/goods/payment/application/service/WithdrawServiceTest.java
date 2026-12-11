@@ -3,13 +3,17 @@ package com.goods.payment.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.goods.payment.application.dto.WithdrawCommand;
 import com.goods.payment.application.dto.WithdrawListItemResult;
+import com.goods.payment.application.dto.WithdrawResult;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import com.goods.payment.common.exception.ErrorCode;
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.WithdrawRequestNotFoundException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
@@ -33,9 +37,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/**
- * 관리자가 처리 중인 출금 요청을 완료·실패로 마무리하는 흐름을 검증한다.
- */
 @ExtendWith(MockitoExtension.class)
 class WithdrawServiceTest {
 
@@ -81,8 +82,48 @@ class WithdrawServiceTest {
                                                                 withdrawRequest.getAmount(),
                                                                 withdrawRequest.getWithdrawRequestId(),
                                                                 REQUESTED_AT);
-        withdrawRequest.awaitTransfer(withdrawTransaction.getId(), REQUESTED_AT);
+        withdrawRequest.startProcessing(withdrawTransaction.getId(), REQUESTED_AT);
         return withdrawRequest;
+    }
+
+    @Test
+    void 출금을_요청하면_지갑에서_차감되고_정리된_계좌로_송금_대기한다() {
+        // given
+        wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, 20_000L, REQUESTED_AT);
+        given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
+        given(timeProvider.now()).willReturn(REQUESTED_AT);
+        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
+        given(withdrawAccountProtectionPort.mask("123456789")).willReturn("123***789");
+
+        // when
+        WithdrawResult result = withdrawService.withdraw(new WithdrawCommand(memberId, 10_000L, "123-456-789", " 홍길동 "));
+
+        // then
+        assertThat(result.status()).isEqualTo(WithdrawStatus.PROCESSING);
+        assertThat(result.maskedBankAccount()).isEqualTo("123***789");
+        assertThat(result.walletBalance()).isEqualTo(10_000L);
+        verify(withdrawAccountProtectionPort).encrypt("123456789");
+        verify(withdrawAccountProtectionPort).encrypt("홍길동");
+    }
+
+    @Test
+    void 잔액보다_많이_출금하면_거절되고_잔액은_그대로다() {
+        // given
+        wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, 5_000L, REQUESTED_AT);
+        given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
+        given(timeProvider.now()).willReturn(REQUESTED_AT);
+        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
+        given(withdrawAccountProtectionPort.mask(anyString())).willReturn("123***789");
+
+        // when & then
+        assertThatThrownBy(() -> withdrawService.withdraw(new WithdrawCommand(memberId, 10_000L, "123456789", "홍길동")))
+                .isInstanceOf(InsufficientWalletBalanceException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INSUFFICIENT_WALLET_BALANCE);
+        assertThat(wallet.getBalance()).isEqualTo(new Money(5_000L));
+        verify(walletTransactionRepository, never()).save(any());
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.goods.payment.application.dto.OrderPaymentFailureCode;
 import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
 import com.goods.payment.application.port.PaymentEventPort;
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import java.math.BigDecimal;
@@ -50,6 +51,8 @@ public class OrderPaymentApiService {
             return successResponse(request, result);
         } catch (WalletNotFoundException e) {
             return failureResponse(request, OrderPaymentFailureCode.WALLET_NOT_FOUND);
+        } catch (InsufficientWalletBalanceException e) {
+            return failureResponse(request, OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
         } catch (IllegalArgumentException e) {
             return failureResponse(request, OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
         } catch (InvalidOrderPaymentRequestException e) {

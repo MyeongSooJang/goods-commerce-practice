@@ -3,6 +3,8 @@ package com.goods.payment.domain.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.goods.payment.common.exception.ErrorCode;
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
@@ -196,8 +198,9 @@ class WalletTest {
             Wallet wallet = walletWithBalance(3_000);
 
             assertThatThrownBy(() -> wallet.payOrder(UUID.randomUUID(), won(3_001), referenceId, later))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("잔액이 부족합니다.");
+                    .isInstanceOf(InsufficientWalletBalanceException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.INSUFFICIENT_WALLET_BALANCE);
         }
 
         @Test
@@ -205,7 +208,7 @@ class WalletTest {
             Wallet wallet = walletWithBalance(3_000);
 
             assertThatThrownBy(() -> wallet.withdraw(UUID.randomUUID(), won(4_000), referenceId, later))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(InsufficientWalletBalanceException.class);
 
             assertThat(wallet.getBalance()).isEqualTo(won(3_000));
         }

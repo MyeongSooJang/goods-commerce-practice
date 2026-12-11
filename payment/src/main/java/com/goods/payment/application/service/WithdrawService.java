@@ -3,14 +3,13 @@ package com.goods.payment.application.service;
 import com.goods.payment.application.dto.WithdrawCommand;
 import com.goods.payment.application.dto.WithdrawListItemResult;
 import com.goods.payment.application.dto.WithdrawResult;
-import com.goods.payment.common.exception.InsufficientWalletBalanceException;
-import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 import com.goods.payment.common.exception.InvalidWithdrawRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.common.exception.WithdrawRequestNotFoundException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
+import com.goods.payment.domain.model.BankAccount;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -52,24 +51,21 @@ public class WithdrawService {
 
     public WithdrawResult withdraw(WithdrawCommand command) {
         validateCommand(command);
+        Money amount = new Money(command.amount());
+        BankAccount bankAccount = new BankAccount(command.bankAccount(), command.accountHolder());
 
         Wallet wallet = walletRepository.findByMemberIdForUpdate(command.memberId())
                 .orElseThrow(WalletNotFoundException::new);
-        Money amount = new Money(command.amount());
 
         LocalDateTime now = timeProvider.now();
-        String normalizedBankAccount = normalizeBankAccount(command.bankAccount());
-        String normalizedAccountHolder = normalizeAccountHolder(command.accountHolder());
-
         WithdrawRequest withdrawRequest = WithdrawRequest.request(identifierGenerator.generateUuid(),
                                                                   command.memberId(),
                                                                   wallet.getId(),
                                                                   amount,
-                                                                  withdrawAccountProtectionPort.encrypt(normalizedBankAccount),
-                                                                  withdrawAccountProtectionPort.encrypt(normalizedAccountHolder),
-                                                                  withdrawAccountProtectionPort.mask(normalizedBankAccount),
+                                                                  withdrawAccountProtectionPort.encrypt(bankAccount.number()),
+                                                                  withdrawAccountProtectionPort.encrypt(bankAccount.holder()),
+                                                                  withdrawAccountProtectionPort.mask(bankAccount.number()),
                                                                   now);
-        validateSufficientBalance(wallet, withdrawRequest.getAmount());
         withdrawRequestRepository.save(withdrawRequest);
 
         WalletTransaction walletTransaction = wallet.withdraw(identifierGenerator.generateUuid(),
@@ -79,7 +75,7 @@ public class WithdrawService {
         walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
 
-        withdrawRequest.awaitTransfer(walletTransaction.getId(), now);
+        withdrawRequest.startProcessing(walletTransaction.getId(), now);
         withdrawRequestRepository.save(withdrawRequest);
 
         return new WithdrawResult(withdrawRequest.getWithdrawRequestId(),
@@ -147,36 +143,5 @@ public class WithdrawService {
         if (command.memberId() == null) {
             throw new InvalidWithdrawRequestException("회원 정보가 없어 출금 요청을 처리할 수 없습니다.");
         }
-        if (command.amount() <= 0) {
-            throw new InvalidWithdrawRequestException("출금 금액은 0보다 커야 합니다.");
-        }
-        if (command.bankAccount() == null || command.bankAccount().isBlank()) {
-            throw new InvalidWithdrawAccountException("출금 계좌번호는 필수입니다.");
-        }
-        if (command.accountHolder() == null || command.accountHolder().isBlank()) {
-            throw new InvalidWithdrawAccountException("예금주는 필수입니다.");
-        }
-    }
-
-    private void validateSufficientBalance(Wallet wallet, Money amount) {
-        if (!wallet.getBalance().isEnough(amount)) {
-            throw new InsufficientWalletBalanceException();
-        }
-    }
-
-    private String normalizeBankAccount(String bankAccount) {
-        String normalized = bankAccount.trim().replace("-", "").replace(" ", "");
-        if (!normalized.matches("\\d{6,20}")) {
-            throw new InvalidWithdrawAccountException("출금 계좌번호는 숫자만 입력할 수 있으며 6자 이상 20자 이하여야 합니다.");
-        }
-        return normalized;
-    }
-
-    private String normalizeAccountHolder(String accountHolder) {
-        String normalized = accountHolder.trim();
-        if (normalized.isEmpty()) {
-            throw new InvalidWithdrawAccountException("예금주는 공백일 수 없습니다.");
-        }
-        return normalized;
     }
 }
