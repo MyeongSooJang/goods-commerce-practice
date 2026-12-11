@@ -317,7 +317,6 @@ DLQ:
 | `INVALID_CARD_PAYMENT_REQUEST` | 카드 결제 요청 오류 |
 | `INVALID_ORDER_PAYMENT_REQUEST` | 주문 결제/환불 요청 오류 |
 | `INVALID_AUCTION_BID_FEE_REQUEST` | 경매 예치금 요청 오류 |
-| `INVALID_WITHDRAW_REQUEST` | 출금 요청 오류 |
 | `INVALID_WITHDRAW_ACCOUNT` | 출금 계좌 정보 오류 |
 | `WITHDRAW_AMOUNT_BELOW_MINIMUM` | 최소 출금 금액 미달 |
 | `INVALID_INPUT_VALUE` | 공통 입력값 오류 |

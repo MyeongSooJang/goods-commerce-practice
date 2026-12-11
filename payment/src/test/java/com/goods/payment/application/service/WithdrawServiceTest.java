@@ -22,6 +22,7 @@ import com.goods.payment.domain.entity.WithdrawRequest;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
@@ -70,14 +71,12 @@ class WithdrawServiceTest {
 
     private WithdrawRequest processingWithdraw(long walletBalance, long withdrawAmount) {
         wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, walletBalance, REQUESTED_AT);
-        WithdrawRequest withdrawRequest = WithdrawRequest.request(UUID.randomUUID(),
-                                                                  memberId,
-                                                                  wallet.getId(),
-                                                                  new Money(withdrawAmount),
-                                                                  "encrypted-account",
-                                                                  "encrypted-holder",
-                                                                  "123***789",
-                                                                  REQUESTED_AT);
+        WithdrawRequest withdrawRequest = WithdrawRequest.create(UUID.randomUUID(),
+                                                                 memberId,
+                                                                 wallet.getId(),
+                                                                 new Money(withdrawAmount),
+                                                                 new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
+                                                                 REQUESTED_AT);
         WalletTransaction withdrawTransaction = wallet.withdraw(UUID.randomUUID(),
                                                                 withdrawRequest.getAmount(),
                                                                 withdrawRequest.getWithdrawRequestId(),

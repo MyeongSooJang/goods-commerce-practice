@@ -7,6 +7,7 @@ import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.WithdrawAmountBelowMinimumException;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.ProtectedBankAccount;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -18,14 +19,12 @@ class WithdrawRequestTest {
     private final LocalDateTime processedAt = requestedAt.plusDays(1);
 
     private WithdrawRequest requestedWithdraw(long amount) {
-        return WithdrawRequest.request(UUID.randomUUID(),
-                                       UUID.randomUUID(),
-                                       UUID.randomUUID(),
-                                       new Money(amount),
-                                       "encrypted-account",
-                                       "encrypted-holder",
-                                       "123***789",
-                                       requestedAt);
+        return WithdrawRequest.create(UUID.randomUUID(),
+                                      UUID.randomUUID(),
+                                      UUID.randomUUID(),
+                                      new Money(amount),
+                                      new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
+                                      requestedAt);
     }
 
     private WithdrawRequest processingWithdraw() {

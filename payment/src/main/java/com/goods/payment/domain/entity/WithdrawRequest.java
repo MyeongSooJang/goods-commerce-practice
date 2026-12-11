@@ -2,6 +2,7 @@ package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.domain.model.MoneyConverter;
 import com.goods.payment.domain.model.WithdrawPolicy;
 import jakarta.persistence.Column;
@@ -113,14 +114,12 @@ public class WithdrawRequest {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    public static WithdrawRequest request(UUID withdrawRequestId,
-                                          UUID memberId,
-                                          UUID walletId,
-                                          Money amount,
-                                          String encryptedBankAccount,
-                                          String encryptedAccountHolder,
-                                          String maskedBankAccount,
-                                          LocalDateTime requestedAt)
+    public static WithdrawRequest create(UUID withdrawRequestId,
+                                         UUID memberId,
+                                         UUID walletId,
+                                         Money amount,
+                                         ProtectedBankAccount bankAccount,
+                                         LocalDateTime requestedAt)
     {
         WithdrawPolicy.validateAmount(amount);
         Money fee = WithdrawPolicy.calculateFee(amount);
@@ -131,9 +130,9 @@ public class WithdrawRequest {
                                    amount,
                                    fee,
                                    actualAmount,
-                                   encryptedBankAccount,
-                                   encryptedAccountHolder,
-                                   maskedBankAccount,
+                                   bankAccount.encryptedBankAccount(),
+                                   bankAccount.encryptedAccountHolder(),
+                                   bankAccount.maskedBankAccount(),
                                    WithdrawStatus.REQUESTED,
                                    null,
                                    null,
