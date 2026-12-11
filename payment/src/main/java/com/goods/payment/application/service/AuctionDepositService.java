@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.dto.AuctionDepositResult;
-import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidAuctionBidFeeRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
@@ -64,7 +63,6 @@ public class AuctionDepositService {
 
         Wallet highestBidderWallet = walletRepository.findByMemberIdForUpdate(command.highestBidderId())
                 .orElseThrow(WalletNotFoundException::new);
-        validateSufficientBalance(highestBidderWallet, command.highestBidderFee());
 
         WalletTransaction holdWalletTransaction = highestBidderWallet.holdAuctionDeposit(
                 identifierGenerator.generateUuid(),
@@ -138,12 +136,6 @@ public class AuctionDepositService {
         }
         if (command.highestBidderFee() == null || command.highestBidderFee().compareTo(BigDecimal.ZERO) <= 0) {
             throw new InvalidAuctionBidFeeRequestException("최고 입찰자 예치금은 0보다 커야 합니다.");
-        }
-    }
-
-    private void validateSufficientBalance(Wallet wallet, BigDecimal amount) {
-        if (!wallet.getBalance().isEnough(new Money(amount.longValueExact()))) {
-            throw new InsufficientWalletBalanceException();
         }
     }
 
