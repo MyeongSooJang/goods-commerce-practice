@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -52,9 +53,10 @@ class WalletTest {
 
             assertThat(wallet.getBalance()).isEqualTo(won(15_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.CHARGE);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("5000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("15000");
-            assertThat(transaction.getReferenceType()).isEqualTo("CHARGE");
+            assertThat(transaction.getAmount()).isEqualTo(5000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(15000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.CHARGE);
+            assertThat(transaction.getDescription()).isEqualTo("wallet charge");
             assertThat(transaction.getReferenceId()).isEqualTo(referenceId);
         }
 
@@ -66,9 +68,10 @@ class WalletTest {
 
             assertThat(wallet.getBalance()).isEqualTo(won(13_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.REFUND);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("3000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("13000");
-            assertThat(transaction.getReferenceType()).isEqualTo("REFUND");
+            assertThat(transaction.getAmount()).isEqualTo(3000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(13000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.REFUND);
+            assertThat(transaction.getDescription()).isEqualTo("order refund");
         }
 
         @Test
@@ -79,9 +82,10 @@ class WalletTest {
 
             assertThat(wallet.getBalance()).isEqualTo(won(11_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.AUCTION_DEPOSIT_REFUND);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("1000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("11000");
-            assertThat(transaction.getReferenceType()).isEqualTo("AUCTION_BID");
+            assertThat(transaction.getAmount()).isEqualTo(1000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(11000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.AUCTION_BID);
+            assertThat(transaction.getDescription()).isEqualTo("auction deposit refund");
         }
 
         @Test
@@ -89,13 +93,14 @@ class WalletTest {
             Wallet wallet = walletWithBalance(10_000);
 
             WalletTransaction transaction = wallet.receiveSettlement(
-                    UUID.randomUUID(), won(7_000), referenceId, "MONTHLY_SETTLEMENT", "월 정산 지급", later);
+                    UUID.randomUUID(), won(7_000), referenceId, WalletTransactionReferenceType.MONTHLY_SETTLEMENT, later);
 
             assertThat(wallet.getBalance()).isEqualTo(won(17_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.SETTLEMENT);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("7000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("17000");
-            assertThat(transaction.getReferenceType()).isEqualTo("MONTHLY_SETTLEMENT");
+            assertThat(transaction.getAmount()).isEqualTo(7000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(17000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.MONTHLY_SETTLEMENT);
+            assertThat(transaction.getDescription()).isEqualTo("정산 지급");
         }
 
         @Test
@@ -128,9 +133,10 @@ class WalletTest {
 
             assertThat(wallet.getBalance()).isEqualTo(won(6_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.PURCHASE);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("-4000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("6000");
-            assertThat(transaction.getReferenceType()).isEqualTo("ORDER");
+            assertThat(transaction.getAmount()).isEqualTo(-4000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(6000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.ORDER);
+            assertThat(transaction.getDescription()).isEqualTo("order purchase");
         }
 
         @Test
@@ -141,9 +147,10 @@ class WalletTest {
 
             assertThat(wallet.getBalance()).isEqualTo(won(9_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.AUCTION_DEPOSIT_HOLD);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("-1000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("9000");
-            assertThat(transaction.getReferenceType()).isEqualTo("AUCTION_BID");
+            assertThat(transaction.getAmount()).isEqualTo(-1000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(9000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.AUCTION_BID);
+            assertThat(transaction.getDescription()).isEqualTo("auction deposit hold");
         }
 
         @Test
@@ -154,9 +161,10 @@ class WalletTest {
 
             assertThat(wallet.getBalance()).isEqualTo(won(4_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.WITHDRAWAL);
-            assertThat(transaction.getAmount()).isEqualByComparingTo("-6000");
-            assertThat(transaction.getBalanceAfter()).isEqualByComparingTo("4000");
-            assertThat(transaction.getReferenceType()).isEqualTo("WITHDRAW_REQUEST");
+            assertThat(transaction.getAmount()).isEqualTo(-6000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(4000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
+            assertThat(transaction.getDescription()).isEqualTo("wallet withdraw");
         }
 
         @Test

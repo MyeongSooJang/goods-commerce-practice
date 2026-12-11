@@ -98,7 +98,7 @@ class AuctionDepositLedgerTest {
 
         WalletTransaction holdTransaction = ledger.finalHolds().get(0).holdTransaction();
         assertThat(holdTransaction.getTransactionType()).isEqualTo(WalletTransactionType.AUCTION_DEPOSIT_HOLD);
-        assertThat(holdTransaction.getAmount()).isEqualByComparingTo("-2000");
-        assertThat(holdTransaction.getBalanceAfter()).isEqualByComparingTo("8000");
+        assertThat(holdTransaction.getAmount()).isEqualTo(-2000L);
+        assertThat(holdTransaction.getBalanceAfter()).isEqualTo(new Money(8000L));
     }
 }

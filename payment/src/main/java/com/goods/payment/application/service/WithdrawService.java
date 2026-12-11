@@ -86,7 +86,7 @@ public class WithdrawService {
         walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
 
-        withdrawRequest.linkWalletTransaction(walletTransaction.getTransactionId(), now);
+        withdrawRequest.linkWalletTransaction(walletTransaction.getId(), now);
         withdrawRequest.complete(now);
         withdrawRequestRepository.save(withdrawRequest);
 
@@ -146,7 +146,7 @@ public class WithdrawService {
         return WithdrawRequest.createRequested(
                 identifierGenerator.generateUuid(),
                 command.memberId(),
-                wallet.getWalletId(),
+                wallet.getId(),
                 command.amount(),
                 fee,
                 actualAmount,

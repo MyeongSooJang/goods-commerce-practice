@@ -39,7 +39,7 @@ public class WalletCreationService {
 
         return walletRepository.findByMemberId(command.memberId())
                 .map(wallet -> new CreateWalletResult(
-                        wallet.getWalletId(),
+                        wallet.getId(),
                         wallet.getMemberId(),
                         BigDecimal.valueOf(wallet.getBalance().amount()),
                         false
@@ -59,14 +59,14 @@ public class WalletCreationService {
             Wallet existingWallet = walletRepository.findByMemberId(command.memberId())
                     .orElseThrow(() -> e);
             return new CreateWalletResult(
-                    existingWallet.getWalletId(),
+                    existingWallet.getId(),
                     existingWallet.getMemberId(),
                     BigDecimal.valueOf(existingWallet.getBalance().amount()),
                     false
             );
         }
         return new CreateWalletResult(
-                savedWallet.getWalletId(),
+                savedWallet.getId(),
                 savedWallet.getMemberId(),
                 BigDecimal.valueOf(savedWallet.getBalance().amount()),
                 true

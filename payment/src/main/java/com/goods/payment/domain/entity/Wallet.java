@@ -1,6 +1,6 @@
 package com.goods.payment.domain.entity;
 
-import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
@@ -8,7 +8,6 @@ import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -24,7 +23,7 @@ public class Wallet {
 
     @Id
     @Column(name = "wallet_id", nullable = false, updatable = false)
-    private UUID walletId;
+    private UUID id;
 
     @Column(name = "member_id", nullable = false, unique = true)
     private UUID memberId;
@@ -39,8 +38,8 @@ public class Wallet {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    private Wallet(UUID walletId, UUID memberId, LocalDateTime createdAt) {
-        this.walletId = Objects.requireNonNull(walletId);
+    private Wallet(UUID id, UUID memberId, LocalDateTime createdAt) {
+        this.id = Objects.requireNonNull(id);
         this.memberId = Objects.requireNonNull(memberId);
         this.balance = Money.ZERO;
         this.updatedAt = Objects.requireNonNull(createdAt);
@@ -51,56 +50,104 @@ public class Wallet {
         return new Wallet(walletId, memberId, createdAt);
     }
 
-    public WalletTransaction charge(UUID transactionId, Money amount, UUID chargeId, LocalDateTime chargedAt) {
+    public WalletTransaction charge(UUID transactionId,
+                                    Money amount,
+                                    UUID chargeId,
+                                    LocalDateTime chargedAt)
+    {
         increaseBalance(amount, chargedAt);
-        return WalletTransaction.charge(transactionId, walletId,
-                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), chargeId, chargedAt);
+        return WalletTransaction.charge(transactionId,
+                                        id,
+                                        amount,
+                                        balance,
+                                        chargeId,
+                                        chargedAt);
     }
 
-    public WalletTransaction receiveRefund(UUID transactionId, Money amount, UUID refundId, LocalDateTime refundedAt) {
+    public WalletTransaction receiveRefund(UUID transactionId,
+                                           Money amount,
+                                           UUID refundId,
+                                           LocalDateTime refundedAt)
+    {
         increaseBalance(amount, refundedAt);
-        return WalletTransaction.create(transactionId, walletId,
-                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()),
-                WalletTransactionType.REFUND, refundId, "REFUND", "order refund", refundedAt);
+        return WalletTransaction.refund(transactionId,
+                                        id,
+                                        amount,
+                                        balance,
+                                        refundId,
+                                        refundedAt);
     }
 
-    public WalletTransaction returnAuctionDeposit(UUID transactionId, Money amount, UUID auctionId, LocalDateTime returnedAt) {
+    public WalletTransaction returnAuctionDeposit(UUID transactionId,
+                                                  Money amount,
+                                                  UUID auctionId,
+                                                  LocalDateTime returnedAt)
+    {
         increaseBalance(amount, returnedAt);
-        return WalletTransaction.auctionDepositRefund(transactionId, walletId,
-                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), auctionId, returnedAt);
+        return WalletTransaction.returnAuctionDeposit(transactionId,
+                                                      id,
+                                                      amount,
+                                                      balance,
+                                                      auctionId,
+                                                      returnedAt);
     }
 
-    public WalletTransaction receiveSettlement(
-            UUID transactionId,
-            Money amount,
-            UUID settlementId,
-            String referenceType,
-            String description,
-            LocalDateTime paidAt
-    ) {
+    public WalletTransaction receiveSettlement(UUID transactionId,
+                                               Money amount,
+                                               UUID settlementId,
+                                               WalletTransactionReferenceType settlementType,
+                                               LocalDateTime paidAt)
+    {
         increaseBalance(amount, paidAt);
-        return WalletTransaction.create(transactionId, walletId,
-                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()),
-                WalletTransactionType.SETTLEMENT, settlementId, referenceType, description, paidAt);
+        return WalletTransaction.settle(transactionId,
+                                        id,
+                                        amount,
+                                        balance,
+                                        settlementId,
+                                        settlementType,
+                                        paidAt);
     }
 
-    public WalletTransaction payOrder(UUID transactionId, Money amount, UUID orderId, LocalDateTime paidAt) {
+    public WalletTransaction payOrder(UUID transactionId,
+                                      Money amount,
+                                      UUID orderId,
+                                      LocalDateTime paidAt)
+    {
         decreaseBalance(amount, paidAt);
-        return WalletTransaction.purchase(transactionId, walletId,
-                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), orderId, paidAt);
+        return WalletTransaction.purchase(transactionId,
+                                          id,
+                                          amount,
+                                          balance,
+                                          orderId,
+                                          paidAt);
     }
 
-    public WalletTransaction holdAuctionDeposit(UUID transactionId, Money amount, UUID auctionId, LocalDateTime heldAt) {
+    public WalletTransaction holdAuctionDeposit(UUID transactionId,
+                                                Money amount,
+                                                UUID auctionId,
+                                                LocalDateTime heldAt)
+    {
         decreaseBalance(amount, heldAt);
-        return WalletTransaction.auctionDepositHold(transactionId, walletId,
-                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), auctionId, heldAt);
+        return WalletTransaction.holdAuctionDeposit(transactionId,
+                                                    id,
+                                                    amount,
+                                                    balance,
+                                                    auctionId,
+                                                    heldAt);
     }
 
-    public WalletTransaction withdraw(UUID transactionId, Money amount, UUID withdrawRequestId, LocalDateTime withdrawnAt) {
+    public WalletTransaction withdraw(UUID transactionId,
+                                      Money amount,
+                                      UUID withdrawRequestId,
+                                      LocalDateTime withdrawnAt)
+    {
         decreaseBalance(amount, withdrawnAt);
-        return WalletTransaction.create(transactionId, walletId,
-                BigDecimal.valueOf(-amount.amount()), BigDecimal.valueOf(balance.amount()),
-                WalletTransactionType.WITHDRAWAL, withdrawRequestId, "WITHDRAW_REQUEST", "wallet withdraw", withdrawnAt);
+        return WalletTransaction.withdraw(transactionId,
+                                          id,
+                                          amount,
+                                          balance,
+                                          withdrawRequestId,
+                                          withdrawnAt);
     }
 
     public boolean canCover(Money amount, Money pendingRefund) {

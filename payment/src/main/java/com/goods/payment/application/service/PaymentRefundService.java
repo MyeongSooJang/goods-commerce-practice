@@ -37,7 +37,6 @@ import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.application.port.PaymentEventPort;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -473,7 +472,7 @@ public class PaymentRefundService {
                 identifierGenerator.generateUuid(),
                 paymentRefund.getRefundId(),
                 refundAmount,
-                refundTransaction.getTransactionId(),
+                refundTransaction.getId(),
                 refundedAt
         );
     }

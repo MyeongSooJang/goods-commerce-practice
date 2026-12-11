@@ -70,7 +70,7 @@ public class AuctionDepositRefundService {
         walletRepository.save(wallet);
         walletTransactionRepository.save(refundTransaction);
 
-        deposit.refund(refundTransaction.getTransactionId(), now);
+        deposit.refund(refundTransaction.getId(), now);
         auctionDepositRepository.save(deposit);
 
         log.info("낙관락 실패 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",

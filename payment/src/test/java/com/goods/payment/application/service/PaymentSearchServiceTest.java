@@ -21,6 +21,7 @@ import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.EscrowTransactionRepository;
@@ -157,18 +158,8 @@ class PaymentSearchServiceTest {
     @Test
     @DisplayName("거래 내역은 회원 지갑 기준으로 조회한다")
     void findAllTransactions_success_returnsWalletTransactions() {
-        Wallet wallet = WalletFixture.withBalance(walletId, memberId, 20_000L, now);
-        WalletTransaction transaction = WalletTransaction.create(
-                transactionId,
-                walletId,
-                amount(10_000L),
-                amount(20_000L),
-                WalletTransactionType.CHARGE,
-                chargeId,
-                "CHARGE",
-                "wallet charge",
-                now
-        );
+        Wallet wallet = WalletFixture.withBalance(walletId, memberId, 10_000L, now);
+        WalletTransaction transaction = wallet.charge(transactionId, new Money(10_000L), chargeId, now);
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
         given(walletTransactionRepository.findByWalletId(any(), any())).willReturn(
                 new PageImpl<>(List.of(transaction), PageRequest.of(0, 20), 1)

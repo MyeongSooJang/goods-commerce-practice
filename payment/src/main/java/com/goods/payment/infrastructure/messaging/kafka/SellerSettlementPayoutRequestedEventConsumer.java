@@ -3,6 +3,7 @@ package com.goods.payment.infrastructure.messaging.kafka;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -100,7 +101,6 @@ public class SellerSettlementPayoutRequestedEventConsumer {
                     new Money(event.payoutAmount().longValueExact()),
                     event.settlementId(),
                     resolveSettlementReferenceType(event.settlementType()),
-                    resolveSettlementDescription(event.settlementType()),
                     now
             );
             walletRepository.save(wallet);
@@ -221,18 +221,12 @@ public class SellerSettlementPayoutRequestedEventConsumer {
         }
     }
 
-    private String resolveSettlementReferenceType(SettlementPayoutType settlementPayoutType) {
+    private WalletTransactionReferenceType resolveSettlementReferenceType(SettlementPayoutType settlementPayoutType) {
         return switch (settlementPayoutType) {
-            case MONTHLY -> "MONTHLY_SETTLEMENT";
-            case PARTIAL -> "PARTIAL_SETTLEMENT";
+            case MONTHLY -> WalletTransactionReferenceType.MONTHLY_SETTLEMENT;
+            case PARTIAL -> WalletTransactionReferenceType.PARTIAL_SETTLEMENT;
         };
     }
 
-    private String resolveSettlementDescription(SettlementPayoutType settlementPayoutType) {
-        return switch (settlementPayoutType) {
-            case MONTHLY -> "월 정산 지급";
-            case PARTIAL -> "부분 정산 지급";
-        };
-    }
 }
 

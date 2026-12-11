@@ -81,7 +81,7 @@ public class AuctionDepositService {
                 command.auctionId(),
                 command.highestBidderId(),
                 command.highestBidderFee(),
-                holdWalletTransaction.getTransactionId(),
+                holdWalletTransaction.getId(),
                 now
         );
         auctionDepositRepository.save(auctionDeposit);
@@ -121,7 +121,7 @@ public class AuctionDepositService {
         walletRepository.save(previousBidderWallet);
         walletTransactionRepository.save(refundWalletTransaction);
 
-        previousAuctionDeposit.refund(refundWalletTransaction.getTransactionId(), occurredAt);
+        previousAuctionDeposit.refund(refundWalletTransaction.getId(), occurredAt);
         auctionDepositRepository.save(previousAuctionDeposit);
         return refundAmount;
     }

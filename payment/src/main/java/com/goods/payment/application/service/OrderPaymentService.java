@@ -25,7 +25,7 @@ import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -113,13 +113,13 @@ public class OrderPaymentService {
         recordHoldEscrowTransactions(escrows, now);
         saveOrderPaymentRecords(
                 command,
-                purchaseTransaction.getTransactionId(),
+                purchaseTransaction.getId(),
                 now
         );
 
         return new OrderPaymentResult(
                 command.orderId(),
-                buyerWallet.getWalletId(),
+                buyerWallet.getId(),
                 escrows.stream().map(Escrow::getEscrowId).toList(),
                 command.orderAmount(),
                 BigDecimal.valueOf(buyerWallet.getBalance().amount())
@@ -135,7 +135,7 @@ public class OrderPaymentService {
 
         return new OrderPaymentResult(
                 command.orderId(),
-                buyerWallet.getWalletId(),
+                buyerWallet.getId(),
                 existingEscrows.stream().map(Escrow::getEscrowId).toList(),
                 command.orderAmount(),
                 BigDecimal.valueOf(buyerWallet.getBalance().amount())

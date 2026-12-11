@@ -1,5 +1,6 @@
 package com.goods.payment.infrastructure.repository;
 
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import java.util.Optional;
@@ -23,7 +24,7 @@ public class WalletTransactionRepositoryImpl implements WalletTransactionReposit
     }
 
     @Override
-    public Optional<WalletTransaction> findByReferenceIdAndReferenceType(UUID referenceId, String referenceType) {
+    public Optional<WalletTransaction> findByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
         return walletTransactionJpaRepository.findByReferenceIdAndReferenceType(referenceId, referenceType);
     }
 

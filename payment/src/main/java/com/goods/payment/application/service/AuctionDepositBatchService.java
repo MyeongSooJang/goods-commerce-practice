@@ -92,7 +92,7 @@ public class AuctionDepositBatchService {
             WalletTransaction refundTransaction = refund.refundTransaction();
             walletTransactionRepository.save(refundTransaction);
             AuctionDeposit deposit = refund.deposit();
-            deposit.refund(refundTransaction.getTransactionId(), now);
+            deposit.refund(refundTransaction.getId(), now);
             auctionDepositRepository.save(deposit);
         }
     }
@@ -103,7 +103,7 @@ public class AuctionDepositBatchService {
             walletTransactionRepository.save(holdTransaction);
             auctionDepositRepository.save(AuctionDeposit.hold(
                     identifierGenerator.generateUuid(), hold.bidId(), hold.auctionId(), hold.bidderId(),
-                    hold.amount(), holdTransaction.getTransactionId(), now));
+                    hold.amount(), holdTransaction.getId(), now));
         }
     }
 }

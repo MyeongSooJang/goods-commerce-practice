@@ -98,10 +98,10 @@ class AuctionDepositBatchEquivalenceTest {
             return held;
         }
 
-        private BigDecimal holdBalanceAfter(AuctionDeposit deposit) {
+        private Money holdBalanceAfter(AuctionDeposit deposit) {
             return transactions.all().stream()
-                    .filter(transaction -> transaction.getTransactionId().equals(deposit.getHoldWalletTransactionId()))
-                    .map(transaction -> transaction.getBalanceAfter().stripTrailingZeros())
+                    .filter(transaction -> transaction.getId().equals(deposit.getHoldWalletTransactionId()))
+                    .map(transaction -> transaction.getBalanceAfter())
                     .findFirst()
                     .orElseThrow();
         }

@@ -13,7 +13,7 @@ public class InMemoryWalletRepository implements WalletRepository {
 
     @Override
     public Optional<Wallet> findByWalletId(UUID walletId) {
-        return byMemberId.values().stream().filter(wallet -> wallet.getWalletId().equals(walletId)).findFirst();
+        return byMemberId.values().stream().filter(wallet -> wallet.getId().equals(walletId)).findFirst();
     }
 
     @Override

@@ -78,7 +78,7 @@ public class PaymentSearchService {
     public WalletSummaryResult findWalletSummary(UUID memberId) {
         Wallet wallet = findWallet(memberId);
         return new WalletSummaryResult(
-                wallet.getWalletId(),
+                wallet.getId(),
                 wallet.getMemberId(),
                 BigDecimal.valueOf(wallet.getBalance().amount()),
                 wallet.getUpdatedAt()
@@ -127,7 +127,7 @@ public class PaymentSearchService {
     public PagedResult<WalletTransactionItemResult> findAllTransactions(UUID memberId, int page, int size) {
         Wallet wallet = findWallet(memberId);
         Page<WalletTransaction> transactionPage = walletTransactionRepository.findByWalletId(
-                wallet.getWalletId(),
+                wallet.getId(),
                 createPageRequest(page, size, "createdAt")
         );
         return toPagedResult(transactionPage.map(this::toWalletTransactionItemResult));
@@ -208,10 +208,10 @@ public class PaymentSearchService {
 
     private WalletTransactionItemResult toWalletTransactionItemResult(WalletTransaction walletTransaction) {
         return new WalletTransactionItemResult(
-                walletTransaction.getTransactionId(),
+                walletTransaction.getId(),
                 walletTransaction.getTransactionType(),
-                walletTransaction.getAmount(),
-                walletTransaction.getBalanceAfter(),
+                BigDecimal.valueOf(walletTransaction.getAmount()),
+                BigDecimal.valueOf(walletTransaction.getBalanceAfter().amount()),
                 walletTransaction.getReferenceType(),
                 walletTransaction.getReferenceId(),
                 walletTransaction.getDescription(),
