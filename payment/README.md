@@ -50,6 +50,8 @@
 | `POST` | `/api/payments/seller/refunds/confirm` | 판매자 반품 확인 후 환불 |
 | `POST` | `/api/payments/withdrawals` | 예치금 출금 요청 |
 | `POST` | `/api/payments/auctions/bid-fees` | 경매 예치금 차감 및 환불 처리 |
+| `POST` | `/api/admin/payments/withdrawals/{withdrawRequestId}/complete` | 관리자 출금 송금 완료 처리 |
+| `POST` | `/api/admin/payments/withdrawals/{withdrawRequestId}/fail` | 관리자 출금 송금 실패 처리 |
 
 인증 특징:
 
@@ -57,6 +59,7 @@
 - `seller/orders/{orderId}/escrow-transactions` 와 `seller/refunds/confirm` 은 `SELLER` 권한이 필요합니다.
 - `POST /api/payments/confirm` 과 `POST /api/payments/orders` 는 인증 없이 호출되는 내부/콜백 성격 API입니다.
 - `POST /api/payments/card/confirm` 은 로그인한 구매자 기준으로 처리됩니다.
+- `/api/admin/payments/**` 는 `ADMIN` 권한이 필요합니다.
 
 ## 3. 전체 흐름도
 
@@ -186,7 +189,9 @@ flowchart TD
 - 출금 요청 금액만큼 지갑 잔액을 차감합니다.
 - 계좌번호와 예금주는 암호화 저장합니다.
 - 응답에는 마스킹된 계좌번호만 내려갑니다.
-- 지갑 차감 후 `PROCESSING` 상태로 관리자 송금을 기다립니다. 관리자가 송금하면 `COMPLETED`가 되며, 완료 처리 API는 아직 없습니다.
+- 지갑 차감 후 `PROCESSING` 상태로 관리자 송금을 기다립니다.
+- 관리자가 송금을 마치면 `POST /api/admin/payments/withdrawals/{withdrawRequestId}/complete` 로 `COMPLETED` 처리합니다.
+- 송금에 실패하면 `POST /api/admin/payments/withdrawals/{withdrawRequestId}/fail` (본문 `failureReason`) 로 `FAILED` 처리하고, 출금 금액(수수료 포함)을 지갑에 되돌리며 `WITHDRAWAL_REFUND` 거래 내역을 남깁니다.
 
 정책:
 

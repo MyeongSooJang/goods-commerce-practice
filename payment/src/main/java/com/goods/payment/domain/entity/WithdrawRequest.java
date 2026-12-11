@@ -157,6 +157,21 @@ public class WithdrawRequest {
         this.updatedAt = processedAt;
     }
 
+    public void fail(String failureReason, LocalDateTime failedAt) {
+        validateStatus(WithdrawStatus.PROCESSING);
+        validateFailureReason(failureReason);
+        this.status = WithdrawStatus.FAILED;
+        this.failureReason = failureReason;
+        this.processedAt = Objects.requireNonNull(failedAt);
+        this.updatedAt = failedAt;
+    }
+
+    private void validateFailureReason(String failureReason) {
+        if (failureReason == null || failureReason.isBlank()) {
+            throw new IllegalArgumentException("출금 실패 사유는 필수입니다.");
+        }
+    }
+
     private void validateStatus(WithdrawStatus expected) {
         if (status != expected) {
             throw new IllegalStateException("출금 요청 상태가 " + expected + "가 아니라 변경할 수 없습니다. 현재 상태: " + status);

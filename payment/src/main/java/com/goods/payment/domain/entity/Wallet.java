@@ -150,6 +150,23 @@ public class Wallet {
                                           withdrawnAt);
     }
 
+    /**
+     * 송금에 실패한 출금액을 지갑으로 되돌린다.
+     */
+    public WalletTransaction refundWithdrawal(UUID transactionId,
+                                              Money amount,
+                                              UUID withdrawRequestId,
+                                              LocalDateTime refundedAt)
+    {
+        increaseBalance(amount, refundedAt);
+        return WalletTransaction.refundWithdrawal(transactionId,
+                                                  id,
+                                                  amount,
+                                                  balance,
+                                                  withdrawRequestId,
+                                                  refundedAt);
+    }
+
     public boolean canCover(Money amount, Money pendingRefund) {
         return balance.plus(pendingRefund).isEnough(amount);
     }

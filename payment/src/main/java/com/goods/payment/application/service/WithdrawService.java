@@ -1,11 +1,13 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.WithdrawCommand;
+import com.goods.payment.application.dto.WithdrawListItemResult;
 import com.goods.payment.application.dto.WithdrawResult;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 import com.goods.payment.common.exception.InvalidWithdrawRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
+import com.goods.payment.common.exception.WithdrawRequestNotFoundException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
@@ -17,6 +19,7 @@ import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,6 +91,56 @@ public class WithdrawService {
                                   wallet.getBalance().amount(),
                                   withdrawRequest.getRequestedAt(),
                                   withdrawRequest.getProcessedAt());
+    }
+
+    /**
+     * 관리자가 계좌로 송금을 마친 출금 요청을 완료 처리한다.
+     */
+    public WithdrawListItemResult completeWithdrawal(UUID withdrawRequestId) {
+        WithdrawRequest withdrawRequest = findWithdrawRequestForUpdate(withdrawRequestId);
+
+        withdrawRequest.complete(timeProvider.now());
+        withdrawRequestRepository.save(withdrawRequest);
+
+        return toWithdrawListItemResult(withdrawRequest);
+    }
+
+    /**
+     * 송금에 실패한 출금 요청을 실패 처리하고, 지갑에서 빠져나간 출금액을 되돌린다.
+     */
+    public WithdrawListItemResult failWithdrawal(UUID withdrawRequestId, String failureReason) {
+        WithdrawRequest withdrawRequest = findWithdrawRequestForUpdate(withdrawRequestId);
+        LocalDateTime now = timeProvider.now();
+
+        withdrawRequest.fail(failureReason, now);
+        withdrawRequestRepository.save(withdrawRequest);
+
+        Wallet wallet = walletRepository.findByMemberIdForUpdate(withdrawRequest.getMemberId())
+                .orElseThrow(WalletNotFoundException::new);
+        WalletTransaction refundTransaction = wallet.refundWithdrawal(identifierGenerator.generateUuid(),
+                                                                      withdrawRequest.getAmount(),
+                                                                      withdrawRequest.getWithdrawRequestId(),
+                                                                      now);
+        walletRepository.save(wallet);
+        walletTransactionRepository.save(refundTransaction);
+
+        return toWithdrawListItemResult(withdrawRequest);
+    }
+
+    private WithdrawRequest findWithdrawRequestForUpdate(UUID withdrawRequestId) {
+        return withdrawRequestRepository.findByIdForUpdate(withdrawRequestId)
+                .orElseThrow(WithdrawRequestNotFoundException::new);
+    }
+
+    private WithdrawListItemResult toWithdrawListItemResult(WithdrawRequest withdrawRequest) {
+        return new WithdrawListItemResult(withdrawRequest.getWithdrawRequestId(),
+                                          withdrawRequest.getAmount().amount(),
+                                          withdrawRequest.getFee().amount(),
+                                          withdrawRequest.getActualAmount().amount(),
+                                          withdrawRequest.getMaskedBankAccount(),
+                                          withdrawRequest.getStatus(),
+                                          withdrawRequest.getRequestedAt(),
+                                          withdrawRequest.getProcessedAt());
     }
 
     private void validateCommand(WithdrawCommand command) {

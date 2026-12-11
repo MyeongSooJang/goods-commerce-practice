@@ -6,6 +6,7 @@ public enum WalletTransactionType {
     AUCTION_DEPOSIT_HOLD(Direction.OUT, "auction deposit hold"),
     AUCTION_DEPOSIT_REFUND(Direction.IN, "auction deposit refund"),
     WITHDRAWAL(Direction.OUT, "wallet withdraw"),
+    WITHDRAWAL_REFUND(Direction.IN, "wallet withdraw refund"),
     SETTLEMENT(Direction.IN, "정산 지급"),
     REFUND(Direction.IN, "order refund");
 

@@ -3,6 +3,7 @@ package com.goods.payment.presentation.exception;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.presentation.dto.response.ApiResponse;
+import com.goods.common.security.exception.AuthorizationDeniedException;
 import com.goods.common.security.exception.InvalidTokenException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -23,6 +24,15 @@ public class PaymentExceptionHandler {
     public ResponseEntity<ApiResponse<Object>> handleInvalidToken(InvalidTokenException exception) {
         return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.fail("INVALID_TOKEN", exception.getMessage()));
+    }
+
+    /**
+     * 역할이 맞지 않는 요청을 403 응답과 {@code FORBIDDEN} 오류 코드로 변환한다.
+     */
+    @ExceptionHandler(AuthorizationDeniedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleAuthorizationDenied(AuthorizationDeniedException exception) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                .body(ApiResponse.fail("FORBIDDEN", exception.getMessage()));
     }
 
     /**

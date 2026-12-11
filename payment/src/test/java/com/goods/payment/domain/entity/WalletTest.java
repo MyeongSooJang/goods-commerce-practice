@@ -104,6 +104,21 @@ class WalletTest {
         }
 
         @Test
+        void 송금에_실패한_출금액을_되돌리면_잔액이_늘고_출금_환불_원장이_양수로_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
+
+            WalletTransaction transaction = wallet.refundWithdrawal(UUID.randomUUID(), won(6_000), referenceId, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(16_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.WITHDRAWAL_REFUND);
+            assertThat(transaction.getAmount()).isEqualTo(6000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(16000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
+            assertThat(transaction.getReferenceId()).isEqualTo(referenceId);
+            assertThat(transaction.getDescription()).isEqualTo("wallet withdraw refund");
+        }
+
+        @Test
         void 잔액이_바뀌면_변경_시각이_갱신된다() {
             Wallet wallet = walletWithBalance(10_000);
 

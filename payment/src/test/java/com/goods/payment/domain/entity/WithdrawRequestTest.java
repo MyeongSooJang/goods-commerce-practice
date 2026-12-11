@@ -103,4 +103,60 @@ class WithdrawRequestTest {
         assertThatThrownBy(() -> withdrawRequest.complete(processedAt))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void 송금_대기_중인_출금은_사유와_함께_실패_처리할_수_있다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+
+        withdrawRequest.fail("예금주 불일치", processedAt);
+
+        assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.FAILED);
+        assertThat(withdrawRequest.getFailureReason()).isEqualTo("예금주 불일치");
+        assertThat(withdrawRequest.getProcessedAt()).isEqualTo(processedAt);
+    }
+
+    @Test
+    void 장부가_연결되지_않은_요청_상태의_출금은_실패_처리할_수_없다() {
+        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
+
+        assertThatThrownBy(() -> withdrawRequest.fail("예금주 불일치", processedAt))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 이미_완료된_출금은_실패_처리할_수_없다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+        withdrawRequest.complete(processedAt);
+
+        assertThatThrownBy(() -> withdrawRequest.fail("예금주 불일치", processedAt))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 이미_실패한_출금은_완료할_수_없다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+        withdrawRequest.fail("예금주 불일치", processedAt);
+
+        assertThatThrownBy(() -> withdrawRequest.complete(processedAt))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 이미_실패한_출금은_다시_실패_처리할_수_없다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+        withdrawRequest.fail("예금주 불일치", processedAt);
+
+        assertThatThrownBy(() -> withdrawRequest.fail("계좌 해지", processedAt))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 실패_사유가_비어_있으면_실패_처리할_수_없다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+
+        assertThatThrownBy(() -> withdrawRequest.fail(" ", processedAt))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("출금 실패 사유는 필수입니다.");
+        assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
+    }
 }

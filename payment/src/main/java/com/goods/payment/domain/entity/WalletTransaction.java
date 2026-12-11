@@ -196,6 +196,23 @@ public class WalletTransaction {
                       createdAt);
     }
 
+    static WalletTransaction refundWithdrawal(UUID transactionId,
+                                              UUID walletId,
+                                              Money amount,
+                                              Money balanceAfter,
+                                              UUID withdrawRequestId,
+                                              LocalDateTime createdAt)
+    {
+        return create(transactionId,
+                      walletId,
+                      WalletTransactionType.WITHDRAWAL_REFUND,
+                      WalletTransactionReferenceType.WITHDRAW_REQUEST,
+                      amount,
+                      balanceAfter,
+                      withdrawRequestId,
+                      createdAt);
+    }
+
     private static WalletTransaction create(UUID transactionId,
                                             UUID walletId,
                                             WalletTransactionType transactionType,

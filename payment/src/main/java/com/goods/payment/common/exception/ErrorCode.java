@@ -29,6 +29,7 @@ public enum ErrorCode {
     ORDER_PAYMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "주문 결제 정보를 찾을 수 없습니다."),
     ESCROW_NOT_FOUND(HttpStatus.NOT_FOUND, "에스크로 정보를 찾을 수 없습니다."),
     WALLET_NOT_FOUND(HttpStatus.NOT_FOUND, "지갑 정보를 찾을 수 없습니다."),
+    WITHDRAW_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "출금 요청을 찾을 수 없습니다."),
 
     INSUFFICIENT_WALLET_BALANCE(HttpStatus.CONFLICT, "예치금 잔액이 부족합니다."),
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),
