@@ -16,10 +16,12 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.EscrowTransactionRepository;
@@ -93,7 +95,7 @@ class PaymentSearchServiceTest {
         @Test
         @DisplayName("회원 지갑을 조회하면 요약 정보를 반환한다")
         void findWalletSummary_success_returnsWalletSummary() {
-            Wallet wallet = Wallet.create(walletId, memberId, amount(30_000L), now, now);
+            Wallet wallet = WalletFixture.withBalance(walletId, memberId, 30_000L, now);
             given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
 
             WalletSummaryResult result = paymentSearchService.findWalletSummary(memberId);
@@ -156,18 +158,8 @@ class PaymentSearchServiceTest {
     @Test
     @DisplayName("거래 내역은 회원 지갑 기준으로 조회한다")
     void findAllTransactions_success_returnsWalletTransactions() {
-        Wallet wallet = Wallet.create(walletId, memberId, amount(20_000L), now, now);
-        WalletTransaction transaction = WalletTransaction.create(
-                transactionId,
-                walletId,
-                amount(10_000L),
-                amount(20_000L),
-                WalletTransactionType.CHARGE,
-                chargeId,
-                "CHARGE",
-                "wallet charge",
-                now
-        );
+        Wallet wallet = WalletFixture.withBalance(walletId, memberId, 10_000L, now);
+        WalletTransaction transaction = wallet.charge(transactionId, new Money(10_000L), chargeId, now);
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
         given(walletTransactionRepository.findByWalletId(any(), any())).willReturn(
                 new PageImpl<>(List.of(transaction), PageRequest.of(0, 20), 1)

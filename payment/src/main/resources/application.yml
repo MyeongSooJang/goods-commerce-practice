@@ -7,6 +7,10 @@ spring:
   application:
     name: payment-service
 
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
   # --- 데이터베이스 설정 (로컬 기본값) ---
   datasource:
     driver-class-name: org.postgresql.Driver

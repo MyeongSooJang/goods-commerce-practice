@@ -60,7 +60,7 @@ public class CreateChargeService {
         Charge charge = Charge.create(
                 chargeId,
                 command.memberId(),
-                wallet.getWalletId(),
+                wallet.getId(),
                 command.amount(),
                 pgOrderId,
                 requestedAt
@@ -71,7 +71,7 @@ public class CreateChargeService {
 
         return new ChargeCreateResult(
                 charge.getChargeId(),
-                wallet.getWalletId(),
+                wallet.getId(),
                 charge.getPgOrderId(),
                 charge.getRequestedAmount(),
                 charge.getChargeStatus()

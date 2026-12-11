@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import java.math.BigDecimal;
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmResult;
 import com.goods.payment.domain.entity.Charge;
@@ -16,7 +17,7 @@ import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
-import java.math.BigDecimal;
+import com.goods.payment.domain.model.Money;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,14 +105,10 @@ public class ConfirmChargeService {
                 resolveTossBankCode(confirmation)
         );
 
-        // 지갑 증가 메서드를 이용해서 값을 증가
-        BigDecimal balanceAfter = wallet.increaseBalance(confirmation.approvedAmount(), confirmation.approvedAt());
-        // 지갑 변경 이력을 저장
-        WalletTransaction walletTransaction = WalletTransaction.charge(
+        Money approvedAmount = new Money(confirmation.approvedAmount().longValueExact());
+        WalletTransaction walletTransaction = wallet.charge(
                 identifierGenerator.generateUuid(),
-                wallet.getWalletId(),
-                confirmation.approvedAmount(),
-                balanceAfter,
+                approvedAmount,
                 charge.getChargeId(),
                 confirmation.approvedAt()
         );
@@ -124,7 +121,7 @@ public class ConfirmChargeService {
                 charge.getChargeId(),
                 charge.getChargeStatus(),
                 charge.getApprovedAmount(),
-                wallet.getBalance(),
+                BigDecimal.valueOf(wallet.getBalance().amount()),
                 charge.getApprovedAt()
         );
     }

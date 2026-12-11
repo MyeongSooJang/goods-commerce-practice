@@ -1,5 +1,6 @@
 package com.goods.payment.application.service.fake;
 
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ public class InMemoryWalletTransactionRepository implements WalletTransactionRep
     }
 
     @Override
-    public Optional<WalletTransaction> findByReferenceIdAndReferenceType(UUID referenceId, String referenceType) {
+    public Optional<WalletTransaction> findByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
         throw new UnsupportedOperationException();
     }
 

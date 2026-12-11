@@ -186,13 +186,12 @@ flowchart TD
 - 출금 요청 금액만큼 지갑 잔액을 차감합니다.
 - 계좌번호와 예금주는 암호화 저장합니다.
 - 응답에는 마스킹된 계좌번호만 내려갑니다.
-- 현재는 실제 은행 연동이 아니라 Mock 완료 처리입니다.
+- 지갑 차감 후 `PROCESSING` 상태로 관리자 송금을 기다립니다. 관리자가 송금하면 `COMPLETED`가 되며, 완료 처리 API는 아직 없습니다.
 
 정책:
 
 - 최소 출금 금액: `5000원`
 - 고정 수수료: `1000원`
-- `amount > fee`
 - `wallet balance >= amount`
 
 주요 응답 필드:
@@ -316,7 +315,6 @@ DLQ:
 | `INVALID_WITHDRAW_REQUEST` | 출금 요청 오류 |
 | `INVALID_WITHDRAW_ACCOUNT` | 출금 계좌 정보 오류 |
 | `WITHDRAW_AMOUNT_BELOW_MINIMUM` | 최소 출금 금액 미달 |
-| `WITHDRAW_AMOUNT_NOT_GREATER_THAN_FEE` | 수수료 이하 출금 요청 |
 | `INVALID_INPUT_VALUE` | 공통 입력값 오류 |
 | `CHARGE_NOT_FOUND` | 충전 내역 없음 |
 | `ESCROW_NOT_FOUND` | 에스크로 없음 |

@@ -13,6 +13,7 @@ import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
@@ -70,7 +71,7 @@ class CreateChargeServiceTest {
     @DisplayName("기존 지갑이 있을 때 충전 요청 시 charge가 PENDING으로 생성된다")
     void createCharge_existingWallet_createsChargeWithPendingStatus() {
         ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(10_000L));
-        Wallet existingWallet = Wallet.create(walletId, memberId, amount(5_000L), now, now);
+        Wallet existingWallet = WalletFixture.withBalance(walletId, memberId, 5_000L, now);
 
         given(timeProvider.now()).willReturn(now);
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(existingWallet));
@@ -102,7 +103,7 @@ class CreateChargeServiceTest {
     @DisplayName("pgOrderId는 'CHARGE-{chargeId}' 형식으로 생성된다")
     void createCharge_pgOrderIdFormat() {
         ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(10_000L));
-        Wallet wallet = Wallet.create(walletId, memberId, amount(0L), now, now);
+        Wallet wallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
 
         given(timeProvider.now()).willReturn(now);
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));

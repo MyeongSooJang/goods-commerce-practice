@@ -35,7 +35,7 @@ public class PaymentInternalController {
 
         boolean hasPendingWithdrawRequest = withdrawRequests.items().stream()
                 .map(WithdrawListItemResult::status)
-                .anyMatch(status -> status == WithdrawStatus.REQUESTED || status == WithdrawStatus.PROCESSING);
+                .anyMatch(WithdrawStatus::isInProgress);
 
         return ResponseEntity.ok(ApiResponse.success(
                 new PaymentSellerWithdrawalSummaryResponse(

@@ -23,7 +23,6 @@ public enum ErrorCode {
     INVALID_WITHDRAW_REQUEST(HttpStatus.BAD_REQUEST, "출금 요청이 올바르지 않습니다."),
     INVALID_WITHDRAW_ACCOUNT(HttpStatus.BAD_REQUEST, "출금 계좌 정보가 올바르지 않습니다."),
     WITHDRAW_AMOUNT_BELOW_MINIMUM(HttpStatus.BAD_REQUEST, "최소 출금 금액보다 적은 금액은 출금할 수 없습니다."),
-    WITHDRAW_AMOUNT_NOT_GREATER_THAN_FEE(HttpStatus.BAD_REQUEST, "출금 금액은 수수료보다 커야 합니다."),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
 
     CHARGE_NOT_FOUND(HttpStatus.NOT_FOUND, "충전 내역을 찾을 수 없습니다."),

@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import java.math.BigDecimal;
 import com.goods.payment.application.dto.ChargeDetailResult;
 import com.goods.payment.application.dto.ChargeListItemResult;
 import com.goods.payment.application.dto.EscrowTransactionItemResult;
@@ -77,9 +78,9 @@ public class PaymentSearchService {
     public WalletSummaryResult findWalletSummary(UUID memberId) {
         Wallet wallet = findWallet(memberId);
         return new WalletSummaryResult(
-                wallet.getWalletId(),
+                wallet.getId(),
                 wallet.getMemberId(),
-                wallet.getBalance(),
+                BigDecimal.valueOf(wallet.getBalance().amount()),
                 wallet.getUpdatedAt()
         );
     }
@@ -126,7 +127,7 @@ public class PaymentSearchService {
     public PagedResult<WalletTransactionItemResult> findAllTransactions(UUID memberId, int page, int size) {
         Wallet wallet = findWallet(memberId);
         Page<WalletTransaction> transactionPage = walletTransactionRepository.findByWalletId(
-                wallet.getWalletId(),
+                wallet.getId(),
                 createPageRequest(page, size, "createdAt")
         );
         return toPagedResult(transactionPage.map(this::toWalletTransactionItemResult));
@@ -207,10 +208,10 @@ public class PaymentSearchService {
 
     private WalletTransactionItemResult toWalletTransactionItemResult(WalletTransaction walletTransaction) {
         return new WalletTransactionItemResult(
-                walletTransaction.getTransactionId(),
+                walletTransaction.getId(),
                 walletTransaction.getTransactionType(),
-                walletTransaction.getAmount(),
-                walletTransaction.getBalanceAfter(),
+                BigDecimal.valueOf(walletTransaction.getAmount()),
+                BigDecimal.valueOf(walletTransaction.getBalanceAfter().amount()),
                 walletTransaction.getReferenceType(),
                 walletTransaction.getReferenceId(),
                 walletTransaction.getDescription(),
@@ -252,9 +253,9 @@ public class PaymentSearchService {
     private WithdrawListItemResult toWithdrawListItemResult(WithdrawRequest withdrawRequest) {
         return new WithdrawListItemResult(
                 withdrawRequest.getWithdrawRequestId(),
-                withdrawRequest.getAmount(),
-                withdrawRequest.getFee(),
-                withdrawRequest.getActualAmount(),
+                withdrawRequest.getAmount().amount(),
+                withdrawRequest.getFee().amount(),
+                withdrawRequest.getActualAmount().amount(),
                 withdrawRequest.getMaskedBankAccount(),
                 withdrawRequest.getStatus(),
                 withdrawRequest.getRequestedAt(),

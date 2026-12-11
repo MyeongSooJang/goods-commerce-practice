@@ -21,7 +21,7 @@ import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
-import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.EscrowTransactionRepository;
@@ -37,7 +37,6 @@ import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.application.port.PaymentEventPort;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -460,27 +459,20 @@ public class PaymentRefundService {
         Wallet buyerWallet = walletRepository.findByMemberId(paymentRefund.getBuyerMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 
-        BigDecimal balanceAfter = buyerWallet.increaseBalance(refundAmount, refundedAt);
-        walletRepository.save(buyerWallet);
-
-        WalletTransaction refundTransaction = WalletTransaction.create(
+        WalletTransaction refundTransaction = buyerWallet.receiveRefund(
                 identifierGenerator.generateUuid(),
-                buyerWallet.getWalletId(),
-                refundAmount,
-                balanceAfter,
-                WalletTransactionType.REFUND,
+                new Money(refundAmount.longValueExact()),
                 paymentRefund.getRefundId(),
-                "REFUND",
-                "order refund",
                 refundedAt
         );
+        walletRepository.save(buyerWallet);
         walletTransactionRepository.save(refundTransaction);
 
         return PaymentRefundAllocation.walletAllocation(
                 identifierGenerator.generateUuid(),
                 paymentRefund.getRefundId(),
                 refundAmount,
-                refundTransaction.getTransactionId(),
+                refundTransaction.getId(),
                 refundedAt
         );
     }

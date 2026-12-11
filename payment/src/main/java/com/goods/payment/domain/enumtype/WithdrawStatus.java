@@ -4,5 +4,9 @@ public enum WithdrawStatus {
     REQUESTED,
     PROCESSING,
     COMPLETED,
-    FAILED
+    FAILED;
+
+    public boolean isInProgress() {
+        return this == REQUESTED || this == PROCESSING;
+    }
 }

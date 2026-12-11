@@ -3,10 +3,11 @@ package com.goods.payment.domain.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.math.BigDecimal;
+import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
+import com.goods.payment.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -14,169 +15,212 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Wallet 도메인 테스트")
 class WalletTest {
 
-    private UUID walletId;
-    private UUID memberId;
-    private LocalDateTime now;
+    private final UUID walletId = UUID.randomUUID();
+    private final UUID memberId = UUID.randomUUID();
+    private final UUID referenceId = UUID.randomUUID();
+    private final LocalDateTime now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
+    private final LocalDateTime later = now.plusMinutes(5);
 
-    @BeforeEach
-    void setUp() {
-        walletId = UUID.randomUUID();
-        memberId = UUID.randomUUID();
-        now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
+    private Wallet walletWithBalance(long balance) {
+        return WalletFixture.withBalance(walletId, memberId, balance, now);
     }
 
-    private BigDecimal amount(long value) {
-        return BigDecimal.valueOf(value);
-    }
-
-    private Wallet createWallet(long initialBalance) {
-        return Wallet.create(walletId, memberId, amount(initialBalance), now, now);
+    private Money won(long amount) {
+        return new Money(amount);
     }
 
     @Nested
-    @DisplayName("Wallet.create() 생성 테스트")
+    @DisplayName("지갑 개설")
     class Create {
 
         @Test
-        @DisplayName("Wallet 생성 시 초기 잔액이 올바르게 설정된다")
-        void create_setsInitialBalance() {
-            Wallet wallet = createWallet(5_000L);
+        void 새로_개설한_지갑의_잔액은_0원이다() {
+            Wallet wallet = Wallet.create(walletId, memberId, now);
 
-            assertThat(wallet.getBalance()).isEqualTo(amount(5_000L));
-        }
-
-        @Test
-        @DisplayName("Wallet 생성 시 memberId가 올바르게 저장된다")
-        void create_setsMemberId() {
-            Wallet wallet = createWallet(0L);
-
-            assertThat(wallet.getMemberId()).isEqualTo(memberId);
-            assertThat(wallet.getWalletId()).isEqualTo(walletId);
+            assertThat(wallet.getBalance()).isEqualTo(Money.ZERO);
         }
     }
 
     @Nested
-    @DisplayName("Wallet.increaseBalance() 잔액 증가 테스트")
-    class IncreaseBalance {
+    @DisplayName("잔액을 늘리는 행동")
+    class Deposit {
 
         @Test
-        @DisplayName("충전 금액만큼 잔액이 증가한다")
-        void increaseBalance_addsAmountToBalance() {
-            Wallet wallet = createWallet(10_000L);
-            LocalDateTime updatedAt = now.plusMinutes(5);
+        void 충전하면_잔액이_늘고_충전_원장이_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
 
-            BigDecimal newBalance = wallet.increaseBalance(amount(5_000L), updatedAt);
+            WalletTransaction transaction = wallet.charge(UUID.randomUUID(), won(5_000), referenceId, later);
 
-            assertThat(newBalance).isEqualTo(amount(15_000L));
-            assertThat(wallet.getBalance()).isEqualTo(amount(15_000L));
+            assertThat(wallet.getBalance()).isEqualTo(won(15_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.CHARGE);
+            assertThat(transaction.getAmount()).isEqualTo(5000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(15000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.CHARGE);
+            assertThat(transaction.getDescription()).isEqualTo("wallet charge");
+            assertThat(transaction.getReferenceId()).isEqualTo(referenceId);
         }
 
         @Test
-        @DisplayName("잔액 증가 후 updatedAt이 갱신된다")
-        void increaseBalance_updatesUpdatedAt() {
-            Wallet wallet = createWallet(0L);
-            LocalDateTime updatedAt = now.plusMinutes(10);
+        void 결제_환불을_받으면_잔액이_늘고_환불_원장이_양수로_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
 
-            wallet.increaseBalance(amount(1_000L), updatedAt);
+            WalletTransaction transaction = wallet.receiveRefund(UUID.randomUUID(), won(3_000), referenceId, later);
 
-            assertThat(wallet.getUpdatedAt()).isEqualTo(updatedAt);
+            assertThat(wallet.getBalance()).isEqualTo(won(13_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.REFUND);
+            assertThat(transaction.getAmount()).isEqualTo(3000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(13000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.REFUND);
+            assertThat(transaction.getDescription()).isEqualTo("order refund");
         }
 
         @Test
-        @DisplayName("0 이하 금액으로 증가 요청 시 예외가 발생한다 - 0원")
-        void increaseBalance_zeroAmount_throwsException() {
-            Wallet wallet = createWallet(10_000L);
+        void 경매_보증금을_돌려받으면_잔액이_늘고_보증금_환불_원장이_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
 
-            assertThatThrownBy(() -> wallet.increaseBalance(amount(0L), now))
-                    .isInstanceOf(IllegalArgumentException.class);
+            WalletTransaction transaction = wallet.returnAuctionDeposit(UUID.randomUUID(), won(1_000), referenceId, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(11_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.AUCTION_DEPOSIT_REFUND);
+            assertThat(transaction.getAmount()).isEqualTo(1000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(11000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.AUCTION_BID);
+            assertThat(transaction.getDescription()).isEqualTo("auction deposit refund");
         }
 
         @Test
-        @DisplayName("0 이하 금액으로 증가 요청 시 예외가 발생한다 - 음수")
-        void increaseBalance_negativeAmount_throwsException() {
-            Wallet wallet = createWallet(10_000L);
+        void 정산금을_받으면_잔액이_늘고_받은_정산_유형으로_원장이_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
 
-            assertThatThrownBy(() -> wallet.increaseBalance(amount(-1_000L), now))
-                    .isInstanceOf(IllegalArgumentException.class);
+            WalletTransaction transaction = wallet.receiveSettlement(
+                    UUID.randomUUID(), won(7_000), referenceId, WalletTransactionReferenceType.MONTHLY_SETTLEMENT, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(17_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.SETTLEMENT);
+            assertThat(transaction.getAmount()).isEqualTo(7000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(17000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.MONTHLY_SETTLEMENT);
+            assertThat(transaction.getDescription()).isEqualTo("정산 지급");
         }
 
         @Test
-        @DisplayName("여러 번 충전 시 잔액이 누적된다")
-        void increaseBalance_multipleTimes_accumulates() {
-            Wallet wallet = createWallet(0L);
+        void 잔액이_바뀌면_변경_시각이_갱신된다() {
+            Wallet wallet = walletWithBalance(10_000);
 
-            wallet.increaseBalance(amount(10_000L), now.plusMinutes(1));
-            wallet.increaseBalance(amount(5_000L), now.plusMinutes(2));
+            wallet.charge(UUID.randomUUID(), won(1_000), referenceId, later);
 
-            assertThat(wallet.getBalance()).isEqualTo(amount(15_000L));
-        }
-    }
-
-    @Nested
-    @DisplayName("Wallet.applyTransaction() 테스트")
-    class ApplyTransaction {
-
-        @Test
-        @DisplayName("applyTransaction() 호출 시 잔액과 updatedAt이 업데이트된다")
-        void applyTransaction_updatesBalanceAndTimestamp() {
-            Wallet wallet = createWallet(10_000L);
-            LocalDateTime updatedAt = now.plusMinutes(5);
-
-            wallet.applyTransaction(amount(20_000L), updatedAt);
-
-            assertThat(wallet.getBalance()).isEqualTo(amount(20_000L));
-            assertThat(wallet.getUpdatedAt()).isEqualTo(updatedAt);
-        }
-    }
-
-    @Nested
-    @DisplayName("Wallet.decreaseBalance() 환불 차감 테스트")
-    class DecreaseBalance {
-
-        @Test
-        @DisplayName("환불 금액만큼 잔액이 차감된다")
-        void decreaseBalance_subtractsAmountFromBalance() {
-            Wallet wallet = createWallet(10_000L);
-            LocalDateTime updatedAt = now.plusMinutes(5);
-
-            BigDecimal newBalance = wallet.decreaseBalance(amount(4_000L), updatedAt);
-
-            assertThat(newBalance).isEqualTo(amount(6_000L));
-            assertThat(wallet.getBalance()).isEqualTo(amount(6_000L));
-            assertThat(wallet.getUpdatedAt()).isEqualTo(updatedAt);
+            assertThat(wallet.getUpdatedAt()).isEqualTo(later);
         }
 
         @Test
-        @DisplayName("잔액보다 큰 금액 차감 시 예외가 발생한다")
-        void decreaseBalance_insufficientBalance_throwsException() {
-            Wallet wallet = createWallet(3_000L);
+        void 넣는_금액이_0원이면_넣을_수_없다() {
+            Wallet wallet = walletWithBalance(10_000);
 
-            assertThatThrownBy(() -> wallet.decreaseBalance(amount(4_000L), now))
+            assertThatThrownBy(() -> wallet.charge(UUID.randomUUID(), Money.ZERO, referenceId, later))
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
     @Nested
-    @DisplayName("Wallet.canCover() 테스트")
+    @DisplayName("잔액을 줄이는 행동")
+    class Withdraw {
+
+        @Test
+        void 주문을_결제하면_잔액이_줄고_구매_원장이_음수로_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
+
+            WalletTransaction transaction = wallet.payOrder(UUID.randomUUID(), won(4_000), referenceId, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(6_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.PURCHASE);
+            assertThat(transaction.getAmount()).isEqualTo(-4000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(6000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.ORDER);
+            assertThat(transaction.getDescription()).isEqualTo("order purchase");
+        }
+
+        @Test
+        void 경매_보증금을_묶으면_잔액이_줄고_보증금_보관_원장이_음수로_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
+
+            WalletTransaction transaction = wallet.holdAuctionDeposit(UUID.randomUUID(), won(1_000), referenceId, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(9_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.AUCTION_DEPOSIT_HOLD);
+            assertThat(transaction.getAmount()).isEqualTo(-1000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(9000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.AUCTION_BID);
+            assertThat(transaction.getDescription()).isEqualTo("auction deposit hold");
+        }
+
+        @Test
+        void 출금하면_잔액이_줄고_출금_원장이_음수로_남는다() {
+            Wallet wallet = walletWithBalance(10_000);
+
+            WalletTransaction transaction = wallet.withdraw(UUID.randomUUID(), won(6_000), referenceId, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(4_000));
+            assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.WITHDRAWAL);
+            assertThat(transaction.getAmount()).isEqualTo(-6000L);
+            assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(4000L));
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
+            assertThat(transaction.getDescription()).isEqualTo("wallet withdraw");
+        }
+
+        @Test
+        void 잔액과_같은_금액을_빼면_잔액이_0원이_된다() {
+            Wallet wallet = walletWithBalance(3_000);
+
+            wallet.payOrder(UUID.randomUUID(), won(3_000), referenceId, later);
+
+            assertThat(wallet.getBalance()).isEqualTo(Money.ZERO);
+        }
+
+        @Test
+        void 잔액보다_큰_금액은_뺄_수_없다() {
+            Wallet wallet = walletWithBalance(3_000);
+
+            assertThatThrownBy(() -> wallet.payOrder(UUID.randomUUID(), won(3_001), referenceId, later))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("잔액이 부족합니다.");
+        }
+
+        @Test
+        void 잔액이_부족해_실패하면_잔액은_그대로다() {
+            Wallet wallet = walletWithBalance(3_000);
+
+            assertThatThrownBy(() -> wallet.withdraw(UUID.randomUUID(), won(4_000), referenceId, later))
+                    .isInstanceOf(IllegalArgumentException.class);
+
+            assertThat(wallet.getBalance()).isEqualTo(won(3_000));
+        }
+
+        @Test
+        void 빼는_금액이_0원이면_뺄_수_없다() {
+            Wallet wallet = walletWithBalance(3_000);
+
+            assertThatThrownBy(() -> wallet.payOrder(UUID.randomUUID(), Money.ZERO, referenceId, later))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("낼 수 있는지 판단")
     class CanCover {
 
         @Test
-        @DisplayName("잔액이 금액 이상이면 true")
-        void canCover_balanceIsEnough_returnsTrue() {
-            assertThat(createWallet(1_000L).canCover(amount(1_000L), BigDecimal.ZERO)).isTrue();
+        void 잔액이_금액_이상이면_낼_수_있다() {
+            assertThat(walletWithBalance(1_000).canCover(won(1_000), Money.ZERO)).isTrue();
         }
 
         @Test
-        @DisplayName("잔액이 금액보다 적으면 false")
-        void canCover_balanceIsShort_returnsFalse() {
-            assertThat(createWallet(999L).canCover(amount(1_000L), BigDecimal.ZERO)).isFalse();
+        void 잔액이_금액보다_적으면_낼_수_없다() {
+            assertThat(walletWithBalance(999).canCover(won(1_000), Money.ZERO)).isFalse();
         }
 
         @Test
-        @DisplayName("곧 환불될 금액을 더해 충분하면 true")
-        void canCover_pendingRefundMakesItEnough_returnsTrue() {
-            assertThat(createWallet(500L).canCover(amount(1_000L), amount(500L))).isTrue();
+        void 곧_돌려받을_금액을_더해_충분하면_낼_수_있다() {
+            assertThat(walletWithBalance(500).canCover(won(1_000), won(500))).isTrue();
         }
     }
 }
-
