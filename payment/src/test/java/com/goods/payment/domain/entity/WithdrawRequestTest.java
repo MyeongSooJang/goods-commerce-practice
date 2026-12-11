@@ -15,10 +15,9 @@ import org.junit.jupiter.api.Test;
 class WithdrawRequestTest {
 
     private final LocalDateTime requestedAt = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
-    private final LocalDateTime processingAt = requestedAt.plusSeconds(1);
     private final LocalDateTime processedAt = requestedAt.plusDays(1);
 
-    private WithdrawRequest requestedWithdraw(long amount) {
+    private WithdrawRequest processingWithdraw(long amount) {
         return WithdrawRequest.create(UUID.randomUUID(),
                                       UUID.randomUUID(),
                                       UUID.randomUUID(),
@@ -28,21 +27,20 @@ class WithdrawRequestTest {
     }
 
     private WithdrawRequest processingWithdraw() {
-        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
-        withdrawRequest.startProcessing(UUID.randomUUID(), processingAt);
-        return withdrawRequest;
+        return processingWithdraw(10_000L);
     }
 
     @Test
-    void 출금을_요청하면_요청_상태이다() {
-        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
+    void 출금을_요청하면_바로_송금_대기_상태가_된다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
 
-        assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.REQUESTED);
+        assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
+        assertThat(withdrawRequest.getProcessedAt()).isNull();
     }
 
     @Test
     void 출금을_요청하면_수수료를_뺀_실수령액이_정해진다() {
-        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
+        WithdrawRequest withdrawRequest = processingWithdraw();
 
         assertThat(withdrawRequest.getFee()).isEqualTo(new Money(1_000L));
         assertThat(withdrawRequest.getActualAmount()).isEqualTo(new Money(9_000L));
@@ -50,30 +48,10 @@ class WithdrawRequestTest {
 
     @Test
     void 최소_출금액보다_적으면_출금을_요청할_수_없다() {
-        assertThatThrownBy(() -> requestedWithdraw(4_999L))
+        assertThatThrownBy(() -> processingWithdraw(4_999L))
                 .isInstanceOf(WithdrawAmountBelowMinimumException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.WITHDRAW_AMOUNT_BELOW_MINIMUM);
-    }
-
-    @Test
-    void 요청된_출금은_장부를_연결하고_송금_대기_상태가_된다() {
-        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
-        UUID walletTransactionId = UUID.randomUUID();
-
-        withdrawRequest.startProcessing(walletTransactionId, processingAt);
-
-        assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
-        assertThat(withdrawRequest.getWalletTransactionId()).isEqualTo(walletTransactionId);
-        assertThat(withdrawRequest.getProcessedAt()).isNull();
-    }
-
-    @Test
-    void 이미_송금_대기_중인_출금은_다시_송금_대기로_바꿀_수_없다() {
-        WithdrawRequest withdrawRequest = processingWithdraw();
-
-        assertThatThrownBy(() -> withdrawRequest.startProcessing(UUID.randomUUID(), processingAt))
-                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -84,14 +62,6 @@ class WithdrawRequestTest {
 
         assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.COMPLETED);
         assertThat(withdrawRequest.getProcessedAt()).isEqualTo(processedAt);
-    }
-
-    @Test
-    void 장부가_연결되지_않은_요청_상태의_출금은_완료할_수_없다() {
-        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
-
-        assertThatThrownBy(() -> withdrawRequest.complete(processedAt))
-                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -112,14 +82,6 @@ class WithdrawRequestTest {
         assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.FAILED);
         assertThat(withdrawRequest.getFailureReason()).isEqualTo("예금주 불일치");
         assertThat(withdrawRequest.getProcessedAt()).isEqualTo(processedAt);
-    }
-
-    @Test
-    void 장부가_연결되지_않은_요청_상태의_출금은_실패_처리할_수_없다() {
-        WithdrawRequest withdrawRequest = requestedWithdraw(10_000L);
-
-        assertThatThrownBy(() -> withdrawRequest.fail("예금주 불일치", processedAt))
-                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

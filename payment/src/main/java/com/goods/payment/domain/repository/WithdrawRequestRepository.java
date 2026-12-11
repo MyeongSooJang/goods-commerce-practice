@@ -14,5 +14,5 @@ public interface WithdrawRequestRepository {
 
     Optional<WithdrawRequest> findByIdForUpdate(UUID withdrawRequestId);
 
-    boolean existsInProgressByMemberId(UUID memberId);
+    boolean existsProcessingByMemberId(UUID memberId);
 }

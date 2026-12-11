@@ -67,7 +67,6 @@ public class WithdrawService {
                                                               withdrawRequest.getWithdrawRequestId(),
                                                               now);
 
-        withdrawRequest.startProcessing(walletTransaction.getId(), now);
         saveWithdrawal(wallet, walletTransaction, withdrawRequest);
         return toWithdrawResult(withdrawRequest, wallet);
     }

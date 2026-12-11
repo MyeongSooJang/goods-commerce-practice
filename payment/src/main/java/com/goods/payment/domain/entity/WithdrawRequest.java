@@ -63,9 +63,6 @@ public class WithdrawRequest {
     @Column(name = "failure_reason")
     private String failureReason;
 
-    @Column(name = "wallet_transaction_id")
-    private UUID walletTransactionId;
-
     @Column(name = "requested_at", nullable = false, updatable = false)
     private LocalDateTime requestedAt;
 
@@ -90,7 +87,6 @@ public class WithdrawRequest {
             String maskedBankAccount,
             WithdrawStatus status,
             String failureReason,
-            UUID walletTransactionId,
             LocalDateTime requestedAt,
             LocalDateTime processedAt,
             LocalDateTime createdAt,
@@ -107,7 +103,6 @@ public class WithdrawRequest {
         this.maskedBankAccount = Objects.requireNonNull(maskedBankAccount);
         this.status = Objects.requireNonNull(status);
         this.failureReason = failureReason;
-        this.walletTransactionId = walletTransactionId;
         this.requestedAt = Objects.requireNonNull(requestedAt);
         this.processedAt = processedAt;
         this.createdAt = Objects.requireNonNull(createdAt);
@@ -133,20 +128,12 @@ public class WithdrawRequest {
                                    bankAccount.encryptedBankAccount(),
                                    bankAccount.encryptedAccountHolder(),
                                    bankAccount.maskedBankAccount(),
-                                   WithdrawStatus.REQUESTED,
-                                   null,
+                                   WithdrawStatus.PROCESSING,
                                    null,
                                    requestedAt,
                                    null,
                                    requestedAt,
                                    requestedAt);
-    }
-
-    public void startProcessing(UUID walletTransactionId, LocalDateTime processingAt) {
-        validateStatus(WithdrawStatus.REQUESTED);
-        this.walletTransactionId = Objects.requireNonNull(walletTransactionId);
-        this.status = WithdrawStatus.PROCESSING;
-        this.updatedAt = Objects.requireNonNull(processingAt);
     }
 
     public void complete(LocalDateTime processedAt) {

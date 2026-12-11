@@ -160,7 +160,7 @@ public class PaymentSearchService {
      */
     public SellerWithdrawalSummaryResult findSellerWithdrawalSummary(UUID sellerId) {
         return new SellerWithdrawalSummaryResult(escrowRepository.existsPendingBySellerMemberId(sellerId),
-                                                 withdrawRequestRepository.existsInProgressByMemberId(sellerId));
+                                                 withdrawRequestRepository.existsProcessingByMemberId(sellerId));
     }
 
     public OrderPaymentDetailResult findOrderPaymentByOrderId(UUID memberId, UUID orderId) {

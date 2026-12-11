@@ -19,6 +19,7 @@ import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
@@ -77,11 +78,10 @@ class WithdrawServiceTest {
                                                                  new Money(withdrawAmount),
                                                                  new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
                                                                  REQUESTED_AT);
-        WalletTransaction withdrawTransaction = wallet.withdraw(UUID.randomUUID(),
-                                                                withdrawRequest.getAmount(),
-                                                                withdrawRequest.getWithdrawRequestId(),
-                                                                REQUESTED_AT);
-        withdrawRequest.startProcessing(withdrawTransaction.getId(), REQUESTED_AT);
+        wallet.withdraw(UUID.randomUUID(),
+                        withdrawRequest.getAmount(),
+                        withdrawRequest.getWithdrawRequestId(),
+                        REQUESTED_AT);
         return withdrawRequest;
     }
 
@@ -104,6 +104,10 @@ class WithdrawServiceTest {
         assertThat(result.walletBalance()).isEqualTo(10_000L);
         verify(withdrawAccountProtectionPort).encrypt("123456789");
         verify(withdrawAccountProtectionPort).encrypt("홍길동");
+        ArgumentCaptor<WalletTransaction> savedTransaction = ArgumentCaptor.forClass(WalletTransaction.class);
+        verify(walletTransactionRepository).save(savedTransaction.capture());
+        assertThat(savedTransaction.getValue().getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
+        assertThat(savedTransaction.getValue().getReferenceId()).isEqualTo(result.withdrawRequestId());
     }
 
     @Test
