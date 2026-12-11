@@ -1,6 +1,6 @@
 ---
 name: oop-principles
-description: goods-commerce-practice에서 Java/Spring/JPA 코드를 설계·추가·리팩터링할 때 쓴다. "기능 추가", "API 만들어줘", "리팩터링", "설계 제안", "이 로직 어디에 둘까", "인터페이스 만들까", "확장 대비" 같은 요청, 또는 Service가 엔티티 getter로 꺼내 판단하거나, 타입·상태로 if/switch 분기하거나, extends로 코드를 재사용하려 할 때 반드시 먼저 사용한다. Service나 엔티티를 고치는 작업이면 OOP를 언급하지 않아도 적용한다.
+description: goods-commerce-practice에서 Java/Spring/JPA 코드를 설계·추가·리팩터링할 때 쓴다. "기능 추가", "API 만들어줘", "리팩터링", "설계 제안", "이 로직 어디에 둘까", "인터페이스 만들까", "확장 대비", "Service가 너무 길다/비대하다", "분리해줘", "오케스트레이션만 하게", "도메인으로 옮겨줘", "이 모듈 정리하자" 같은 요청, 또는 Service가 엔티티 getter로 꺼내 판단하거나, 타입·상태로 if/switch 분기하거나, extends로 코드를 재사용하려 할 때 반드시 먼저 사용한다. Service나 엔티티를 고치는 작업이면 OOP를 언급하지 않아도 적용한다.
 ---
 
 # 요구사항을 객체의 책임으로 바꾸기
@@ -11,6 +11,7 @@ description: goods-commerce-practice에서 Java/Spring/JPA 코드를 설계·추
 
 ## 작성 절차
 
+0. **모듈이나 도메인 하나를 통째로 정리하는 리팩터링이면** `references/refactoring-workflow.md`의 순서(행동 지도 → 안쪽 도메인부터 설계 → Service 스캔 → 하나씩 옮기기 → 검증 → 이유별 커밋)를 따른다. 아래 1~5는 그 안에서 변경 하나를 설계할 때 쓴다.
 1. **요구를 메시지로 바꾼다.** 문장 하나를 "누가 누구에게 무엇을 시키는가"로 쓴다. (`orderItem.cancel()`, `auction.closeAt(now, winningBid)`)
 2. **책임을 맡을 객체를 고른다.** `references/design-decisions.md`에서 지금 상황에 맞는 절을 찾아 신호를 대조한다.
 3. **기존 코드를 먼저 스캔한다.** 기존 Service·엔티티를 수정하는 작업이면 대상과 연관 클래스를 읽고 Tell Don't Ask 위반을 찾는다. 위반이 있으면 **코드를 쓰기 전에 보고하고 같이 고칠지 묻는다.** 절차와 보고 형식은 `references/legacy-scan.md`.
@@ -23,6 +24,7 @@ description: goods-commerce-practice에서 Java/Spring/JPA 코드를 설계·추
 |---|---|
 | `references/design-decisions.md` | 규칙 위치, getter 판단 제거, 분기 처리, 의존성, 상속·합성을 정할 때 |
 | `references/legacy-scan.md` | 기존 코드를 수정하기 전 스캔 절차와 보고 형식 |
+| `references/refactoring-workflow.md` | 모듈·도메인 단위 리팩터링의 진행 순서, 예외 타입 변경 시 영향 확인, 검증·커밋 방식 |
 
 ## 합리화 함정 — 이 생각이 들면 멈춘다
 
@@ -33,3 +35,5 @@ description: goods-commerce-practice에서 Java/Spring/JPA 코드를 설계·추
 | "Controller와 Service 사이에 UseCase 인터페이스를 두자" | 만들지 않는다. 프로젝트 전체에서 제거했다. 인터페이스는 바깥으로 나가는 Port에만 둔다. |
 | "나중에 쓸 수도 있으니 인터페이스부터" | '수도 있다'는 확정이 아니다. 변형이 둘이 되면 추가한다. |
 | "같은 파일에 위반이 또 있으니 같이 고치자" | 동의 없이 고치지 않는다. 보고만 한다. |
+| "예외 타입만 바꿨으니 동작은 같다" | 그 예외를 `catch`해 결과 코드를 정하는 곳이 있을 수 있다. `grep "catch (예외타입"`으로 찾는다. |
+| "테스트가 통과했으니 됐다" | 넣은 핵심 줄을 지워도 통과하는지 확인한다. mock이 항상 같은 값을 돌려주면 시각·순서 차이를 잡지 못한다. |
