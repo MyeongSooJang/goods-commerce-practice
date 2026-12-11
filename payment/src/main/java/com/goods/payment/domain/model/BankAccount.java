@@ -8,6 +8,7 @@ import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 public record BankAccount(String number, String holder) {
 
     private static final String NUMBER_PATTERN = "\\d{6,20}";
+    private static final int SHORT_NUMBER_MAX_LENGTH = 8;
 
     public BankAccount {
         if (number == null || number.isBlank()) {
@@ -21,5 +22,16 @@ public record BankAccount(String number, String holder) {
             throw new InvalidWithdrawAccountException("출금 계좌번호는 숫자만 입력할 수 있으며 6자 이상 20자 이하여야 합니다.");
         }
         holder = holder.trim();
+    }
+
+    /**
+     * 화면에 보여 줄 계좌번호다. 8자리 이하는 앞 2자리와 뒤 2자리만(12****78), 그보다 길면 앞 3자리와 뒤 4자리만(123-****-6789) 남긴다.
+     */
+    public String maskNumber() {
+        int length = number.length();
+        if (length <= SHORT_NUMBER_MAX_LENGTH) {
+            return number.substring(0, 2) + "****" + number.substring(length - 2);
+        }
+        return number.substring(0, 3) + "-****-" + number.substring(length - 4);
     }
 }

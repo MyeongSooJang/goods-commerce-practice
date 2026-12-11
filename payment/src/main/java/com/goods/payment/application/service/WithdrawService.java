@@ -122,7 +122,7 @@ public class WithdrawService {
     private ProtectedBankAccount protectBankAccount(BankAccount bankAccount) {
         return new ProtectedBankAccount(withdrawAccountProtectionPort.encrypt(bankAccount.number()),
                                         withdrawAccountProtectionPort.encrypt(bankAccount.holder()),
-                                        withdrawAccountProtectionPort.mask(bankAccount.number()));
+                                        bankAccount.maskNumber());
     }
 
     private WithdrawResult toWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {

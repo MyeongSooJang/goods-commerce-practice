@@ -43,20 +43,6 @@ public class WithdrawAccountProtectionAdapter implements WithdrawAccountProtecti
         }
     }
 
-    @Override
-    public String mask(String normalizedBankAccount) {
-        int length = normalizedBankAccount.length();
-        if (length <= 4) {
-            return "****";
-        }
-        if (length <= 8) {
-            return normalizedBankAccount.substring(0, 2) + "****"
-                    + normalizedBankAccount.substring(length - 2);
-        }
-        return normalizedBankAccount.substring(0, 3) + "-****-"
-                + normalizedBankAccount.substring(length - 4);
-    }
-
     private SecretKeySpec buildKey() throws NoSuchAlgorithmException {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         byte[] keyBytes = digest.digest(properties.secretKey().getBytes(StandardCharsets.UTF_8));

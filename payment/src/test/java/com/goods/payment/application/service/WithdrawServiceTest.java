@@ -93,14 +93,13 @@ class WithdrawServiceTest {
         given(timeProvider.now()).willReturn(REQUESTED_AT);
         given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
-        given(withdrawAccountProtectionPort.mask("123456789")).willReturn("123***789");
 
         // when
         WithdrawResult result = withdrawService.withdraw(new WithdrawCommand(memberId, 10_000L, "123-456-789", " 홍길동 "));
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.PROCESSING);
-        assertThat(result.maskedBankAccount()).isEqualTo("123***789");
+        assertThat(result.maskedBankAccount()).isEqualTo("123-****-6789");
         assertThat(result.walletBalance()).isEqualTo(10_000L);
         verify(withdrawAccountProtectionPort).encrypt("123456789");
         verify(withdrawAccountProtectionPort).encrypt("홍길동");
@@ -118,7 +117,6 @@ class WithdrawServiceTest {
         given(timeProvider.now()).willReturn(REQUESTED_AT);
         given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
-        given(withdrawAccountProtectionPort.mask(anyString())).willReturn("123***789");
 
         // when & then
         assertThatThrownBy(() -> withdrawService.withdraw(new WithdrawCommand(memberId, 10_000L, "123456789", "홍길동")))

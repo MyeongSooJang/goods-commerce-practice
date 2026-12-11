@@ -7,6 +7,7 @@ import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -30,6 +31,21 @@ class BankAccountTest {
 
         // then
         assertThat(bankAccount.number()).isEqualTo(number);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "123456, 12****56",
+            "12345678, 12****78",
+            "123456789, 123-****-6789",
+            "12345678901234567890, 123-****-7890"
+    })
+    void 계좌번호는_8자리까지_앞뒤_2자리만_그보다_길면_앞_3자리와_뒤_4자리만_보여_준다(String number, String masked) {
+        // given
+        BankAccount bankAccount = new BankAccount(number, "홍길동");
+
+        // when & then
+        assertThat(bankAccount.maskNumber()).isEqualTo(masked);
     }
 
     @ParameterizedTest
