@@ -95,7 +95,7 @@ class WithdrawServiceTest {
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
 
         // when
-        WithdrawResult result = withdrawService.withdraw(new WithdrawCommand(memberId, 10_000L, "123-456-789", " 홍길동 "));
+        WithdrawResult result = withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, "123-456-789", " 홍길동 "));
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.PROCESSING);
@@ -119,7 +119,7 @@ class WithdrawServiceTest {
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
 
         // when & then
-        assertThatThrownBy(() -> withdrawService.withdraw(new WithdrawCommand(memberId, 10_000L, "123456789", "홍길동")))
+        assertThatThrownBy(() -> withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, "123456789", "홍길동")))
                 .isInstanceOf(InsufficientWalletBalanceException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INSUFFICIENT_WALLET_BALANCE);

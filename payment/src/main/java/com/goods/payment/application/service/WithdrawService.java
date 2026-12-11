@@ -49,14 +49,14 @@ public class WithdrawService {
         this.withdrawAccountProtectionPort = withdrawAccountProtectionPort;
     }
 
-    public WithdrawResult withdraw(WithdrawCommand command) {
+    public WithdrawResult withdraw(UUID memberId, WithdrawCommand command) {
         Money amount = new Money(command.amount());
         BankAccount bankAccount = new BankAccount(command.bankAccount(), command.accountHolder());
-        Wallet wallet = findWalletForUpdate(command.memberId());
+        Wallet wallet = findWalletForUpdate(memberId);
         LocalDateTime now = timeProvider.now();
 
         WithdrawRequest withdrawRequest = WithdrawRequest.create(identifierGenerator.generateUuid(),
-                                                                 command.memberId(),
+                                                                 memberId,
                                                                  wallet.getId(),
                                                                  amount,
                                                                  protectBankAccount(bankAccount),
