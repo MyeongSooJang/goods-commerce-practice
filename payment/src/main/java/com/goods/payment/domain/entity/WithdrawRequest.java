@@ -117,7 +117,7 @@ public class WithdrawRequest {
                                          LocalDateTime requestedAt)
     {
         WithdrawPolicy.validateAmount(amount);
-        Money fee = WithdrawPolicy.calculateFee(amount);
+        Money fee = WithdrawPolicy.calculateFee();
         Money actualAmount = amount.minus(fee);
         return new WithdrawRequest(withdrawRequestId,
                                    memberId,

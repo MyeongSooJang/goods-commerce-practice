@@ -16,7 +16,7 @@ public class WithdrawPolicy {
         }
     }
 
-    public static Money calculateFee(Money amount) {
+    public static Money calculateFee() {
         return FEE;
     }
 }
