@@ -10,6 +10,8 @@ paths:
 ## 이름
 
 - 동사로 시작한다. `process`/`handle`/`doIt`처럼 무엇을 하는지 안 드러나는 이름은 쓰지 않는다. (Kafka 리스너의 `handle`처럼 프레임워크 관례인 경우는 예외)
+- 누구나 흔히 쓰는 동사를 쓴다: `create`, `find`, `update`, `delete`, `add`, `remove`, `complete`, `fail`, `cancel`, `refund`, `approve`, `reject`, `validate`, `calculate`. `await`, `return`, `receive`처럼 한 번 더 해석해야 하는 동사는 피한다 (`awaitTransfer` → `startProcessing`, `returnWithdrawal` → `refundWithdrawal`). 같은 동작은 저장소에 이미 쓰인 동사로 맞춘다.
+- 잠금을 거는 조회는 이름 끝에 `ForUpdate`를 붙여 호출부에서 잠금이 보이게 한다 (`findByMemberIdForUpdate`). "있는지"만 묻는 조회는 `exists...`로 짓는다.
 - 조회는 `find`(`search`/`fetch`/`get` 대신), 판단은 `is/has/can`, 변경은 의도를 드러내는 동사(`cancel`, `changeShippingInfo`)를 쓴다. `setX` 금지.
 - `advance`, `proceed`처럼 한 번 더 해석해야 하는 단어 대신 `change`, `start`, `move`를 쓴다. 같은 동작을 가리키는 동사는 한 단어로 통일한다.
 - 새 `of`/`from`을 만들지 않는다. 값만 담는 객체는 `new`를 쓰고, 변환·결합처럼 하는 일이 있으면 그 일을 이름에 쓴다 (`ProductResponse.attachImages(product, images)`). 엔티티의 `create(...)`는 예외다. 기존 `of`/`from`은 범위 밖이면 고치지 않고 보고만 한다.
