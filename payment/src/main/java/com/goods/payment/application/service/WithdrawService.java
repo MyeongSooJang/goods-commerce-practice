@@ -11,7 +11,7 @@ import com.goods.payment.common.exception.WithdrawAmountNotGreaterThanFeeExcepti
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
-import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
@@ -20,7 +20,6 @@ import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +29,6 @@ public class WithdrawService {
 
     private static final BigDecimal MINIMUM_WITHDRAW_AMOUNT = BigDecimal.valueOf(5_000L);
     private static final BigDecimal WITHDRAW_FEE = BigDecimal.valueOf(1_000L);
-    private static final String WITHDRAW_REFERENCE_TYPE = "WITHDRAW_REQUEST";
 
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
@@ -79,16 +77,13 @@ public class WithdrawService {
         );
         withdrawRequestRepository.save(withdrawRequest);
 
-        BigDecimal balanceAfter = wallet.decreaseBalance(command.amount(), now);
-        walletRepository.save(wallet);
-
-        WalletTransaction walletTransaction = createWithdrawalTransaction(
-                wallet.getWalletId(),
-                command.amount(),
-                balanceAfter,
+        WalletTransaction walletTransaction = wallet.withdraw(
+                identifierGenerator.generateUuid(),
+                new Money(command.amount().longValueExact()),
                 withdrawRequest.getWithdrawRequestId(),
                 now
         );
+        walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
 
         withdrawRequest.linkWalletTransaction(walletTransaction.getTransactionId(), now);
@@ -102,7 +97,7 @@ public class WithdrawService {
                 withdrawRequest.getActualAmount(),
                 withdrawRequest.getMaskedBankAccount(),
                 withdrawRequest.getStatus(),
-                wallet.getBalance(),
+                BigDecimal.valueOf(wallet.getBalance().amount()),
                 withdrawRequest.getRequestedAt(),
                 withdrawRequest.getProcessedAt()
         );
@@ -130,7 +125,7 @@ public class WithdrawService {
         if (amount.compareTo(WITHDRAW_FEE) <= 0) {
             throw new WithdrawAmountNotGreaterThanFeeException();
         }
-        if (wallet.getBalance().compareTo(amount) < 0) {
+        if (!wallet.getBalance().isEnough(new Money(amount.longValueExact()))) {
             throw new InsufficientWalletBalanceException();
         }
     }
@@ -159,26 +154,6 @@ public class WithdrawService {
                 withdrawAccountProtectionPort.encrypt(normalizedAccountHolder),
                 withdrawAccountProtectionPort.mask(normalizedBankAccount),
                 requestedAt
-        );
-    }
-
-    private WalletTransaction createWithdrawalTransaction(
-            UUID walletId,
-            BigDecimal amount,
-            BigDecimal balanceAfter,
-            UUID withdrawRequestId,
-            LocalDateTime createdAt
-    ) {
-        return WalletTransaction.create(
-                identifierGenerator.generateUuid(),
-                walletId,
-                amount.negate(),
-                balanceAfter,
-                WalletTransactionType.WITHDRAWAL,
-                withdrawRequestId,
-                WITHDRAW_REFERENCE_TYPE,
-                "wallet withdraw",
-                createdAt
         );
     }
 

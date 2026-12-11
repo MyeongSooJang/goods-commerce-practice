@@ -8,7 +8,8 @@ import com.goods.payment.application.service.fake.InMemoryWalletRepository;
 import com.goods.payment.application.service.fake.InMemoryWalletTransactionRepository;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.domain.entity.AuctionDeposit;
-import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.entity.WalletFixture;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -45,8 +46,8 @@ class AuctionDepositBatchEquivalenceTest {
         final AuctionDepositBatchService batch;
 
         World(Map<UUID, Long> balances) {
-            balances.forEach((memberId, balance) -> wallets.save(Wallet.create(
-                    new UUID(9, memberId.getLeastSignificantBits()), memberId, BigDecimal.valueOf(balance), NOW, NOW)));
+            balances.forEach((memberId, balance) -> wallets.save(WalletFixture.withBalance(
+                    new UUID(9, memberId.getLeastSignificantBits()), memberId, balance, NOW)));
             sequential = new AuctionDepositService(wallets, transactions, deposits, this::nextId, () -> NOW);
             batch = new AuctionDepositBatchService(wallets, transactions, deposits, this::nextId, () -> NOW);
         }
@@ -81,20 +82,28 @@ class AuctionDepositBatchEquivalenceTest {
             return outcome.isSucceeded() ? "OK" : outcome.failure().getErrorCode().name();
         }
 
-        Map<UUID, BigDecimal> balances() {
-            Map<UUID, BigDecimal> balances = new HashMap<>();
-            wallets.all().forEach((memberId, wallet) ->
-                    balances.put(memberId, wallet.getBalance().stripTrailingZeros()));
+        Map<UUID, Money> balances() {
+            Map<UUID, Money> balances = new HashMap<>();
+            wallets.all().forEach((memberId, wallet) -> balances.put(memberId, wallet.getBalance()));
             return balances;
         }
 
-        /** 경매별 HELD 보증금의 (입찰 ID/금액). */
+        /** 경매별 HELD 보증금의 (입찰 ID/금액/묶을 때 원장에 남은 잔액). */
         Map<UUID, String> heldDeposits() {
             Map<UUID, String> held = new HashMap<>();
             deposits.all().values().stream().filter(AuctionDeposit::isHeld).forEach(deposit ->
-                    held.put(deposit.getAuctionId(),
-                            deposit.getBidId() + "/" + deposit.getDepositAmount().stripTrailingZeros()));
+                    held.put(deposit.getAuctionId(), deposit.getBidId()
+                            + "/" + deposit.getDepositAmount().stripTrailingZeros()
+                            + "/" + holdBalanceAfter(deposit)));
             return held;
+        }
+
+        private BigDecimal holdBalanceAfter(AuctionDeposit deposit) {
+            return transactions.all().stream()
+                    .filter(transaction -> transaction.getTransactionId().equals(deposit.getHoldWalletTransactionId()))
+                    .map(transaction -> transaction.getBalanceAfter().stripTrailingZeros())
+                    .findFirst()
+                    .orElseThrow();
         }
     }
 

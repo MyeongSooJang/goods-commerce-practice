@@ -55,17 +55,17 @@ public class AuctionDepositBatchService {
         LocalDateTime now = timeProvider.now();
         List<AuctionDeposit> openingDeposits = lockOpeningHeldDeposits(commands);
         Map<UUID, Wallet> wallets = lockWallets(commands, openingDeposits);
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(wallets.values(), openingDeposits);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(wallets.values(), openingDeposits, identifierGenerator);
 
         List<BidFeeOutcome> outcomes = commands.stream()
                 .map(command -> ledger.place(command.bidId(), command.auctionId(),
                         command.highestBidderId(), command.highestBidderFee(), now))
                 .toList();
 
-        saveOpeningRefunds(ledger.openingRefunds(), wallets, now);
+        saveOpeningRefunds(ledger.openingRefunds(), now);
         // 이전 HELD → REFUNDED UPDATE가 새 HELD INSERT보다 먼저 DB에 반영돼야 partial unique 제약에 걸리지 않는다.
         auctionDepositRepository.flush();
-        saveFinalHolds(ledger.finalHolds(), wallets, now);
+        saveFinalHolds(ledger.finalHolds(), now);
         wallets.values().forEach(walletRepository::save);
         return outcomes;
     }
@@ -87,27 +87,23 @@ public class AuctionDepositBatchService {
         return wallets;
     }
 
-    private void saveOpeningRefunds(List<OpeningRefund> refunds, Map<UUID, Wallet> wallets, LocalDateTime now) {
+    private void saveOpeningRefunds(List<OpeningRefund> refunds, LocalDateTime now) {
         for (OpeningRefund refund : refunds) {
+            WalletTransaction refundTransaction = refund.refundTransaction();
+            walletTransactionRepository.save(refundTransaction);
             AuctionDeposit deposit = refund.deposit();
-            UUID refundTransactionId = identifierGenerator.generateUuid();
-            walletTransactionRepository.save(WalletTransaction.auctionDepositRefund(
-                    refundTransactionId, wallets.get(deposit.getBidderId()).getWalletId(), deposit.getDepositAmount(),
-                    refund.balanceAfterRefund(), deposit.getAuctionId(), now));
-            deposit.refund(refundTransactionId, now);
+            deposit.refund(refundTransaction.getTransactionId(), now);
             auctionDepositRepository.save(deposit);
         }
     }
 
-    private void saveFinalHolds(List<HeldBid> holds, Map<UUID, Wallet> wallets, LocalDateTime now) {
+    private void saveFinalHolds(List<HeldBid> holds, LocalDateTime now) {
         for (HeldBid hold : holds) {
-            UUID holdTransactionId = identifierGenerator.generateUuid();
-            walletTransactionRepository.save(WalletTransaction.auctionDepositHold(
-                    holdTransactionId, wallets.get(hold.bidderId()).getWalletId(), hold.amount(),
-                    hold.balanceAfterHold(), hold.auctionId(), now));
+            WalletTransaction holdTransaction = hold.holdTransaction();
+            walletTransactionRepository.save(holdTransaction);
             auctionDepositRepository.save(AuctionDeposit.hold(
                     identifierGenerator.generateUuid(), hold.bidId(), hold.auctionId(), hold.bidderId(),
-                    hold.amount(), holdTransactionId, now));
+                    hold.amount(), holdTransaction.getTransactionId(), now));
         }
     }
 }

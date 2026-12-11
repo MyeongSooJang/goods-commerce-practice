@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import java.math.BigDecimal;
 import com.goods.payment.application.dto.OrderPaymentCommand;
 import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
@@ -11,6 +12,7 @@ import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.repository.EscrowTransactionRepository;
@@ -83,15 +85,10 @@ public class OrderPaymentService {
                 .orElseThrow(WalletNotFoundException::new);
 
         LocalDateTime now = timeProvider.now();
-        // 지갑 금액과 결제 금액 차이는 도메인에 있음
-        java.math.BigDecimal balanceAfter = buyerWallet.decreaseBalance(command.orderAmount(), now);
-
-        // wallet 변동 사항 기록
-        WalletTransaction purchaseTransaction = WalletTransaction.purchase(
+        Money orderAmount = new Money(command.orderAmount().longValueExact());
+        WalletTransaction purchaseTransaction = buyerWallet.payOrder(
                 identifierGenerator.generateUuid(),
-                buyerWallet.getWalletId(),
-                command.orderAmount(),
-                balanceAfter,
+                orderAmount,
                 command.orderId(),
                 now
         );
@@ -125,7 +122,7 @@ public class OrderPaymentService {
                 buyerWallet.getWalletId(),
                 escrows.stream().map(Escrow::getEscrowId).toList(),
                 command.orderAmount(),
-                buyerWallet.getBalance()
+                BigDecimal.valueOf(buyerWallet.getBalance().amount())
         );
     }
 
@@ -141,7 +138,7 @@ public class OrderPaymentService {
                 buyerWallet.getWalletId(),
                 existingEscrows.stream().map(Escrow::getEscrowId).toList(),
                 command.orderAmount(),
-                buyerWallet.getBalance()
+                BigDecimal.valueOf(buyerWallet.getBalance().amount())
         );
     }
 

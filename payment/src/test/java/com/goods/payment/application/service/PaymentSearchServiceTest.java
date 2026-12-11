@@ -16,6 +16,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.enumtype.EscrowStatus;
@@ -93,7 +94,7 @@ class PaymentSearchServiceTest {
         @Test
         @DisplayName("회원 지갑을 조회하면 요약 정보를 반환한다")
         void findWalletSummary_success_returnsWalletSummary() {
-            Wallet wallet = Wallet.create(walletId, memberId, amount(30_000L), now, now);
+            Wallet wallet = WalletFixture.withBalance(walletId, memberId, 30_000L, now);
             given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
 
             WalletSummaryResult result = paymentSearchService.findWalletSummary(memberId);
@@ -156,7 +157,7 @@ class PaymentSearchServiceTest {
     @Test
     @DisplayName("거래 내역은 회원 지갑 기준으로 조회한다")
     void findAllTransactions_success_returnsWalletTransactions() {
-        Wallet wallet = Wallet.create(walletId, memberId, amount(20_000L), now, now);
+        Wallet wallet = WalletFixture.withBalance(walletId, memberId, 20_000L, now);
         WalletTransaction transaction = WalletTransaction.create(
                 transactionId,
                 walletId,

@@ -14,6 +14,7 @@ import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
@@ -94,7 +95,7 @@ class ConfirmChargeServiceTest {
             pendingCharge = Charge.create(
                     chargeId, memberId, walletId, amount(10_000L), pgOrderId, now
             );
-            wallet = Wallet.create(walletId, memberId, amount(5_000L), now, now);
+            wallet = WalletFixture.withBalance(walletId, memberId, 5_000L, now);
         }
 
         @Test

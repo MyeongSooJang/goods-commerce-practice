@@ -8,6 +8,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -65,18 +66,13 @@ public class AuctionDepositService {
                 .orElseThrow(WalletNotFoundException::new);
         validateSufficientBalance(highestBidderWallet, command.highestBidderFee());
 
-        BigDecimal balanceAfterHold = highestBidderWallet.decreaseBalance(command.highestBidderFee(), now);
-        walletRepository.save(highestBidderWallet);
-
-        UUID holdWalletTransactionId = identifierGenerator.generateUuid();
-        WalletTransaction holdWalletTransaction = WalletTransaction.auctionDepositHold(
-                holdWalletTransactionId,
-                highestBidderWallet.getWalletId(),
-                command.highestBidderFee(),
-                balanceAfterHold,
+        WalletTransaction holdWalletTransaction = highestBidderWallet.holdAuctionDeposit(
+                identifierGenerator.generateUuid(),
+                new Money(command.highestBidderFee().longValueExact()),
                 command.auctionId(),
                 now
         );
+        walletRepository.save(highestBidderWallet);
         walletTransactionRepository.save(holdWalletTransaction);
 
         AuctionDeposit auctionDeposit = AuctionDeposit.hold(
@@ -85,7 +81,7 @@ public class AuctionDepositService {
                 command.auctionId(),
                 command.highestBidderId(),
                 command.highestBidderFee(),
-                holdWalletTransactionId,
+                holdWalletTransaction.getTransactionId(),
                 now
         );
         auctionDepositRepository.save(auctionDeposit);
@@ -116,21 +112,16 @@ public class AuctionDepositService {
         Wallet previousBidderWallet = walletRepository.findByMemberIdForUpdate(previousAuctionDeposit.getBidderId())
                 .orElseThrow(WalletNotFoundException::new);
         BigDecimal refundAmount = previousAuctionDeposit.getDepositAmount();
-        BigDecimal balanceAfterRefund = previousBidderWallet.increaseBalance(refundAmount, occurredAt);
-        walletRepository.save(previousBidderWallet);
-
-        UUID refundWalletTransactionId = identifierGenerator.generateUuid();
-        WalletTransaction refundWalletTransaction = WalletTransaction.auctionDepositRefund(
-                refundWalletTransactionId,
-                previousBidderWallet.getWalletId(),
-                refundAmount,
-                balanceAfterRefund,
+        WalletTransaction refundWalletTransaction = previousBidderWallet.returnAuctionDeposit(
+                identifierGenerator.generateUuid(),
+                new Money(refundAmount.longValueExact()),
                 previousAuctionDeposit.getAuctionId(),
                 occurredAt
         );
+        walletRepository.save(previousBidderWallet);
         walletTransactionRepository.save(refundWalletTransaction);
 
-        previousAuctionDeposit.refund(refundWalletTransactionId, occurredAt);
+        previousAuctionDeposit.refund(refundWalletTransaction.getTransactionId(), occurredAt);
         auctionDepositRepository.save(previousAuctionDeposit);
         return refundAmount;
     }
@@ -151,7 +142,7 @@ public class AuctionDepositService {
     }
 
     private void validateSufficientBalance(Wallet wallet, BigDecimal amount) {
-        if (wallet.getBalance().compareTo(amount) < 0) {
+        if (!wallet.getBalance().isEnough(new Money(amount.longValueExact()))) {
             throw new InsufficientWalletBalanceException();
         }
     }

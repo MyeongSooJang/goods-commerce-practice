@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import java.math.BigDecimal;
 import com.goods.payment.application.dto.ChargeDetailResult;
 import com.goods.payment.application.dto.ChargeListItemResult;
 import com.goods.payment.application.dto.EscrowTransactionItemResult;
@@ -79,7 +80,7 @@ public class PaymentSearchService {
         return new WalletSummaryResult(
                 wallet.getWalletId(),
                 wallet.getMemberId(),
-                wallet.getBalance(),
+                BigDecimal.valueOf(wallet.getBalance().amount()),
                 wallet.getUpdatedAt()
         );
     }

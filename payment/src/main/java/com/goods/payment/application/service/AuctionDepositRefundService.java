@@ -4,6 +4,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -60,21 +61,16 @@ public class AuctionDepositRefundService {
                 .orElseThrow(WalletNotFoundException::new);
 
         BigDecimal refundAmount = deposit.getDepositAmount();
-        BigDecimal balanceAfterRefund = wallet.increaseBalance(refundAmount, now);
-        walletRepository.save(wallet);
-
-        UUID refundWalletTransactionId = identifierGenerator.generateUuid();
-        WalletTransaction refundTransaction = WalletTransaction.auctionDepositRefund(
-                refundWalletTransactionId,
-                wallet.getWalletId(),
-                refundAmount,
-                balanceAfterRefund,
+        WalletTransaction refundTransaction = wallet.returnAuctionDeposit(
+                identifierGenerator.generateUuid(),
+                new Money(refundAmount.longValueExact()),
                 deposit.getAuctionId(),
                 now
         );
+        walletRepository.save(wallet);
         walletTransactionRepository.save(refundTransaction);
 
-        deposit.refund(refundWalletTransactionId, now);
+        deposit.refund(refundTransaction.getTransactionId(), now);
         auctionDepositRepository.save(deposit);
 
         log.info("낙관락 실패 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",

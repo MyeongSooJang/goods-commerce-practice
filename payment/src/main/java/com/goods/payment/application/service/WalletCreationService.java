@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import java.math.BigDecimal;
 import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.application.dto.CreateWalletResult;
 import com.goods.payment.domain.entity.Wallet;
@@ -40,7 +41,7 @@ public class WalletCreationService {
                 .map(wallet -> new CreateWalletResult(
                         wallet.getWalletId(),
                         wallet.getMemberId(),
-                        wallet.getBalance(),
+                        BigDecimal.valueOf(wallet.getBalance().amount()),
                         false
                 ))
                 .orElseGet(() -> createNewWallet(command));
@@ -50,13 +51,7 @@ public class WalletCreationService {
      * wallet을 새로 저장하되, 동시 생성으로 unique 제약이 충돌하면 기존 wallet을 재조회해 반환한다.
      */
     private CreateWalletResult createNewWallet(CreateWalletCommand command) {
-        Wallet wallet = Wallet.create(
-                identifierGenerator.generateUuid(),
-                command.memberId(),
-                java.math.BigDecimal.ZERO,
-                command.createdAt(),
-                command.createdAt()
-        );
+        Wallet wallet = Wallet.create(identifierGenerator.generateUuid(), command.memberId(), command.createdAt());
         Wallet savedWallet;
         try {
             savedWallet = walletRepository.save(wallet);
@@ -66,14 +61,14 @@ public class WalletCreationService {
             return new CreateWalletResult(
                     existingWallet.getWalletId(),
                     existingWallet.getMemberId(),
-                    existingWallet.getBalance(),
+                    BigDecimal.valueOf(existingWallet.getBalance().amount()),
                     false
             );
         }
         return new CreateWalletResult(
                 savedWallet.getWalletId(),
                 savedWallet.getMemberId(),
-                savedWallet.getBalance(),
+                BigDecimal.valueOf(savedWallet.getBalance().amount()),
                 true
         );
     }

@@ -11,6 +11,7 @@ import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.application.dto.CreateWalletResult;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import java.math.BigDecimal;
@@ -48,7 +49,7 @@ class WalletCreationServiceTest {
         UUID memberId = UUID.randomUUID();
         UUID walletId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
-        Wallet existingWallet = Wallet.create(walletId, memberId, amount(0L), now, now);
+        Wallet existingWallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
 
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(existingWallet));
 
@@ -67,7 +68,7 @@ class WalletCreationServiceTest {
         UUID memberId = UUID.randomUUID();
         UUID walletId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
-        Wallet createdWallet = Wallet.create(walletId, memberId, amount(0L), now, now);
+        Wallet createdWallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
 
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.empty());
         given(identifierGenerator.generateUuid()).willReturn(walletId);
@@ -88,7 +89,7 @@ class WalletCreationServiceTest {
         UUID memberId = UUID.randomUUID();
         UUID walletId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
-        Wallet existingWallet = Wallet.create(walletId, memberId, amount(0L), now, now);
+        Wallet existingWallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
 
         given(walletRepository.findByMemberId(memberId))
                 .willReturn(Optional.empty())

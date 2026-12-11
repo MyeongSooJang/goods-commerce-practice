@@ -1,6 +1,10 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.domain.enumtype.WalletTransactionType;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -16,10 +20,6 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "wallet", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-/**
- * 회원의 payment 잔액을 관리하는 wallet aggregate다.
- * 잔액 증감과 최종 balance 반영 규칙을 엔티티 내부에서 보장한다.
- */
 public class Wallet {
 
     @Id
@@ -29,8 +29,9 @@ public class Wallet {
     @Column(name = "member_id", nullable = false, unique = true)
     private UUID memberId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "balance", nullable = false)
-    private BigDecimal balance;
+    private Money balance;
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
@@ -38,68 +39,96 @@ public class Wallet {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    private Wallet(UUID walletId, UUID memberId, BigDecimal balance, LocalDateTime updatedAt, LocalDateTime createdAt) {
+    private Wallet(UUID walletId, UUID memberId, LocalDateTime createdAt) {
         this.walletId = Objects.requireNonNull(walletId);
         this.memberId = Objects.requireNonNull(memberId);
-        this.balance = Objects.requireNonNull(balance);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-        this.createdAt = Objects.requireNonNull(createdAt);
+        this.balance = Money.ZERO;
+        this.updatedAt = Objects.requireNonNull(createdAt);
+        this.createdAt = createdAt;
     }
 
-    public static Wallet create(
-            UUID walletId,
-            UUID memberId,
-            BigDecimal balance,
-            LocalDateTime updatedAt,
-            LocalDateTime createdAt
+    public static Wallet create(UUID walletId, UUID memberId, LocalDateTime createdAt) {
+        return new Wallet(walletId, memberId, createdAt);
+    }
+
+    public WalletTransaction charge(UUID transactionId, Money amount, UUID chargeId, LocalDateTime chargedAt) {
+        increaseBalance(amount, chargedAt);
+        return WalletTransaction.charge(transactionId, walletId,
+                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), chargeId, chargedAt);
+    }
+
+    public WalletTransaction receiveRefund(UUID transactionId, Money amount, UUID refundId, LocalDateTime refundedAt) {
+        increaseBalance(amount, refundedAt);
+        return WalletTransaction.create(transactionId, walletId,
+                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()),
+                WalletTransactionType.REFUND, refundId, "REFUND", "order refund", refundedAt);
+    }
+
+    public WalletTransaction returnAuctionDeposit(UUID transactionId, Money amount, UUID auctionId, LocalDateTime returnedAt) {
+        increaseBalance(amount, returnedAt);
+        return WalletTransaction.auctionDepositRefund(transactionId, walletId,
+                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), auctionId, returnedAt);
+    }
+
+    public WalletTransaction receiveSettlement(
+            UUID transactionId,
+            Money amount,
+            UUID settlementId,
+            String referenceType,
+            String description,
+            LocalDateTime paidAt
     ) {
-        return new Wallet(walletId, memberId, balance, updatedAt, createdAt);
+        increaseBalance(amount, paidAt);
+        return WalletTransaction.create(transactionId, walletId,
+                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()),
+                WalletTransactionType.SETTLEMENT, settlementId, referenceType, description, paidAt);
     }
 
-    /**
-     * 외부에서 계산된 최종 balance를 그대로 반영한다.
-     */
-    public void applyTransaction(BigDecimal balanceAfter, LocalDateTime updatedAt) {
-        this.balance = Objects.requireNonNull(balanceAfter);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+    public WalletTransaction payOrder(UUID transactionId, Money amount, UUID orderId, LocalDateTime paidAt) {
+        decreaseBalance(amount, paidAt);
+        return WalletTransaction.purchase(transactionId, walletId,
+                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), orderId, paidAt);
     }
 
-    /**
-     * wallet 잔액을 증가시키고 반영 후 balance를 반환한다.
-     */
-    public BigDecimal increaseBalance(BigDecimal amount, LocalDateTime updatedAt) {
-        Objects.requireNonNull(amount);
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+    public WalletTransaction holdAuctionDeposit(UUID transactionId, Money amount, UUID auctionId, LocalDateTime heldAt) {
+        decreaseBalance(amount, heldAt);
+        return WalletTransaction.auctionDepositHold(transactionId, walletId,
+                BigDecimal.valueOf(amount.amount()), BigDecimal.valueOf(balance.amount()), auctionId, heldAt);
+    }
+
+    public WalletTransaction withdraw(UUID transactionId, Money amount, UUID withdrawRequestId, LocalDateTime withdrawnAt) {
+        decreaseBalance(amount, withdrawnAt);
+        return WalletTransaction.create(transactionId, walletId,
+                BigDecimal.valueOf(-amount.amount()), BigDecimal.valueOf(balance.amount()),
+                WalletTransactionType.WITHDRAWAL, withdrawRequestId, "WITHDRAW_REQUEST", "wallet withdraw", withdrawnAt);
+    }
+
+    public boolean canCover(Money amount, Money pendingRefund) {
+        return balance.plus(pendingRefund).isEnough(amount);
+    }
+
+    private void increaseBalance(Money amount, LocalDateTime occurredAt) {
+        validatePositive(amount);
+        this.balance = balance.plus(amount);
+        this.updatedAt = Objects.requireNonNull(occurredAt);
+    }
+
+    private void decreaseBalance(Money amount, LocalDateTime occurredAt) {
+        validatePositive(amount);
+        validateSufficientBalance(amount);
+        this.balance = balance.minus(amount);
+        this.updatedAt = Objects.requireNonNull(occurredAt);
+    }
+
+    private void validatePositive(Money amount) {
+        if (!Objects.requireNonNull(amount).isPositive()) {
             throw new IllegalArgumentException("금액은 0보다 커야 합니다.");
         }
-
-        this.balance = balance.add(amount);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-        return this.balance;
     }
 
-    /**
-     * 곧 환불될 금액(pendingRefund)을 더했을 때 amount를 차감할 수 있는지 판단한다.
-     */
-    public boolean canCover(BigDecimal amount, BigDecimal pendingRefund) {
-        return balance.add(pendingRefund).compareTo(amount) >= 0;
-    }
-
-    /**
-     * wallet 잔액을 차감하고 반영 후 balance를 반환한다.
-     * 부족한 잔액으로는 차감할 수 없다.
-     */
-    public BigDecimal decreaseBalance(BigDecimal amount, LocalDateTime updatedAt) {
-        Objects.requireNonNull(amount);
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("금액은 0보다 커야 합니다.");
-        }
-        if (balance.compareTo(amount) < 0) {
+    private void validateSufficientBalance(Money amount) {
+        if (!balance.isEnough(amount)) {
             throw new IllegalArgumentException("잔액이 부족합니다.");
         }
-
-        this.balance = balance.subtract(amount);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-        return this.balance;
     }
 }
