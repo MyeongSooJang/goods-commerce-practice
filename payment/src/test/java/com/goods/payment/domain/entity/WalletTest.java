@@ -56,7 +56,7 @@ class WalletTest {
             assertThat(transaction.getAmount()).isEqualTo(5000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(15000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.CHARGE);
-            assertThat(transaction.getDescription()).isEqualTo("wallet charge");
+            assertThat(transaction.getDescription()).isEqualTo("지갑 충전");
             assertThat(transaction.getReferenceId()).isEqualTo(referenceId);
         }
 
@@ -71,7 +71,7 @@ class WalletTest {
             assertThat(transaction.getAmount()).isEqualTo(3000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(13000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.REFUND);
-            assertThat(transaction.getDescription()).isEqualTo("order refund");
+            assertThat(transaction.getDescription()).isEqualTo("주문 환불");
         }
 
         @Test
@@ -85,7 +85,7 @@ class WalletTest {
             assertThat(transaction.getAmount()).isEqualTo(1000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(11000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.AUCTION_BID);
-            assertThat(transaction.getDescription()).isEqualTo("auction deposit refund");
+            assertThat(transaction.getDescription()).isEqualTo("경매 보증금 환불");
         }
 
         @Test
@@ -115,7 +115,7 @@ class WalletTest {
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(16000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
             assertThat(transaction.getReferenceId()).isEqualTo(referenceId);
-            assertThat(transaction.getDescription()).isEqualTo("wallet withdraw refund");
+            assertThat(transaction.getDescription()).isEqualTo("출금 실패 환불");
         }
 
         @Test
@@ -151,7 +151,7 @@ class WalletTest {
             assertThat(transaction.getAmount()).isEqualTo(-4000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(6000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.ORDER);
-            assertThat(transaction.getDescription()).isEqualTo("order purchase");
+            assertThat(transaction.getDescription()).isEqualTo("주문 결제");
         }
 
         @Test
@@ -165,7 +165,7 @@ class WalletTest {
             assertThat(transaction.getAmount()).isEqualTo(-1000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(9000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.AUCTION_BID);
-            assertThat(transaction.getDescription()).isEqualTo("auction deposit hold");
+            assertThat(transaction.getDescription()).isEqualTo("경매 보증금 예치");
         }
 
         @Test
@@ -179,7 +179,7 @@ class WalletTest {
             assertThat(transaction.getAmount()).isEqualTo(-6000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(4000L));
             assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
-            assertThat(transaction.getDescription()).isEqualTo("wallet withdraw");
+            assertThat(transaction.getDescription()).isEqualTo("출금");
         }
 
         @Test
