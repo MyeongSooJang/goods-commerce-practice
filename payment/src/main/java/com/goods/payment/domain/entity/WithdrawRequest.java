@@ -1,13 +1,16 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.WithdrawStatus;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
+import com.goods.payment.domain.model.WithdrawPolicy;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,14 +34,17 @@ public class WithdrawRequest {
     @Column(name = "wallet_id", nullable = false, updatable = false)
     private UUID walletId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "amount", nullable = false)
-    private BigDecimal amount;
+    private Money amount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "fee", nullable = false)
-    private BigDecimal fee;
+    private Money fee;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "actual_amount", nullable = false)
-    private BigDecimal actualAmount;
+    private Money actualAmount;
 
     @Column(name = "encrypted_bank_account", nullable = false)
     private String encryptedBankAccount;
@@ -75,9 +81,9 @@ public class WithdrawRequest {
             UUID withdrawRequestId,
             UUID memberId,
             UUID walletId,
-            BigDecimal amount,
-            BigDecimal fee,
-            BigDecimal actualAmount,
+            Money amount,
+            Money fee,
+            Money actualAmount,
             String encryptedBankAccount,
             String encryptedAccountHolder,
             String maskedBankAccount,
@@ -107,72 +113,53 @@ public class WithdrawRequest {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    public static WithdrawRequest createRequested(
-            UUID withdrawRequestId,
-            UUID memberId,
-            UUID walletId,
-            BigDecimal amount,
-            BigDecimal fee,
-            BigDecimal actualAmount,
-            String encryptedBankAccount,
-            String encryptedAccountHolder,
-            String maskedBankAccount,
-            LocalDateTime requestedAt
-    ) {
-        validatePositiveAmount(amount, "출금 금액은 0보다 커야 합니다.");
-        validateNonNegativeFee(fee);
-        if (actualAmount == null || actualAmount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("실제 출금 금액은 0보다 커야 합니다.");
-        }
-
-        return new WithdrawRequest(
-                withdrawRequestId,
-                memberId,
-                walletId,
-                amount,
-                fee,
-                actualAmount,
-                encryptedBankAccount,
-                encryptedAccountHolder,
-                maskedBankAccount,
-                WithdrawStatus.REQUESTED,
-                null,
-                null,
-                requestedAt,
-                null,
-                requestedAt,
-                requestedAt
-        );
+    public static WithdrawRequest request(UUID withdrawRequestId,
+                                          UUID memberId,
+                                          UUID walletId,
+                                          Money amount,
+                                          String encryptedBankAccount,
+                                          String encryptedAccountHolder,
+                                          String maskedBankAccount,
+                                          LocalDateTime requestedAt)
+    {
+        WithdrawPolicy.validateAmount(amount);
+        Money fee = WithdrawPolicy.calculateFee(amount);
+        Money actualAmount = amount.minus(fee);
+        return new WithdrawRequest(withdrawRequestId,
+                                   memberId,
+                                   walletId,
+                                   amount,
+                                   fee,
+                                   actualAmount,
+                                   encryptedBankAccount,
+                                   encryptedAccountHolder,
+                                   maskedBankAccount,
+                                   WithdrawStatus.REQUESTED,
+                                   null,
+                                   null,
+                                   requestedAt,
+                                   null,
+                                   requestedAt,
+                                   requestedAt);
     }
 
-    public void linkWalletTransaction(UUID walletTransactionId, LocalDateTime updatedAt) {
+    public void awaitTransfer(UUID walletTransactionId, LocalDateTime processingAt) {
+        validateStatus(WithdrawStatus.REQUESTED);
         this.walletTransactionId = Objects.requireNonNull(walletTransactionId);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+        this.status = WithdrawStatus.PROCESSING;
+        this.updatedAt = Objects.requireNonNull(processingAt);
     }
 
     public void complete(LocalDateTime processedAt) {
+        validateStatus(WithdrawStatus.PROCESSING);
         this.status = WithdrawStatus.COMPLETED;
         this.processedAt = Objects.requireNonNull(processedAt);
         this.updatedAt = processedAt;
-        this.failureReason = null;
     }
 
-    public void fail(String failureReason, LocalDateTime processedAt) {
-        this.status = WithdrawStatus.FAILED;
-        this.failureReason = failureReason;
-        this.processedAt = Objects.requireNonNull(processedAt);
-        this.updatedAt = processedAt;
-    }
-
-    private static void validatePositiveAmount(BigDecimal amount, String message) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException(message);
-        }
-    }
-
-    private static void validateNonNegativeFee(BigDecimal fee) {
-        if (Objects.requireNonNull(fee).compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("수수료는 0 이상이어야 합니다.");
+    private void validateStatus(WithdrawStatus expected) {
+        if (status != expected) {
+            throw new IllegalStateException("출금 요청 상태가 " + expected + "가 아니라 변경할 수 없습니다. 현재 상태: " + status);
         }
     }
 }

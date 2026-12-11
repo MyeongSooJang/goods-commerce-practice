@@ -6,8 +6,6 @@ import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 import com.goods.payment.common.exception.InvalidWithdrawRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
-import com.goods.payment.common.exception.WithdrawAmountBelowMinimumException;
-import com.goods.payment.common.exception.WithdrawAmountNotGreaterThanFeeException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
@@ -18,7 +16,6 @@ import com.goods.payment.domain.repository.WithdrawRequestRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,9 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class WithdrawService {
-
-    private static final BigDecimal MINIMUM_WITHDRAW_AMOUNT = BigDecimal.valueOf(5_000L);
-    private static final BigDecimal WITHDRAW_FEE = BigDecimal.valueOf(1_000L);
 
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
@@ -58,56 +52,49 @@ public class WithdrawService {
 
         Wallet wallet = walletRepository.findByMemberIdForUpdate(command.memberId())
                 .orElseThrow(WalletNotFoundException::new);
-        validateWithdrawalPolicy(wallet, command.amount());
+        Money amount = new Money(command.amount());
 
         LocalDateTime now = timeProvider.now();
-        BigDecimal fee = calculateFee();
-        BigDecimal actualAmount = command.amount().subtract(fee);
         String normalizedBankAccount = normalizeBankAccount(command.bankAccount());
         String normalizedAccountHolder = normalizeAccountHolder(command.accountHolder());
 
-        WithdrawRequest withdrawRequest = createWithdrawRequest(
-                command,
-                wallet,
-                fee,
-                actualAmount,
-                normalizedBankAccount,
-                normalizedAccountHolder,
-                now
-        );
+        WithdrawRequest withdrawRequest = WithdrawRequest.request(identifierGenerator.generateUuid(),
+                                                                  command.memberId(),
+                                                                  wallet.getId(),
+                                                                  amount,
+                                                                  withdrawAccountProtectionPort.encrypt(normalizedBankAccount),
+                                                                  withdrawAccountProtectionPort.encrypt(normalizedAccountHolder),
+                                                                  withdrawAccountProtectionPort.mask(normalizedBankAccount),
+                                                                  now);
+        validateSufficientBalance(wallet, withdrawRequest.getAmount());
         withdrawRequestRepository.save(withdrawRequest);
 
-        WalletTransaction walletTransaction = wallet.withdraw(
-                identifierGenerator.generateUuid(),
-                new Money(command.amount().longValueExact()),
-                withdrawRequest.getWithdrawRequestId(),
-                now
-        );
+        WalletTransaction walletTransaction = wallet.withdraw(identifierGenerator.generateUuid(),
+                                                              withdrawRequest.getAmount(),
+                                                              withdrawRequest.getWithdrawRequestId(),
+                                                              now);
         walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
 
-        withdrawRequest.linkWalletTransaction(walletTransaction.getId(), now);
-        withdrawRequest.complete(now);
+        withdrawRequest.awaitTransfer(walletTransaction.getId(), now);
         withdrawRequestRepository.save(withdrawRequest);
 
-        return new WithdrawResult(
-                withdrawRequest.getWithdrawRequestId(),
-                withdrawRequest.getAmount(),
-                withdrawRequest.getFee(),
-                withdrawRequest.getActualAmount(),
-                withdrawRequest.getMaskedBankAccount(),
-                withdrawRequest.getStatus(),
-                BigDecimal.valueOf(wallet.getBalance().amount()),
-                withdrawRequest.getRequestedAt(),
-                withdrawRequest.getProcessedAt()
-        );
+        return new WithdrawResult(withdrawRequest.getWithdrawRequestId(),
+                                  withdrawRequest.getAmount().amount(),
+                                  withdrawRequest.getFee().amount(),
+                                  withdrawRequest.getActualAmount().amount(),
+                                  withdrawRequest.getMaskedBankAccount(),
+                                  withdrawRequest.getStatus(),
+                                  wallet.getBalance().amount(),
+                                  withdrawRequest.getRequestedAt(),
+                                  withdrawRequest.getProcessedAt());
     }
 
     private void validateCommand(WithdrawCommand command) {
         if (command.memberId() == null) {
             throw new InvalidWithdrawRequestException("회원 정보가 없어 출금 요청을 처리할 수 없습니다.");
         }
-        if (command.amount() == null || command.amount().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.amount() <= 0) {
             throw new InvalidWithdrawRequestException("출금 금액은 0보다 커야 합니다.");
         }
         if (command.bankAccount() == null || command.bankAccount().isBlank()) {
@@ -118,43 +105,10 @@ public class WithdrawService {
         }
     }
 
-    private void validateWithdrawalPolicy(Wallet wallet, BigDecimal amount) {
-        if (amount.compareTo(MINIMUM_WITHDRAW_AMOUNT) < 0) {
-            throw new WithdrawAmountBelowMinimumException();
-        }
-        if (amount.compareTo(WITHDRAW_FEE) <= 0) {
-            throw new WithdrawAmountNotGreaterThanFeeException();
-        }
-        if (!wallet.getBalance().isEnough(new Money(amount.longValueExact()))) {
+    private void validateSufficientBalance(Wallet wallet, Money amount) {
+        if (!wallet.getBalance().isEnough(amount)) {
             throw new InsufficientWalletBalanceException();
         }
-    }
-
-    private BigDecimal calculateFee() {
-        return WITHDRAW_FEE;
-    }
-
-    private WithdrawRequest createWithdrawRequest(
-            WithdrawCommand command,
-            Wallet wallet,
-            BigDecimal fee,
-            BigDecimal actualAmount,
-            String normalizedBankAccount,
-            String normalizedAccountHolder,
-            LocalDateTime requestedAt
-    ) {
-        return WithdrawRequest.createRequested(
-                identifierGenerator.generateUuid(),
-                command.memberId(),
-                wallet.getId(),
-                command.amount(),
-                fee,
-                actualAmount,
-                withdrawAccountProtectionPort.encrypt(normalizedBankAccount),
-                withdrawAccountProtectionPort.encrypt(normalizedAccountHolder),
-                withdrawAccountProtectionPort.mask(normalizedBankAccount),
-                requestedAt
-        );
     }
 
     private String normalizeBankAccount(String bankAccount) {

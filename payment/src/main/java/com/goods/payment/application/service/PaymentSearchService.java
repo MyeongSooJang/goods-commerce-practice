@@ -253,9 +253,9 @@ public class PaymentSearchService {
     private WithdrawListItemResult toWithdrawListItemResult(WithdrawRequest withdrawRequest) {
         return new WithdrawListItemResult(
                 withdrawRequest.getWithdrawRequestId(),
-                withdrawRequest.getAmount(),
-                withdrawRequest.getFee(),
-                withdrawRequest.getActualAmount(),
+                withdrawRequest.getAmount().amount(),
+                withdrawRequest.getFee().amount(),
+                withdrawRequest.getActualAmount().amount(),
                 withdrawRequest.getMaskedBankAccount(),
                 withdrawRequest.getStatus(),
                 withdrawRequest.getRequestedAt(),
