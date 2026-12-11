@@ -13,4 +13,6 @@ public interface WithdrawRequestRepository {
     Page<WithdrawRequest> findByMemberId(UUID memberId, Pageable pageable);
 
     Optional<WithdrawRequest> findByIdForUpdate(UUID withdrawRequestId);
+
+    boolean existsInProgressByMemberId(UUID memberId);
 }

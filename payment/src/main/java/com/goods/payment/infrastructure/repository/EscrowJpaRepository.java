@@ -27,4 +27,6 @@ public interface EscrowJpaRepository extends JpaRepository<Escrow, UUID> {
     List<Escrow> findAllByReferenceTypeAndReferenceIdIn(EscrowReferenceType referenceType, List<UUID> referenceIds);
 
     Page<Escrow> findBySellerMemberIdAndEscrowStatus(UUID sellerMemberId, EscrowStatus escrowStatus, Pageable pageable);
+
+    boolean existsBySellerMemberIdAndEscrowStatus(UUID sellerMemberId, EscrowStatus escrowStatus);
 }

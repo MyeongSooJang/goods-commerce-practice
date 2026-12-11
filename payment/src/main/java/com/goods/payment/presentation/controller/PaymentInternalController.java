@@ -1,10 +1,7 @@
 package com.goods.payment.presentation.controller;
 
-import com.goods.payment.application.dto.PagedResult;
-import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
-import com.goods.payment.application.dto.WithdrawListItemResult;
+import com.goods.payment.application.dto.SellerWithdrawalSummaryResult;
 import com.goods.payment.application.service.PaymentSearchService;
-import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.presentation.dto.response.ApiResponse;
 import com.goods.payment.presentation.dto.response.PaymentSellerWithdrawalSummaryResponse;
 import java.util.UUID;
@@ -28,19 +25,12 @@ public class PaymentInternalController {
     public ResponseEntity<ApiResponse<PaymentSellerWithdrawalSummaryResponse>> getSellerWithdrawalSummary(
             @PathVariable UUID sellerId
     ) {
-        PagedResult<PendingSellerIncomeItemResult> pendingIncomes =
-                paymentSearchService.findAllPendingSellerIncomes(sellerId, 0, 1);
-        PagedResult<WithdrawListItemResult> withdrawRequests =
-                paymentSearchService.findAllWithdrawRequests(sellerId, 0, 20);
-
-        boolean hasPendingWithdrawRequest = withdrawRequests.items().stream()
-                .map(WithdrawListItemResult::status)
-                .anyMatch(WithdrawStatus::isInProgress);
+        SellerWithdrawalSummaryResult summary = paymentSearchService.findSellerWithdrawalSummary(sellerId);
 
         return ResponseEntity.ok(ApiResponse.success(
                 new PaymentSellerWithdrawalSummaryResponse(
-                        pendingIncomes.totalElements() > 0,
-                        hasPendingWithdrawRequest
+                        summary.hasPendingIncome(),
+                        summary.hasPendingWithdrawRequest()
                 )
         ));
     }

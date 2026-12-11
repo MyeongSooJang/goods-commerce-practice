@@ -38,4 +38,6 @@ public interface EscrowRepository {
     List<Escrow> findAllByReferenceTypeAndReferenceIdIn(EscrowReferenceType referenceType, List<UUID> referenceIds);
 
     Page<Escrow> findPendingBySellerMemberId(UUID sellerMemberId, Pageable pageable);
+
+    boolean existsPendingBySellerMemberId(UUID sellerMemberId);
 }

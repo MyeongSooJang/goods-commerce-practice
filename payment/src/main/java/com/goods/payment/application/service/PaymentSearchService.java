@@ -7,6 +7,7 @@ import com.goods.payment.application.dto.EscrowTransactionItemResult;
 import com.goods.payment.application.dto.OrderPaymentDetailResult;
 import com.goods.payment.application.dto.PagedResult;
 import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
+import com.goods.payment.application.dto.SellerWithdrawalSummaryResult;
 import com.goods.payment.application.dto.WalletSummaryResult;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
 import com.goods.payment.application.dto.WithdrawListItemResult;
@@ -152,6 +153,14 @@ public class PaymentSearchService {
         );
 
         return toPagedResult(withdrawRequestPage.map(this::toWithdrawListItemResult));
+    }
+
+    /**
+     * 판매자에게 정산 대기 금액(보관 중 에스크로)이나 처리 중인 출금이 있는지 조회한다. 회원 탈퇴 검사에 쓰인다.
+     */
+    public SellerWithdrawalSummaryResult findSellerWithdrawalSummary(UUID sellerId) {
+        return new SellerWithdrawalSummaryResult(escrowRepository.existsPendingBySellerMemberId(sellerId),
+                                                 withdrawRequestRepository.existsInProgressByMemberId(sellerId));
     }
 
     public OrderPaymentDetailResult findOrderPaymentByOrderId(UUID memberId, UUID orderId) {
