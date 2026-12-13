@@ -92,7 +92,10 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정, 수동/7
 
 **미결정**
 
-- [ ] `EscrowTransaction` 존폐: 보관·환불·풀림은 `created_at`·`PaymentRefundItem`·`released_at`으로 다시 만들 수 있는 중복 기록이다. 읽는 곳은 판매자 이력 API(`GET /seller/orders/{orderId}/escrow-transactions`) 하나. 프론트 사용 여부를 확인해 없애거나, 남기면 `Escrow` 행동이 기록을 돌려주게 한다(지금 카드 결제는 HOLD 기록이 빠져 있다)
+- [x] `EscrowTransaction` 제거로 결정(2026-12-13): 금액이 바뀌는 출처가 환불 하나뿐이고 그 이력은 `PaymentRefundItem`에 있어 중복 기록이다. 금액이 바뀌는 출처가 둘 이상이 되거나 감사 이력 요구가 생기면 `Escrow` 행동이 기록을 돌려주는 형태로 다시 도입한다(지금 카드 결제는 HOLD 기록이 빠져 있어 두 곳이 어긋난 사례)
+  - [ ] 판매자 이력 API(`GET /seller/orders/{orderId}/escrow-transactions`) 사용 여부 확인. 쓰면 `Escrow`와 `PaymentRefundItem`을 합쳐 조회로 대체하고, 안 쓰면 API와 테이블을 함께 제거
+  - [ ] 제거 전 `PaymentRefundItem`의 금액·시각으로 이력을 다시 만들 수 있는지 확인
+  - [ ] 테이블 삭제는 마이그레이션으로, db-migration과 payment를 함께 배포
 - [ ] 반품 왕복 배송비 6,000원: 반품 환불 뒤 이 금액이 `HELD`로 남는다. 반품된 항목의 에스크로가 구매확정으로 풀리는지 order 코드로 확인하고, 판매자 몫이면 반품 완료 시 풀지(`settleReturn` 등) 정한다
 
 **마이그레이션**: `ORDER` 참조 데이터가 남아 있으면 중단하는 검사를 먼저 두고, 컬럼 삭제는 db-migration과 payment를 함께 배포한다. settlement 이벤트 계약(`amount`, `releasedAt`)은 바뀌지 않는다.
