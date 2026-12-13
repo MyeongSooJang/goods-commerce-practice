@@ -42,15 +42,50 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 
 ## 1단계: payment 마무리
 
-- [ ] **에스크로**: 보관 → 풀림/환불 상태 전이, 금액을 `Money`로. 결제·환불·정산이 모두 거친다. 설계 결정은 아래 '에스크로 설계'
-- [ ] **충전, 카드 거래**: `ConfirmChargeService`, `CardPaymentConfirmService`. Toss 응답 처리 규칙, `CardTransaction` 잔여 금액 계산
-  - 카드 결제의 "남은 취소 가능 금액"을 아는 객체가 없다. `PaymentRefundService`가 취소 내역을 모아 `Map`으로 계산하고, `CardTransaction.remainingAmount`는 저장만 하고 읽지 않는다. 취소는 원 결제의 행동(`originalPayment.cancel(...)`) 후보
-  - `ConfirmChargeFailureService:67`이 `getChargeStatus() == REDIRECT_FAILED`로 비교한다. `Charge.isRedirectFailed()`가 이미 있다
-  - `ConfirmChargeService:58-65`의 PG 주문 ID·요청 금액 비교를 `Charge`로
-- [ ] **주문 결제**: `OrderPaymentService`, `OrderPaymentApiService`. 품목 합계 계산, 실패 코드 매핑(모든 `IllegalArgumentException`을 잔액 부족으로 보는 문제)
-- [ ] **환불**: `PaymentRefundService`(930줄). 앞 단계 이후 대부분 위임만 남는다. 결제 수단별 실행은 전략 객체 후보
-- [ ] **경매 보증금**: `AuctionDepositService`, 배치 장부. `longValueExact()` 변환 정리
-- [ ] **정산 지급**: `SellerSettlementPayoutRequestedEventConsumer`가 `Wallet`을 직접 다루는 것을 Service로
+근거와 file:line, 도메인별 행동 → 역할 → 객체 분석은 `PAYMENT-BEHAVIOR-MAP.md`(2026-12-13). 아래 ID(P·N·D·T·W·E·C·K·O·R·A·S·X)는 그 문서의 번호다. 실행·DB로 재현한 것은 없으므로 각 버그는 고치기 전에 테스트로 먼저 재현한다.
+
+### 1-0. 리팩터링 전: 안전망과 돈이 어긋나는 문제 (우선순위순)
+
+- [ ] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer)
+- [ ] T2 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4)
+- [ ] T3 환불 검증이 돈 이동 뒤에 있고, 실패해도 그때까지 한 지갑 입금·Toss 취소가 커밋된다 (P2 → D3)
+- [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1)
+- [ ] T5 지갑을 잠금 없이 바꾸는 4곳 (P4 → D2)
+- [ ] T6 에스크로 잠금: 풀기 조회에 잠금 없음, 판매자 반품은 잠금 전에 읽은 엔티티로 계산해 다른 환불 차감을 덮어씀 (P11, P12)
+- [ ] T7 PG: 승인 실패 기록이 롤백됨, 승인 뒤 내부 실패에 보상 없음, 지갑 결제된 주문에 카드 승인 시 이중 결제, 카드 결과 이벤트가 outbox 없이 커밋 전 발행 (P7, N3, P8 → D3)
+- [ ] T8 Toss 취소 멱등키가 결제마다 고정이라 두 번째 부분취소가 실제 취소 없이 성공 처리될 수 있음 (P5)
+- [ ] T9 주문 결제 성공 통지가 실패하면 지갑 차감 뒤 FAILED가 통지됨 (N4)
+- [ ] T10 반품 배송비 6,000원이 반품 항목마다 공제되고, 남는 금액이 HELD로 남아 정산·탈퇴 검사를 막음 (P19)
+- [ ] 그 밖의 버그 의심: P9(충전 동시 확정), P10(정산 지급 중복 방지 DB 제약 없음), P14(회원가입·구매확정 리스너 DLQ 없음), P15(FAILED outbox 복구 경로 없음), P16(중복 결제 통지 불일치)
+
+### 1-1. 정할 것
+
+- [ ] D1 구매확정 경로: 자동 확정은 order가 이벤트를 보낼지 payment가 스스로 풀지, 반품 중 항목은 order가 빼거나 payment가 건너뛸지
+- [ ] D2 지갑 동시성: `ForUpdate` 통일 vs `@Version`
+- [ ] D3 PG 호출과 트랜잭션: Toss 호출을 트랜잭션 밖으로 뺄지, 실패 기록을 별도 트랜잭션으로 남길지, 승인 뒤 내부 실패에 보상 취소를 할지
+- [ ] D4 내부용 API를 `/internal`로 옮길지, 인증 헤더와 대조할지
+- [ ] D5 혼합 결제(지갑+카드) 계획 여부. 없으면 MIXED 환불 경로·`MIXED` 값·배분 두 테이블 삭제
+- [ ] D6 `OrderPayment`가 누적 환불액을 컬럼으로 가질지, 순서만 고칠지
+- [ ] D7 카드 남은 취소 가능 금액: 원 결제 행의 `remainingAmount` vs 같은 paymentKey 묶음이 취소 합계로 계산
+- [ ] D8 환불 상태: REQUESTED/PROCESSING 제거, 항목 상태 제거, FAILED 재시도 허용 (D3에 따름)
+- [ ] D9 받는 쪽이 없는 환불 완료 통지 두 경로를 없앨지, outbox 하나로 살릴지
+- [ ] D10 보증금 원장 `reference_id`를 보증금 ID로 바꿔 역참조 컬럼을 없앨지, 낙찰 보증금의 끝 상태
+- [ ] D11 원인이 결과 ID를 되받아 저장하는 구조(배분의 원장 ID 등) 유지 여부
+- [ ] D12 프론트가 `bid-fees` API, 에스크로 이력 API, `PendingSellerIncome.updatedAt`을 쓰는지
+- [ ] D13 판매자·주문 에스크로 묶음을 하나로 할지
+- [ ] D14 DB에 쓰지 않는 enum 값(`CANCELLED`, `REQUESTED`/`FAILED`, `ORDER`) 데이터가 있는지
+
+### 1-2. 도메인별 작업 (안쪽부터. 도메인 하나에 PR 하나)
+
+- [ ] **지갑 (W1~W4)**: 잠금 통일, `receive`/`return` 메서드 이름, 바깥 의존 인터페이스를 `application/port`로, 중첩 타입 최상위로
+- [ ] **에스크로 (E1~E9)**: 아래 '에스크로 설계' 그대로. 추가로 판매자 에스크로 묶음(풀기)·주문 에스크로 묶음(환불 배분), 풀기 잠금, `order_item_id` 유니크, 리스너 DLQ. 팩토리·`ORDER` 삭제 시 `EscrowTest`, `OrderPaymentServiceTest`, `PaymentSearchServiceTest`도 고친다
+- [ ] **충전 (C1~C8)**: PG 승인 값 객체 + `Charge.approve(approval)`로 응답 대조 이동, `isRedirectFailed` 사용, pgOrderId 규칙을 `Charge.create`로, `cancel()`·`CANCELLED`·`isSuccess()` 삭제, `Money`
+- [ ] **카드 (K1~K7)**: 결과 이벤트 outbox, 중복 결제 확인, 남은 취소 가능 금액을 맡는 객체(D7), 승인 응답 대조를 도메인으로, 취소 행을 SUCCESS로 바로 생성, 안 쓰는 필드·enum 정리
+- [ ] **주문 결제 (O1~O8)**: 결제 항목 묶음(`PaymentLines` 가칭)으로 검증 3곳 통합, 중복 판단을 `OrderPayment` 존재로, 결제·통지 한 트랜잭션, 실패 코드 매핑, `OrderPayment`가 배분·누적 환불·환불 수단·구매자 확인을 맡음, 안 쓰는 상태 삭제, `Money`
+- [ ] **환불 (R1~R8)**: 환불 수단을 `OrderPayment`에서, `PaymentRefund.create`가 총액·사유 검사, 상태 정리(D8), 판매자 반품은 잠금 뒤 계산·배송비 정책 객체, 수단별 실행 분리, 통지 정리(D9), `now()` 한 번, 안 쓰는 저장소 메서드 삭제
+- [ ] **경매 보증금 (A1~A8)**: 같은 규칙 세 벌을 `AuctionDepositLedger` 하나로, 반환을 한 행동으로, 원장 참조(D10), `Money`, 낙찰 보증금 끝 상태, consumer의 트랜잭션·재시도를 Service로, 호출자 없는 `bid-fees` API, "수수료"·"보증금" 이름 통일
+- [ ] **정산 지급 (S1~S3)**: consumer 로직을 Service로, 원장 부분 유니크, 정산 유형 매핑을 enum으로
+- [ ] **발행·정리 (X1~X6)**: outbox 경로를 `PaymentEventPort`로 통일, `OutboxEvent` ID·시각 주입, FAILED 재처리, 이벤트 검증 예외, 컨트롤러 역할 판단을 `RoleGuard`로, 안 쓰는 저장소 메서드·토픽 상수
 
 ### 에스크로 설계 (2026-12-11 결정)
 
@@ -61,7 +96,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 **상태와 전이**
 
 ```
-HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정, 수동/7일 자동)
+HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정. 7일 자동 확정은 지금 이벤트가 오지 않음, T4)
                           └─→ REFUNDED (남은 금액 0)
 ```
 
@@ -96,7 +131,7 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정, 수동/7
   - [ ] 판매자 이력 API(`GET /seller/orders/{orderId}/escrow-transactions`) 사용 여부 확인. 쓰면 `Escrow`와 `PaymentRefundItem`을 합쳐 조회로 대체하고, 안 쓰면 API와 테이블을 함께 제거
   - [ ] 제거 전 `PaymentRefundItem`의 금액·시각으로 이력을 다시 만들 수 있는지 확인
   - [ ] 테이블 삭제는 마이그레이션으로, db-migration과 payment를 함께 배포
-- [ ] 반품 왕복 배송비 6,000원: 반품 환불 뒤 이 금액이 `HELD`로 남는다. 반품된 항목의 에스크로가 구매확정으로 풀리는지 order 코드로 확인하고, 판매자 몫이면 반품 완료 시 풀지(`settleReturn` 등) 정한다
+- [ ] 반품 왕복 배송비 6,000원: 반품 항목마다 공제되고(order가 항목별로 요청), 남는 금액이 `HELD`로 남아 정산되지 않고 판매자 탈퇴 검사를 막는다. 반품된 항목은 구매확정으로 풀리지 않는다(오히려 수동 확정이 반품 중 항목을 푸는 문제가 있다, T4). 공제 기준(요청·항목·주문당)과 남는 금액을 판매자 몫으로 반품 완료 시 풀지(`settleReturn` 등) 정한다 (T10)
 
 **마이그레이션**: `ORDER` 참조 데이터가 남아 있으면 중단하는 검사를 먼저 두고, 컬럼 삭제는 db-migration과 payment를 함께 배포한다. settlement 이벤트 계약(`amount`, `releasedAt`)은 바뀌지 않는다.
 
@@ -108,6 +143,7 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정, 수동/7
 ## 3단계: order
 
 - [ ] `OrderCancelService`, `ReturnInspectService`, `OrderConfirmService`: 상태 판단·소유자 확인을 엔티티로 (payment 환불 정리 이후)
+- [ ] payment T4의 order 쪽 원인: `OrderAutoConfirmScheduler`가 구매확정 이벤트를 보내지 않음, `OrderConfirmService`가 반품 중 항목이 있어도 판매자별 이벤트를 보냄 (D1 결정 후. 돈 문제라 3단계를 기다리지 않는다)
 
 ## 4단계: auction, product
 
