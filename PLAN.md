@@ -47,9 +47,9 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 ### 1-0. 리팩터링 전: 안전망과 돈이 어긋나는 문제 (우선순위순)
 
 - [ ] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer)
-- [ ] T2 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4)
+- [ ] T2 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4). 서비스 사이 호출 전용 API(`/orders`, `/cancellations`, `/seller/refunds/confirm`)를 `/internal/payments/...`로 옮기고, 호출자 없는 `/auctions/bid-fees`는 D12 확인 후 삭제한다. 순서: payment에 새 경로 추가(옛 경로 유지) → order Feign 경로 변경 배포 → payment 옛 경로 삭제
 - [ ] T3 환불 검증이 돈 이동 뒤에 있고, 실패해도 그때까지 한 지갑 입금·Toss 취소가 커밋된다 (P2 → D3)
-- [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1)
+- [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1). 순서: payment가 항목 ID 목록이 있는 이벤트와 없는 이벤트를 모두 받게 배포 → order가 자동 확정에서도 이벤트를 보내고 항목 ID 목록을 담게 배포 → payment의 옛 형식 처리 삭제
 - [ ] T5 지갑을 잠금 없이 바꾸는 4곳 (P4 → D2)
 - [ ] T6 에스크로 잠금: 풀기 조회에 잠금 없음, 판매자 반품은 잠금 전에 읽은 엔티티로 계산해 다른 환불 차감을 덮어씀 (P11, P12)
 - [ ] T7 PG: 승인 실패 기록이 롤백됨, 승인 뒤 내부 실패에 보상 없음, 지갑 결제된 주문에 카드 승인 시 이중 결제, 카드 결과 이벤트가 outbox 없이 커밋 전 발행 (P7, N3, P8 → D3)
@@ -60,15 +60,15 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 
 ### 1-1. 정할 것
 
-- [ ] D1 구매확정 경로: 자동 확정은 order가 이벤트를 보낼지 payment가 스스로 풀지, 반품 중 항목은 order가 빼거나 payment가 건너뛸지
+- [x] D1 구매확정 경로(2026-12-13): 구매확정은 order가 가진 사실이므로 order가 알린다. 자동 확정 스케줄러도 `order.purchase-confirmed`를 `AUTO`로 보내고, 이벤트에 확정된 주문 항목 ID 목록을 담는다(반품 중 항목은 order가 뺀다). payment는 받은 항목의 에스크로만 푼다. payment가 7일을 직접 세지 않는다(order 규칙 복제, 반품 상태를 모름)
 - [ ] D2 지갑 동시성: `ForUpdate` 통일 vs `@Version`
 - [ ] D3 PG 호출과 트랜잭션: Toss 호출을 트랜잭션 밖으로 뺄지, 실패 기록을 별도 트랜잭션으로 남길지, 승인 뒤 내부 실패에 보상 취소를 할지
-- [ ] D4 내부용 API를 `/internal`로 옮길지, 인증 헤더와 대조할지
+- [x] D4 내부용 API(2026-12-13): 서비스 사이 호출 전용 API는 `/internal/payments/...`로 옮긴다. 게이트웨이에 `/internal/**` 라우팅이 없어 바깥에서 닿지 않는다(member의 `/internal/payments/sellers/{id}/withdrawal-summary`와 같은 방식). 사용자가 직접 부르는 API(`/charge`, `/confirm` 등)는 `@CurrentMember`로 본인 확인을 한다
 - [x] D5 혼합 결제 유지(2026-12-13). 주문 전체를 금액으로 나누는 방식, 부분 환불은 지갑 먼저. 결제 API는 나중에 만들고 이번에는 구조만 준비한다. 아래 '결제 수단과 환불 설계'
 - [ ] D6 `OrderPayment`가 누적 환불액을 컬럼으로 가질지, 순서만 고칠지
 - [ ] D7 카드 남은 취소 가능 금액: D5로 카드 결제의 단위가 주문 항목이 아니라 PG 결제 한 건이 됐다. 남은 금액을 컬럼(`remainingAmount`)으로 들고 갈지, 취소 합계로 계산할지, 기존 항목별 행을 어떻게 옮길지 정한다
 - [ ] D8 환불 상태: REQUESTED/PROCESSING 제거, 항목 상태 제거, FAILED 재시도 허용 (D3에 따름)
-- [ ] D9 받는 쪽이 없는 환불 완료 통지 두 경로를 없앨지, outbox 하나로 살릴지
+- [ ] D9 받는 쪽이 없는 환불 완료 통지 두 경로를 없앨지, outbox 하나로 살릴지 (추천: 둘 다 없앤다. order는 Feign 응답으로 결과를 이미 안다)
 - [ ] D10 보증금 원장 `reference_id`를 보증금 ID로 바꿔 역참조 컬럼을 없앨지, 낙찰 보증금의 끝 상태
 - [ ] D11 원인이 결과 ID를 되받아 저장하는 구조(배분의 원장 ID 등) 유지 여부
 - [ ] D12 프론트가 `bid-fees` API, 에스크로 이력 API, `PendingSellerIncome.updatedAt`을 쓰는지
@@ -125,6 +125,8 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정. 7일 자
 
 **행동**: `Escrow.hold(...)`(생성, 팩토리 6개를 하나로), `release(now)`, `refund(Money)`(`HELD`에서만, 남은 금액 이하, 0이 되면 `REFUNDED`). 판매자 한 명의 에스크로 묶음을 푸는 판단(`EscrowReleaseService`의 상태 분기·합계·결과 상태)은 일급 컬렉션 후보.
 
+**풀기 단위(D1)**: 구매확정 이벤트가 확정된 주문 항목 ID 목록을 담으므로, 판매자 단위로 HELD를 전부 푸는 지금 방식(`findAllByOrderIdAndSellerMemberId`)을 받은 항목만 푸는 방식으로 바꾼다. 위 판매자 에스크로 묶음은 '받은 항목들의 에스크로 묶음'이 된다.
+
 **미결정**
 
 - [x] `EscrowTransaction` 제거로 결정(2026-12-13): 금액이 바뀌는 출처가 환불 하나뿐이고 그 이력은 `PaymentRefundItem`에 있어 중복 기록이다. 금액이 바뀌는 출처가 둘 이상이 되거나 감사 이력 요구가 생기면 `Escrow` 행동이 기록을 돌려주는 형태로 다시 도입한다(지금 카드 결제는 HOLD 기록이 빠져 있어 두 곳이 어긋난 사례)
@@ -151,7 +153,8 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정. 7일 자
 ## 3단계: order
 
 - [ ] `OrderCancelService`, `ReturnInspectService`, `OrderConfirmService`: 상태 판단·소유자 확인을 엔티티로 (payment 환불 정리 이후)
-- [ ] payment T4의 order 쪽 원인: `OrderAutoConfirmScheduler`가 구매확정 이벤트를 보내지 않음, `OrderConfirmService`가 반품 중 항목이 있어도 판매자별 이벤트를 보냄 (D1 결정 후. 돈 문제라 3단계를 기다리지 않는다)
+- [ ] payment T4의 order 쪽 원인: `OrderAutoConfirmScheduler`가 구매확정 이벤트를 보내지 않음, `OrderConfirmService`가 반품 중 항목이 있어도 판매자별 이벤트를 보냄. D1대로 자동 확정도 `AUTO` 이벤트를 보내고, 이벤트에 확정된 주문 항목 ID 목록을 담는다 (돈 문제라 3단계를 기다리지 않는다)
+- [ ] payment T2에 맞춰 order `PaymentClient`의 Feign 경로를 `/internal/payments`로 변경
 
 ## 4단계: auction, product
 
@@ -175,3 +178,5 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정. 7일 자
 
 - 예외 타입을 바꾸면 그 예외를 `catch`해 결과 코드를 정하는 곳을 함께 고친다 (`OrderPaymentApiService` 사례).
 - 상태를 없애거나 컬럼을 지우는 마이그레이션은 "남은 데이터가 있으면 중단"하는 검사를 먼저 두고, db-migration과 서비스를 함께 배포한다.
+- 서비스 사이 계약(API 경로, 이벤트 형식)을 바꿀 때는 서비스가 따로 배포되므로 받는 쪽이 옛 형식과 새 형식을 모두 받게 먼저 배포하고, 보내는 쪽을 바꾼 뒤, 옛 형식을 지운다.
+- 사실을 가진 서비스가 그 사실을 이벤트로 알린다. 다른 서비스의 규칙(예: order의 7일 자동 확정)을 받는 쪽에서 다시 계산하지 않는다.
