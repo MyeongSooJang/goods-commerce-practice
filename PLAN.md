@@ -65,15 +65,37 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] D3 PG 호출과 트랜잭션(2026-12-13): 의도 커밋 → PG 호출 → 결과 커밋. 아래 'PG 호출과 트랜잭션 설계'
 - [x] D4 내부용 API(2026-12-13): 서비스 사이 호출 전용 API는 `/internal/payments/...`로 옮긴다. 게이트웨이에 `/internal/**` 라우팅이 없어 바깥에서 닿지 않는다(member의 `/internal/payments/sellers/{id}/withdrawal-summary`와 같은 방식). 사용자가 직접 부르는 API(`/charge`, `/confirm` 등)는 `@CurrentMember`로 본인 확인을 한다
 - [x] D5 혼합 결제 유지(2026-12-13). 주문 전체를 금액으로 나누는 방식, 부분 환불은 지갑 먼저. 결제 API는 나중에 만들고 이번에는 구조만 준비한다. 아래 '결제 수단과 환불 설계'
-- [ ] D6 `OrderPayment`가 누적 환불액을 컬럼으로 가질지, 순서만 고칠지
-- [ ] D7 카드 남은 취소 가능 금액: D5로 카드 결제의 단위가 주문 항목이 아니라 PG 결제 한 건이 됐다. 남은 금액을 컬럼(`remainingAmount`)으로 들고 갈지, 취소 합계로 계산할지, 기존 항목별 행을 어떻게 옮길지 정한다
-- [ ] D8 환불 상태: D3로 PROCESSING이 실제로 커밋되는 상태가 된다(PROCESSING → SUCCEEDED | FAILED). 남은 결정은 REQUESTED 제거, 항목 상태 제거, FAILED 재시도 허용
-- [ ] D9 받는 쪽이 없는 환불 완료 통지 두 경로를 없앨지, outbox 하나로 살릴지 (추천: 둘 다 없앤다. order는 Feign 응답으로 결과를 이미 안다)
-- [ ] D10 보증금 원장 `reference_id`를 보증금 ID로 바꿔 역참조 컬럼을 없앨지, 낙찰 보증금의 끝 상태
-- [ ] D11 원인이 결과 ID를 되받아 저장하는 구조(배분의 원장 ID 등) 유지 여부
-- [ ] D12 프론트가 `bid-fees` API, 에스크로 이력 API, `PendingSellerIncome.updatedAt`을 쓰는지
-- [ ] D13 판매자·주문 에스크로 묶음을 하나로 할지
-- [ ] D14 DB에 쓰지 않는 enum 값(`CANCELLED`, `REQUESTED`/`FAILED`, `ORDER`) 데이터가 있는지
+- [x] D6 누적 환불액(2026-12-14): 컬럼을 따로 두지 않고 `OrderPayment`의 배분마다 남은 환불 가능 금액을 둔다. 혼합 결제·지갑 먼저 환불에 수단별 남은 금액이 필요하고, 전체 누적은 그 합으로 나온다
+- [x] D7 카드 남은 취소 가능 금액(2026-12-14): 카드 결제(PG 결제 한 건)가 남은 금액을 컬럼으로 갖고 취소할 때 줄인다(환불 계획이 자주 읽고, 락으로 보호). 기존 항목별 행을 옮기는 방식은 운영 데이터 양을 보고 카드 작업 때 정한다
+- [x] D8 환불 상태(2026-12-14): REQUESTED 제거(처음 커밋되는 상태가 PROCESSING), 항목 상태·실패 사유 제거(언제나 부모와 같음), 같은 취소 요청 ID의 FAILED는 다시 처리할 수 있게 한다
+- [x] D9 환불 완료 통지(2026-12-14): 두 경로(order Feign 통지, `payment.order-refund-result`) 모두 없앤다. order는 Feign 응답으로 결과를 이미 알고, 지금도 받는 쪽이 없다
+- [ ] D10 보증금(2026-12-14 일부 결정): 원장 `reference_id`를 보증금 ID로 바꾸고 `AuctionDeposit`의 원장 ID 컬럼을 없앤다. **정책 보류**: 낙찰된 보증금을 낙찰가에서 빼는지 돌려주는지(auction 동작 확인 후 설명)
+- [x] D11 배분의 연결(2026-12-14): `OrderPaymentAllocation`·`PaymentRefundAllocation`이 지갑 원장·카드 결제를 가리키는 연결은 유지한다. 혼합 결제 환불이 "이 배분이 어느 거래였나"를 찾아가야 해서 역참조 규칙의 예외로 둔다
+- [ ] D12 **확인 필요**: 프론트가 `bid-fees` API, 에스크로 이력 API, `PendingSellerIncome.updatedAt`을 쓰는지
+- [x] D13 에스크로 묶음(2026-12-14): 하나로 시작한다. D1로 구매확정도 받은 항목 단위가 되어, 풀기·환불 모두 "주문의 항목별 에스크로 목록"을 다룬다
+- [ ] D14 **확인 필요**: 운영 DB에 쓰지 않는 enum 값(`CANCELLED`, `REQUESTED`/`FAILED`, `ORDER`) 데이터가 있는지. 마이그레이션의 "남아 있으면 중단" 검사로도 잡힌다
+
+작은 기술 결정(2026-12-14). 코드 규칙과 사실로 정했다. 구현 중 이상하면 바꾼다.
+
+- W2 `Wallet` 메서드 이름: `receiveRefund` → `refundOrder`, `receiveSettlement` → `depositSettlement`, `returnAuctionDeposit` → `refundAuctionDeposit`
+- W3 `TimeProvider`, `IdentifierGenerator`는 domain에 둔다(도메인 객체가 직접 쓰고, 바깥으로 나가는 의존이 아님)
+- C4·K5 Toss 승인 응답을 담는 값 객체 하나를 충전과 카드 결제가 함께 쓴다. 허용 결제수단 확인은 각자
+- C6 `Charge.walletId` 삭제, 지갑은 회원 ID로 잠금 조회
+- K7 카드 취소 기록의 `cancelScope`, `reason` 삭제(취소 금액과 `PaymentRefund.refundReason`으로 알 수 있음)
+- O2 같은 주문의 결제 요청은 멱등: `OrderPayment`가 있으면 돈을 움직이지 않고 기존 결과를 돌려준다. 카드는 Toss 호출 전에 확인
+- A1 건별 보증금 처리도 `AuctionDepositLedger`에 한 건만 넣어 처리한다(규칙 한 곳, 잠금 순서 통일). 묶음 실패 시 한 건씩 다시 처리하는 기능은 유지
+- A7 반환할 보증금이 없거나 이미 반환됐으면 성공으로 끝내는 지금 동작은 멱등으로 보고 유지
+- A8 "입찰 수수료(bid fee)" → "보증금" 이름 통일은 auction과의 이벤트 계약이라 payment 마지막에
+- X3 FAILED outbox 이벤트는 관리자 API로 조회하고 PENDING으로 되돌려 재발행
+- E4·S2 에스크로 `order_item_id` 유니크, 정산 지급 원장 `(reference_type, reference_id)` 부분 유니크 추가
+- D3 후속: PENDING/PROCESSING 복구 잡은 5분 넘은 건을 1분마다 Toss 결제 조회로 마무리(값은 구현 때 조정)
+- T5 후속: D2 적용 뒤 부하테스트로 지갑 락 경합 측정. 같은 입찰자가 여러 경매에 입찰하는 동안 주문 결제를 함께 보내고, 지갑 락 대기 시간·결제 응답 시간·묶음 처리량(PR #5 기준 700건/초)을 본다. 문제가 보이면 묶음 크기 축소, `jakarta.persistence.lock.timeout` 설정
+
+정책 결정(보류). payment 흐름을 이해한 뒤 정한다.
+
+- [ ] T10 반품 배송비: 공제 기준(반품 요청당/항목당/주문당), 남는 금액을 판매자에게 줄지
+- [ ] D10 낙찰된 보증금의 끝(낙찰가 차감 / 반환)
+- [ ] 소수 금액 방침(0단계 항목과 같음)
 
 ### 1-2. 도메인별 작업 (안쪽부터. 도메인 하나에 PR 하나)
 
