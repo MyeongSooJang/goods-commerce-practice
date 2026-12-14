@@ -217,8 +217,7 @@ public class PaymentSearchService {
                 escrow.getOrderId(),
                 escrow.getAmount().amount(),
                 escrow.getEscrowStatus(),
-                escrow.getCreatedAt(),
-                escrow.getUpdatedAt()
+                escrow.getCreatedAt()
         );
     }
 

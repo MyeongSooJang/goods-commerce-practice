@@ -1,7 +1,6 @@
 package com.goods.payment.infrastructure.repository;
 
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import com.goods.payment.domain.repository.EscrowRepository;
 import java.util.List;
@@ -55,8 +54,8 @@ public class EscrowRepositoryImpl implements EscrowRepository {
     }
 
     @Override
-    public List<Escrow> findAllByReferenceTypeAndReferenceIdIn(EscrowReferenceType referenceType, List<UUID> referenceIds) {
-        return escrowJpaRepository.findAllByReferenceTypeAndReferenceIdIn(referenceType, referenceIds);
+    public List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds) {
+        return escrowJpaRepository.findAllByOrderItemIdIn(orderItemIds);
     }
 
     @Override

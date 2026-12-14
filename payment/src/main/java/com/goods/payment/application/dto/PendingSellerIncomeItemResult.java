@@ -12,7 +12,6 @@ public record PendingSellerIncomeItemResult(
         UUID orderId,
         long amount,
         EscrowStatus escrowStatus,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime createdAt
 ) {
 }

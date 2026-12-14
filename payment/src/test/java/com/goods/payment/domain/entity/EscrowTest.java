@@ -24,7 +24,6 @@ class EscrowTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
-                UUID.randomUUID(),
                 won(amount),
                 HELD_AT
         );

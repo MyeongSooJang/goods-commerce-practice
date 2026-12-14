@@ -84,51 +84,46 @@ VALUES
 ON CONFLICT (transaction_id) DO NOTHING;
 
 INSERT INTO payment.escrow (
-    escrow_id, order_id,
-    buyer_member_id, seller_member_id,
-    amount, original_amount, refunded_amount,
+    escrow_id, order_id, order_item_id,
+    seller_member_id,
+    amount, original_amount,
     escrow_status,
     refunded_at, released_at,
-    reference_id, reference_type,
-    created_at, updated_at
+    created_at
 )
 VALUES
     ('ee000011-0000-0000-0000-000000000011',
      'ff000001-0000-0000-0000-000000000001',
-     '11111111-1111-1111-1111-111111111101',
+     'ff000001-0000-0000-0000-000000000001',
      '22222222-2222-2222-2222-222222222202',
-     50000.00, 50000.00, 0.00,
+     50000, 50000,
      'HELD',
      NULL, NULL,
-     'ff000001-0000-0000-0000-000000000001', 'ORDER',
-     NOW() - INTERVAL '12 hours', NULL),
+     NOW() - INTERVAL '12 hours'),
     ('ee000012-0000-0000-0000-000000000012',
      'ff000002-0000-0000-0000-000000000002',
-     '11111111-1111-1111-1111-111111111101',
+     'ff000002-0000-0000-0000-000000000002',
      '22222222-2222-2222-2222-222222222202',
-     80000.00, 80000.00, 0.00,
+     80000, 80000,
      'RELEASED',
      NULL, NOW() - INTERVAL '5 days',
-     'ff000002-0000-0000-0000-000000000002', 'ORDER',
-     NOW() - INTERVAL '10 days', NOW() - INTERVAL '5 days'),
+     NOW() - INTERVAL '10 days'),
     ('ee000013-0000-0000-0000-000000000013',
      'ff000003-0000-0000-0000-000000000003',
-     '11111111-1111-1111-1111-111111111101',
+     'ff000003-0000-0000-0000-000000000003',
      '22222222-2222-2222-2222-222222222202',
-     120000.00, 120000.00, 0.00,
+     120000, 120000,
      'RELEASED',
      NULL, NOW() - INTERVAL '35 days',
-     'ff000003-0000-0000-0000-000000000003', 'ORDER',
-     NOW() - INTERVAL '40 days', NOW() - INTERVAL '35 days'),
+     NOW() - INTERVAL '40 days'),
     ('ee000014-0000-0000-0000-000000000014',
      'ff000004-0000-0000-0000-000000000004',
-     '11111111-1111-1111-1111-111111111101',
+     'ff000004-0000-0000-0000-000000000004',
      '22222222-2222-2222-2222-222222222202',
-     30000.00, 30000.00, 30000.00,
+     0, 30000,
      'REFUNDED',
      NOW() - INTERVAL '2 days', NULL,
-     'ff000004-0000-0000-0000-000000000004', 'ORDER',
-     NOW() - INTERVAL '5 days', NOW() - INTERVAL '2 days')
+     NOW() - INTERVAL '5 days')
 ON CONFLICT (escrow_id) DO NOTHING;
 
 INSERT INTO settlement.settlement_item (

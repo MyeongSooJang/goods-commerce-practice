@@ -173,7 +173,6 @@ class OrderPaymentServiceTest {
                     escrowId,
                     orderId,
                     UUID.randomUUID(),
-                    buyerMemberId,
                     sellerMemberId,
                     new Money(12_000L),
                     now

@@ -1,7 +1,6 @@
 package com.goods.payment.infrastructure.repository;
 
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import java.util.List;
 import java.util.UUID;
@@ -24,7 +23,7 @@ public interface EscrowJpaRepository extends JpaRepository<Escrow, UUID> {
 
     List<Escrow> findAllByOrderIdAndSellerMemberId(UUID orderId, UUID sellerMemberId);
 
-    List<Escrow> findAllByReferenceTypeAndReferenceIdIn(EscrowReferenceType referenceType, List<UUID> referenceIds);
+    List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds);
 
     Page<Escrow> findBySellerMemberIdAndEscrowStatus(UUID sellerMemberId, EscrowStatus escrowStatus, Pageable pageable);
 

@@ -13,8 +13,7 @@ public record PendingSellerIncomeItemResponse(
         UUID orderId,
         long amount,
         EscrowStatus escrowStatus,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        LocalDateTime createdAt
 ) {
 
     /**
@@ -26,8 +25,7 @@ public record PendingSellerIncomeItemResponse(
                 result.orderId(),
                 result.amount(),
                 result.escrowStatus(),
-                result.createdAt(),
-                result.updatedAt()
+                result.createdAt()
         );
     }
 }

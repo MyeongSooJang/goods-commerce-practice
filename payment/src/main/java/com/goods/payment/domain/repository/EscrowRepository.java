@@ -1,7 +1,6 @@
 package com.goods.payment.domain.repository;
 
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,7 +34,7 @@ public interface EscrowRepository {
 
     List<Escrow> lockAllByOrderId(UUID orderId);
 
-    List<Escrow> findAllByReferenceTypeAndReferenceIdIn(EscrowReferenceType referenceType, List<UUID> referenceIds);
+    List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds);
 
     Page<Escrow> findPendingBySellerMemberId(UUID sellerMemberId, Pageable pageable);
 

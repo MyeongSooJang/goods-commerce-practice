@@ -112,7 +112,7 @@ abstract class PaymentCharacterizationTest {
 
     protected Escrow escrowOf(UUID orderId, UUID orderItemId) {
         return escrowsOf(orderId).stream()
-                .filter(escrow -> escrow.getReferenceId().equals(orderItemId))
+                .filter(escrow -> escrow.getOrderItemId().equals(orderItemId))
                 .findFirst()
                 .orElseThrow();
     }

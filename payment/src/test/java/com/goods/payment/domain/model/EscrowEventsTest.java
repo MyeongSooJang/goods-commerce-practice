@@ -21,7 +21,7 @@ class EscrowEventsTest {
     }
 
     private Escrow heldEscrow(long heldAmount) {
-        return Escrow.hold(UUID.randomUUID(), orderId, UUID.randomUUID(), UUID.randomUUID(), sellerMemberId, money(heldAmount), HELD_AT);
+        return Escrow.hold(UUID.randomUUID(), orderId, UUID.randomUUID(), sellerMemberId, money(heldAmount), HELD_AT);
     }
 
     @Test

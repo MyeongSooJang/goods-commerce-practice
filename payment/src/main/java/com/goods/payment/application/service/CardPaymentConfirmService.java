@@ -186,7 +186,6 @@ public class CardPaymentConfirmService {
                         identifierGenerator.generateUuid(),
                         command.orderId(),
                         orderItem.orderItemId(),
-                        command.buyerId(),
                         orderItem.sellerId(),
                         new Money(orderItem.lineAmount().longValueExact()),
                         createdAt

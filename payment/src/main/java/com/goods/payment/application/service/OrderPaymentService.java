@@ -77,7 +77,6 @@ public class OrderPaymentService {
                         identifierGenerator.generateUuid(),
                         command.orderId(),
                         paymentLine.orderItemId(),
-                        command.buyerMemberId(),
                         paymentLine.sellerMemberId(),
                         new Money(paymentLine.lineAmount().longValueExact()),
                         now

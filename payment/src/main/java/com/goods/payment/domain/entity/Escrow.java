@@ -1,6 +1,5 @@
 package com.goods.payment.domain.entity;
 
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.MoneyConverter;
@@ -23,8 +22,8 @@ import lombok.NoArgsConstructor;
 @Table(name = "escrow", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 /**
- * 주문 결제 금액을 임시 보관하는 escrow aggregate다.
- * referenceId/referenceType으로 외부 원천 대상을 식별하고, release/refund 상태 전이를 보장한다.
+ * 주문 항목 하나의 판매자 몫을 구매확정까지 보관하는 escrow다.
+ * 보관(HELD) 뒤에 구매확정으로 풀리거나(RELEASED) 남은 금액 전체가 환불된다(REFUNDED).
  */
 public class Escrow {
 
@@ -35,15 +34,8 @@ public class Escrow {
     @Column(name = "order_id", nullable = false)
     private UUID orderId;
 
-    @Column(name = "reference_id", nullable = false)
-    private UUID referenceId;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "reference_type", nullable = false)
-    private EscrowReferenceType referenceType;
-
-    @Column(name = "buyer_member_id", nullable = false)
-    private UUID buyerMemberId;
+    @Column(name = "order_item_id", nullable = false, updatable = false, unique = true)
+    private UUID orderItemId;
 
     @Column(name = "seller_member_id", nullable = false)
     private UUID sellerMemberId;
@@ -62,13 +54,6 @@ public class Escrow {
     @Column(name = "original_amount", nullable = false)
     private Money originalAmount;
 
-    /**
-     * 누적 환불 금액이다.
-     */
-    @Convert(converter = MoneyConverter.class)
-    @Column(name = "refunded_amount", nullable = false)
-    private Money refundedAmount;
-
     @Enumerated(EnumType.STRING)
     @Column(name = "escrow_status", nullable = false)
     private EscrowStatus escrowStatus;
@@ -82,30 +67,22 @@ public class Escrow {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
-
     private Escrow(
             UUID escrowId,
             UUID orderId,
             UUID orderItemId,
-            UUID buyerMemberId,
             UUID sellerMemberId,
             Money amount,
             LocalDateTime createdAt
     ) {
         this.escrowId = Objects.requireNonNull(escrowId);
         this.orderId = Objects.requireNonNull(orderId);
-        this.referenceId = Objects.requireNonNull(orderItemId);
-        this.referenceType = EscrowReferenceType.ORDER_ITEM;
-        this.buyerMemberId = Objects.requireNonNull(buyerMemberId);
+        this.orderItemId = Objects.requireNonNull(orderItemId);
         this.sellerMemberId = Objects.requireNonNull(sellerMemberId);
         this.amount = amount;
         this.originalAmount = amount;
-        this.refundedAmount = Money.ZERO;
         this.escrowStatus = EscrowStatus.HELD;
         this.createdAt = Objects.requireNonNull(createdAt);
-        this.updatedAt = createdAt;
     }
 
     /**
@@ -115,7 +92,6 @@ public class Escrow {
             UUID escrowId,
             UUID orderId,
             UUID orderItemId,
-            UUID buyerMemberId,
             UUID sellerMemberId,
             Money amount,
             LocalDateTime now
@@ -124,7 +100,6 @@ public class Escrow {
                 escrowId,
                 orderId,
                 orderItemId,
-                buyerMemberId,
                 sellerMemberId,
                 validatePositiveAmount(amount),
                 now
@@ -138,7 +113,6 @@ public class Escrow {
         validateHeldStatus();
         this.escrowStatus = EscrowStatus.RELEASED;
         this.releasedAt = Objects.requireNonNull(now);
-        this.updatedAt = now;
     }
 
     /**
@@ -153,18 +127,14 @@ public class Escrow {
         if (!amount.equals(refundAmount)) {
             throw new IllegalArgumentException("에스크로는 남은 금액 전체만 환불할 수 있습니다.");
         }
-        Objects.requireNonNull(now);
         this.amount = Money.ZERO;
-        this.refundedAmount = this.refundedAmount.plus(refundAmount);
         this.escrowStatus = EscrowStatus.REFUNDED;
-        this.refundedAt = now;
-        this.updatedAt = now;
+        this.refundedAt = Objects.requireNonNull(now);
     }
 
     public boolean isHeld() { return escrowStatus == EscrowStatus.HELD; }
     public boolean isReleased() { return escrowStatus == EscrowStatus.RELEASED; }
     public boolean isRefunded() { return escrowStatus == EscrowStatus.REFUNDED; }
-    public boolean isOrderItemReference() { return referenceType == EscrowReferenceType.ORDER_ITEM; }
 
     private void validateHeldStatus() {
         if (!isHeld()) throw new IllegalStateException("보관 상태의 에스크로만 변경할 수 있습니다.");
