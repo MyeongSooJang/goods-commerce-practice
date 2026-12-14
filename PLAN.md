@@ -34,6 +34,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] payment 지갑 — PR #8: `Money`, 잔액 변경과 원장 기록을 `Wallet` 행동으로 묶음 (V108, V109)
 - [x] payment 출금 — PR #8, #9: 출금 정책·상태 전이를 도메인으로, 관리자 완료·실패 API, `REQUESTED` 제거, `BankAccount`, 탈퇴 검사 `exists` 조회 (V110, V111)
 - [x] 리팩터링 규칙·절차 문서화 — PR #10
+- [x] payment 에스크로 — PR #12: `Escrow.hold/release/refund`(환불은 HELD에서 남은 금액 전체만), `OrderEscrows`, `Money`(BIGINT), `order_item_id` 유니크, `EscrowTransaction` 제거(이력 API는 `EscrowEvents`가 에스크로에서 구성), 반품 배송비 공제 삭제 (V112~V115). 아래 '에스크로 설계'와 다른 점: `refunded_at` 유지, `refunded_amount` 삭제, 환불은 항목 전액만
 
 ## 0단계: 시작 전 확인
 
@@ -55,7 +56,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [ ] T7 PG: 승인 실패 기록이 롤백됨, 승인 뒤 내부 실패에 보상 없음, 지갑 결제된 주문에 카드 승인 시 이중 결제, 카드 결과 이벤트가 outbox 없이 커밋 전 발행 (P7, N3, P8 → D3)
 - [ ] T8 Toss 취소 멱등키가 결제마다 고정이라 두 번째 부분취소가 실제 취소 없이 성공 처리될 수 있음 (P5)
 - [ ] T9 주문 결제 성공 통지가 실패하면 지갑 차감 뒤 FAILED가 통지됨 (N4)
-- [ ] T10 반품 배송비 6,000원이 반품 항목마다 공제되고, 남는 금액이 HELD로 남아 정산·탈퇴 검사를 막음 (P19)
+- [x] T10 반품 배송비 6,000원 공제를 삭제(2026-12-15 결정, PR #12). 판매자 반품도 항목 금액 전체를 환불한다. 이미 공제되어 `HELD`로 남은 기존 6,000원 잔액은 운영 DB에서 따로 정리해야 한다 (P19)
 - [ ] 그 밖의 버그 의심: P9(충전 동시 확정), P10(정산 지급 중복 방지 DB 제약 없음), P14(회원가입·구매확정 리스너 DLQ 없음), P15(FAILED outbox 복구 경로 없음), P16(중복 결제 통지 불일치)
 
 ### 1-1. 정할 것
@@ -71,7 +72,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] D9 환불 완료 통지(2026-12-14): 두 경로(order Feign 통지, `payment.order-refund-result`) 모두 없앤다. order는 Feign 응답으로 결과를 이미 알고, 지금도 받는 쪽이 없다
 - [ ] D10 보증금(2026-12-14 일부 결정): 원장 `reference_id`를 보증금 ID로 바꾸고 `AuctionDeposit`의 원장 ID 컬럼을 없앤다. **정책 보류**: 낙찰된 보증금을 낙찰가에서 빼는지 돌려주는지(auction 동작 확인 후 설명)
 - [x] D11 배분의 연결(2026-12-14): `OrderPaymentAllocation`·`PaymentRefundAllocation`이 지갑 원장·카드 결제를 가리키는 연결은 유지한다. 혼합 결제 환불이 "이 배분이 어느 거래였나"를 찾아가야 해서 역참조 규칙의 예외로 둔다
-- [ ] D12 **확인 필요**: 프론트가 `bid-fees` API, 에스크로 이력 API, `PendingSellerIncome.updatedAt`을 쓰는지
+- [ ] D12 **일부 확인**: 프론트(`beadv5_2_TodayLunchMenu_FE`)는 에스크로 이력 API를 쓰고(정산 페이지 거래 내역 서랍), `PendingSellerIncome.updatedAt`은 화면에 쓰지 않는다(2026-12-14). `bid-fees` API는 아직 확인하지 않았다
 - [x] D13 에스크로 묶음(2026-12-14): 하나로 시작한다. D1로 구매확정도 받은 항목 단위가 되어, 풀기·환불 모두 "주문의 항목별 에스크로 목록"을 다룬다
 - [ ] D14 **확인 필요**: 운영 DB에 쓰지 않는 enum 값(`CANCELLED`, `REQUESTED`/`FAILED`, `ORDER`) 데이터가 있는지. 마이그레이션의 "남아 있으면 중단" 검사로도 잡힌다
 
@@ -119,7 +120,7 @@ payment가 하는 행동은 7가지다: 지갑 만들기, 충전, 주문 결제(
 ### 1-2. 도메인별 작업 (안쪽부터. 도메인 하나에 PR 하나)
 
 - [ ] **지갑 (W1~W4)**: 잠금 통일, `receive`/`return` 메서드 이름, 바깥 의존 인터페이스를 `application/port`로, 중첩 타입 최상위로
-- [ ] **에스크로 (E1~E9)**: 아래 '에스크로 설계' 그대로. 추가로 판매자 에스크로 묶음(풀기)·주문 에스크로 묶음(환불 배분), 풀기 잠금, `order_item_id` 유니크, 리스너 DLQ. 팩토리·`ORDER` 삭제 시 `EscrowTest`, `OrderPaymentServiceTest`, `PaymentSearchServiceTest`도 고친다
+- [~] **에스크로 (E1~E9)** — PR #12로 E2~E7 완료. 남은 것: E1·T6 풀기 잠금(P11, P12), E8 consumer javadoc(D1과 함께), E9 리스너 DLQ. 아래 '에스크로 설계' 그대로. 추가로 판매자 에스크로 묶음(풀기)·주문 에스크로 묶음(환불 배분), 풀기 잠금, `order_item_id` 유니크, 리스너 DLQ. 팩토리·`ORDER` 삭제 시 `EscrowTest`, `OrderPaymentServiceTest`, `PaymentSearchServiceTest`도 고친다
 - [ ] **충전 (C1~C8)**: PG 승인 값 객체 + `Charge.approve(approval)`로 응답 대조 이동, `isRedirectFailed` 사용, pgOrderId 규칙을 `Charge.create`로, `cancel()`·`CANCELLED`·`isSuccess()` 삭제, `Money`
 - [ ] **카드 (K1~K7)**: 결과 이벤트 outbox, 중복 결제 확인, 카드 결제를 PG 결제 한 건 단위로 바꾸고 남은 취소 가능 금액을 맡게 함(D7), 승인 응답 대조를 도메인으로, 취소 행을 SUCCESS로 바로 생성, 안 쓰는 필드·enum 정리
 - [ ] **주문 결제 (O1~O8)**: 결제 항목 묶음(`PaymentLines` 가칭)으로 검증 3곳 통합, 중복 판단을 `OrderPayment` 존재로, 결제·통지 한 트랜잭션, 실패 코드 매핑, `OrderPayment`가 배분 묶음을 가진 애그리거트가 되어 배분 합계 검사·수단별 남은 환불 가능 금액·환불 배분 계획·구매자 확인을 맡음, 안 쓰는 상태 삭제, `Money`
@@ -171,10 +172,10 @@ HELD ──(부분 환불 0회 이상)──→ RELEASED (구매확정. 7일 자
 **미결정**
 
 - [x] `EscrowTransaction` 제거로 결정(2026-12-13): 금액이 바뀌는 출처가 환불 하나뿐이고 그 이력은 `PaymentRefundItem`에 있어 중복 기록이다. 금액이 바뀌는 출처가 둘 이상이 되거나 감사 이력 요구가 생기면 `Escrow` 행동이 기록을 돌려주는 형태로 다시 도입한다(지금 카드 결제는 HOLD 기록이 빠져 있어 두 곳이 어긋난 사례)
-  - [ ] 판매자 이력 API(`GET /seller/orders/{orderId}/escrow-transactions`) 사용 여부 확인. 쓰면 `Escrow`와 `PaymentRefundItem`을 합쳐 조회로 대체하고, 안 쓰면 API와 테이블을 함께 제거
-  - [ ] 제거 전 `PaymentRefundItem`의 금액·시각으로 이력을 다시 만들 수 있는지 확인
-  - [ ] 테이블 삭제는 마이그레이션으로, db-migration과 payment를 함께 배포
-- [ ] 반품 왕복 배송비 6,000원: 반품 항목마다 공제되고(order가 항목별로 요청), 남는 금액이 `HELD`로 남아 정산되지 않고 판매자 탈퇴 검사를 막는다. 반품된 항목은 구매확정으로 풀리지 않는다(오히려 수동 확정이 반품 중 항목을 푸는 문제가 있다, T4). 공제 기준(요청·항목·주문당)과 남는 금액을 판매자 몫으로 반품 완료 시 풀지(`settleReturn` 등) 정한다 (T10)
+  - [x] 판매자 이력 API(`GET /seller/orders/{orderId}/escrow-transactions`): 프론트가 쓰므로 유지하고, `EscrowEvents`가 에스크로 한 행에서 사건을 구성한다. 줄 목록 대신 에스크로를 그대로 돌려주려면 프론트의 거래 내역 서랍을 바꿔야 한다(별도 PR)
+  - [x] 이력은 `PaymentRefundItem`이 아니라 에스크로(`created_at`, `refunded_at`, `released_at`)로 구성한다. 부분 환불이 없어져 환불 건별 이력이 필요 없다
+  - [x] 테이블 삭제는 V112로 했다. db-migration과 payment를 함께 배포한다
+- [x] 반품 왕복 배송비 6,000원: 공제를 삭제했다(T10, PR #12). 배송비 정책이 다시 필요하면 에스크로가 아니라 환불 쪽 정책 객체로 다룬다. 반품된 항목이 구매확정으로 풀리는 문제는 T4에 남아 있다
 
 **마이그레이션**: `ORDER` 참조 데이터가 남아 있으면 중단하는 검사를 먼저 두고, 컬럼 삭제는 db-migration과 payment를 함께 배포한다. settlement 이벤트 계약(`amount`, `releasedAt`)은 바뀌지 않는다.
 
@@ -234,6 +235,11 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - [ ] 각 모듈에 금액 값 객체가 들어간 뒤 Kafka·Feign 계약의 금액을 정수로 맞춘다. 받는 쪽이 두 형식을 모두 받게 먼저 배포하고, 그다음 보내는 쪽을 바꾼다
 
 ## 진행 중 알게 된 것 (계속 추가)
+
+- 코드를 쓰기 전에 `.claude/rules/java-oop.md`와 `method-naming.md`를 먼저 읽는다. 새 `of`/`from`, `toMoney` 같은 변환 메서드, `entries`·`item` 같은 모호한 변수명, 금액의 `BigDecimal`을 만들지 않는다 (PR #12에서 반복 지적).
+- 단위 하나를 끝낼 때마다 변경을 보여 주고 사용자 확인을 받은 뒤 커밋한다.
+- 서비스 호출부에서 `validateX` 다음에 `changeX`를 잇지 않는다. 검사는 변경하는 도메인 메서드 안에 둔다 (`OrderEscrows.refund`).
+- 마이그레이션이 컬럼을 지우면 개발 시드(`db/seed/dev_seed_*.sql`)도 같이 고친다.
 
 - 예외 타입을 바꾸면 그 예외를 `catch`해 결과 코드를 정하는 곳을 함께 고친다 (`OrderPaymentApiService` 사례).
 - 상태를 없애거나 컬럼을 지우는 마이그레이션은 "남은 데이터가 있으면 중단"하는 검사를 먼저 두고, db-migration과 서비스를 함께 배포한다.
