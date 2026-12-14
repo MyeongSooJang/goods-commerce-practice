@@ -1,8 +1,69 @@
-# payment 결제·환불 설계안
+# payment 설계안 (애그리거트 지도, 결제·환불)
 
 - 작성: 2026-12-14. 근거 분석은 `PAYMENT-BEHAVIOR-MAP.md`, 결정 기록과 작업 순서는 `PLAN.md`.
 - 범위: 주문 결제(지갑·카드, 나중에 혼합), 충전의 PG 부분, 구매확정, 환불(구매자 취소·판매자 반품). 지갑·출금·에스크로 필드는 PLAN.md에 이미 정해진 대로 쓴다.
 - 지금 있는 테이블에서 출발하지 않고, 행동에 필요한 기록에서 출발했다. 지금과 달라지는 점은 5장에 모았다.
+
+---
+
+## 0. 애그리거트 지도 (payment 전체, DDD)
+
+### 0-1. 용어를 이 문서에서는 이렇게 쓴다
+- **애그리거트**: 함께 바뀌어야 하고 함께 규칙을 지켜야 하는 객체 묶음. 바깥에서는 **루트**만 통해 바꾼다. 예: 결제 영수증의 수단 줄은 영수증(`OrderPayment`)을 통해서만 바뀐다.
+- **저장소는 루트에만** 둔다. 안쪽 조각은 루트와 함께 저장·조회된다.
+- **애그리거트끼리는 ID로만** 가리킨다. 다른 애그리거트 객체를 필드로 들고 있지 않는다.
+
+### 0-2. 지금 구조의 문제
+- payment의 엔티티 14개가 모두 각자 저장소를 갖고, JPA 연관관계가 하나도 없다. 결제 배분(`OrderPaymentAllocationRepository`), 환불 항목(`PaymentRefundItemRepository`), 환불 배분(`PaymentRefundAllocationRepository`)처럼 **안쪽 조각까지 저장소가 따로** 있다.
+- 그래서 "영수증 합계 = 수단 줄 합계", "환불 총액 = 항목 합계" 같은 규칙을 지킬 객체가 없다. Service가 조각을 하나씩 만들고 저장하며 맞춘다. 이것이 Service가 비대해진 가장 큰 원인이다.
+
+### 0-3. 애그리거트
+
+| 애그리거트 (루트) | 안쪽 조각 | 값 객체 | 지키는 규칙 | 행동 |
+|---|---|---|---|---|
+| **지갑** `Wallet` | (원장은 아래 설명) | `Money` | 잔액 ≥ 0, 변경마다 원장 한 줄 | 충전·결제·환불·정산 입금·보증금 잡기/반환·출금·출금 환급 |
+| **충전** `Charge` | - | `Money`, `TossApproval` | PENDING에서만 변경, Toss 응답 = 요청 | 요청·승인·실패·리다이렉트 실패 |
+| **출금 요청** `WithdrawRequest` | - | `Money`, `BankAccount`, `ProtectedBankAccount` | 최소 금액·수수료(`WithdrawPolicy`), 처리 중에서만 완료/실패 | 요청·완료·실패 |
+| **결제 영수증** `OrderPayment` | 수단 줄 `OrderPaymentAllocation` | `Money`, `PaymentLines`, `RefundPlan` | 수단 줄 합계 = 총액, 수단별 환불 가능 금액 0~낸 금액 | 결제 기록·환불 계획(카드 먼저)·환불 반영·구매자 확인 |
+| **카드 결제** `CardPayment` | 취소 `CardCancel` | `Money`, `TossApproval` | 취소 합계 ≤ 승인 금액, 승인된 것만 취소 | 요청·승인·실패·취소 |
+| **판매자 몫** `Escrow` | - | `Money` | 0 ≤ 남은 금액 ≤ 원금, 변경은 HELD에서만 | 보관·풀기·줄이기 |
+| **환불 영수증** `PaymentRefund` | 항목 `PaymentRefundItem`, 수단 줄 `PaymentRefundAllocation` | `Money`, `RefundPlan` | 총액 = 항목 합계, 취소 요청당 하나, 카드면 사유 필수 | 시작·성공·실패 |
+| **경매 보증금** `AuctionDeposit` | - | `Money` | 경매당 HELD 하나, HELD에서만 반환 | 잡기·반환 |
+| (기술) `OutboxEvent` | - | - | 5번 실패하면 FAILED | 발행 표시·재시도 |
+
+**원장(`WalletTransaction`)은 지갑 애그리거트가 만들지만 따로 저장한다.** 지갑 하나에 원장이 끝없이 쌓이므로 지갑을 불러올 때마다 원장 전체를 불러올 수 없다. 원장은 한 번 쓰면 바뀌지 않는 기록이라 따로 저장해도 규칙이 깨지지 않는다. 지금 구조(PR #8) 그대로다.
+
+### 0-4. 애그리거트가 아닌 것
+| 이름 | 종류 | 왜 |
+|---|---|---|
+| `OrderEscrows` | 일급 컬렉션 | 한 주문의 여러 `Escrow`를 함께 봐야 하는 판단(모두 HELD인가, 이 주문의 것인가)을 담는다. 저장하지 않는다 |
+| `AuctionDepositLedger` | 일급 컬렉션 | 입찰 묶음을 순서대로 처리하는 규칙. 저장하지 않는다 |
+| `PaymentLines`, `RefundPlan`, `TossApproval`, `Money`, `BankAccount` | 값 객체 | 값만 갖고 바뀌지 않는다 |
+| `WithdrawPolicy`, 반품 배송비 정책 | 정책 객체 | 규칙(금액·수수료)만 갖는다 |
+| 정산 지급 | Service | 지갑에 입금하라고 시키는 것뿐이라 자기 상태가 없다. 지갑 애그리거트의 행동(`depositSettlement`)을 부른다 |
+
+### 0-5. 애그리거트 사이 관계 (ID로만)
+```
+OrderPayment ──order_id──▶ (order 서비스의 주문)
+  └ 수단 줄 ──wallet_transaction_id──▶ WalletTransaction
+           ──card_payment_id──────▶ CardPayment
+Escrow ──order_id, order_item_id──▶ (order 서비스의 주문 항목)
+PaymentRefund ──order_id──▶ OrderPayment(같은 주문)
+  └ 수단 줄 ──card_cancel_id──▶ CardCancel / ──wallet_transaction_id──▶ WalletTransaction
+WalletTransaction ──reference_id──▶ 원인(주문, 환불, 충전, 출금 요청, 정산, 보증금)
+```
+
+### 0-6. 한 트랜잭션에서 여러 애그리거트를 바꾸는 것
+DDD 원칙은 "한 트랜잭션에 애그리거트 하나"지만, payment는 한 DB 안에서 돈이 같이 움직여야 한다. 예를 들어 지갑 결제는 지갑, 결제 영수증, 에스크로가 한 번에 바뀌어야 한다. 그래서 **같은 서비스 안에서는 한 트랜잭션에 여러 애그리거트를 바꾸는 것을 허용**한다. 대신 다음 두 가지를 지킨다.
+- 각 애그리거트의 규칙은 그 애그리거트가 지킨다. Service는 순서대로 시키기만 한다.
+- 여러 애그리거트를 잠글 때는 정해진 순서로 잠근다(주문 단위 잠금 → 지갑, 지갑끼리는 회원 ID 순서).
+
+서비스 밖(order, settlement, auction)과는 이벤트나 API로만 주고받는다.
+
+### 0-7. 구현에서 바뀌는 것
+- 안쪽 조각의 저장소(`OrderPaymentAllocationRepository`, `PaymentRefundItemRepository`, `PaymentRefundAllocationRepository`)를 없애고, 루트가 `@OneToMany(cascade, orphanRemoval)`로 함께 저장한다. `CardCancel`도 `CardPayment` 안에 둔다.
+- 루트 밖에서 안쪽 조각을 직접 만들거나 바꾸지 않는다. 예: `OrderPaymentAllocation.walletAllocation(...)`을 Service가 부르지 않고 `OrderPayment.paidByWallet(...)`이 만든다.
+- 패키지는 지금처럼 계층별(`domain/entity`, `domain/model`, ...)로 둔다. 다른 모듈과 같은 구조를 유지하고, 애그리거트별 패키지 분리는 하지 않는다.
 
 ---
 
