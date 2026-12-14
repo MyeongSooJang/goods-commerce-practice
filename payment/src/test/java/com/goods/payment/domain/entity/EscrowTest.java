@@ -7,126 +7,139 @@ import com.goods.payment.domain.enumtype.EscrowStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Escrow 테스트")
 class EscrowTest {
 
-    private final UUID escrowId = UUID.randomUUID();
-    private final UUID orderId = UUID.randomUUID();
-    private final UUID buyerMemberId = UUID.randomUUID();
-    private final UUID sellerMemberId = UUID.randomUUID();
-    private final LocalDateTime createdAt = LocalDateTime.of(2026, 4, 1, 10, 0);
+    private static final LocalDateTime HELD_AT = LocalDateTime.of(2026, 4, 1, 10, 0);
+    private static final LocalDateTime LATER = HELD_AT.plusDays(1);
 
-    private BigDecimal amount(long value) {
+    private BigDecimal won(long value) {
         return BigDecimal.valueOf(value);
     }
 
-    @Nested
-    @DisplayName("createHeld()")
-    class CreateHeld {
-
-        @Test
-        @DisplayName("정상 생성 시 HELD 상태와 초기 금액을 설정한다")
-        void createHeld_success() {
-            Escrow escrow = Escrow.createHeld(
-                    escrowId,
-                    orderId,
-                    buyerMemberId,
-                    sellerMemberId,
-                    amount(12_000L),
-                    createdAt
-            );
-
-            assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
-            assertThat(escrow.getAmount()).isEqualTo(amount(12_000L));
-            assertThat(escrow.getOriginalAmount()).isEqualTo(amount(12_000L));
-            assertThat(escrow.getRefundedAmount()).isZero();
-        }
-
-        @Test
-        @DisplayName("금액이 0 이하면 예외를 던진다")
-        void createHeld_nonPositiveAmount_throwsException() {
-            assertThatThrownBy(() -> Escrow.createHeld(
-                    escrowId,
-                    orderId,
-                    buyerMemberId,
-                    sellerMemberId,
-                    amount(0L),
-                    createdAt
-            )).isInstanceOf(IllegalArgumentException.class);
-        }
+    private Escrow heldEscrow(long amount) {
+        return Escrow.hold(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                won(amount),
+                HELD_AT
+        );
     }
 
-    @Nested
-    @DisplayName("release()")
-    class Release {
+    @Test
+    void 보관하면_HELD_상태로_원금과_남은_금액이_같다() {
+        Escrow escrow = heldEscrow(12_000L);
 
-        @Test
-        @DisplayName("HELD 상태에서 RELEASED로 전이한다")
-        void release_success() {
-            Escrow escrow = Escrow.createHeld(
-                    escrowId,
-                    orderId,
-                    buyerMemberId,
-                    sellerMemberId,
-                    amount(12_000L),
-                    createdAt
-            );
-            LocalDateTime now = createdAt.plusDays(1);
-
-            escrow.release(now, now);
-
-            assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.RELEASED);
-            assertThat(escrow.getReleasedAt()).isEqualTo(now);
-        }
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(escrow.getAmount()).isEqualTo(won(12_000L));
+        assertThat(escrow.getOriginalAmount()).isEqualTo(won(12_000L));
     }
 
-    @Nested
-    @DisplayName("applyRefundAmount()")
-    class ApplyRefundAmount {
+    @Test
+    void 보관_금액이_0이면_보관할_수_없다() {
+        assertThatThrownBy(() -> heldEscrow(0L))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("에스크로 금액은 0보다 커야 합니다.");
+    }
 
-        @Test
-        @DisplayName("부분 환불 시 amount/refundedAmount를 갱신한다")
-        void applyRefundAmount_partial() {
-            Escrow escrow = Escrow.createHeld(
-                    escrowId,
-                    orderId,
-                    buyerMemberId,
-                    sellerMemberId,
-                    amount(12_000L),
-                    createdAt
-            );
-            LocalDateTime now = createdAt.plusDays(1);
+    @Test
+    void 보관_중인_에스크로는_풀_수_있다() {
+        Escrow escrow = heldEscrow(12_000L);
 
-            escrow.applyRefundAmount(amount(5_000L), now, now);
+        escrow.release(LATER);
 
-            assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
-            assertThat(escrow.getAmount()).isEqualTo(amount(7_000L));
-            assertThat(escrow.getRefundedAmount()).isEqualTo(amount(5_000L));
-        }
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.RELEASED);
+        assertThat(escrow.getReleasedAt()).isEqualTo(LATER);
+    }
 
-        @Test
-        @DisplayName("전액 환불 시 REFUNDED 상태로 전이한다")
-        void applyRefundAmount_full() {
-            Escrow escrow = Escrow.createHeld(
-                    escrowId,
-                    orderId,
-                    buyerMemberId,
-                    sellerMemberId,
-                    amount(12_000L),
-                    createdAt
-            );
-            LocalDateTime now = createdAt.plusDays(1);
+    @Test
+    void 이미_풀린_에스크로는_다시_풀_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.release(LATER);
 
-            escrow.applyRefundAmount(amount(12_000L), now, now);
+        assertThatThrownBy(() -> escrow.release(LATER.plusDays(1)))
+                .isInstanceOf(IllegalStateException.class);
+    }
 
-            assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
-            assertThat(escrow.getAmount()).isZero();
-            assertThat(escrow.getRefundedAmount()).isEqualTo(amount(12_000L));
-            assertThat(escrow.getRefundedAt()).isEqualTo(now);
-        }
+    @Test
+    void 환불된_에스크로는_풀_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.refund(won(12_000L), LATER);
+
+        assertThatThrownBy(() -> escrow.release(LATER.plusDays(1)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 일부_환불하면_남은_금액이_줄고_보관_상태를_유지한다() {
+        Escrow escrow = heldEscrow(12_000L);
+
+        escrow.refund(won(5_000L), LATER);
+
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(escrow.getAmount()).isEqualTo(won(7_000L));
+        assertThat(escrow.getOriginalAmount()).isEqualTo(won(12_000L));
+    }
+
+    @Test
+    void 남은_금액을_모두_환불하면_REFUNDED가_된다() {
+        Escrow escrow = heldEscrow(12_000L);
+
+        escrow.refund(won(12_000L), LATER);
+
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
+        assertThat(escrow.getAmount()).isZero();
+    }
+
+    @Test
+    void 두_번에_나눠_전액을_환불하면_두_번째에_REFUNDED가_된다() {
+        Escrow escrow = heldEscrow(12_000L);
+
+        escrow.refund(won(5_000L), LATER);
+        escrow.refund(won(7_000L), LATER.plusHours(1));
+
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
+    }
+
+    @Test
+    void 남은_금액보다_많이_환불할_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.refund(won(5_000L), LATER);
+
+        assertThatThrownBy(() -> escrow.refund(won(7_001L), LATER.plusHours(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("환불 금액이 에스크로 금액을 초과합니다.");
+        assertThat(escrow.getAmount()).isEqualTo(won(7_000L));
+    }
+
+    @Test
+    void 환불_금액이_0이면_환불할_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+
+        assertThatThrownBy(() -> escrow.refund(won(0L), LATER))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void 이미_풀린_에스크로는_환불할_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.release(LATER);
+
+        assertThatThrownBy(() -> escrow.refund(won(1_000L), LATER.plusDays(1)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(escrow.getAmount()).isEqualTo(won(12_000L));
+    }
+
+    @Test
+    void 전액_환불된_에스크로는_다시_환불할_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.refund(won(12_000L), LATER);
+
+        assertThatThrownBy(() -> escrow.refund(won(1_000L), LATER.plusDays(1)))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

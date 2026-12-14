@@ -9,7 +9,6 @@ import com.goods.payment.domain.entity.CardTransaction;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
@@ -182,11 +181,10 @@ public class CardPaymentConfirmService {
             LocalDateTime createdAt
     ) {
         return orderItems.stream()
-                .map(orderItem -> Escrow.createHeld(
+                .map(orderItem -> Escrow.hold(
                         identifierGenerator.generateUuid(),
                         command.orderId(),
                         orderItem.orderItemId(),
-                        EscrowReferenceType.ORDER_ITEM,
                         command.buyerId(),
                         orderItem.sellerId(),
                         orderItem.lineAmount(),

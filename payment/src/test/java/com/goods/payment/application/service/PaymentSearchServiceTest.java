@@ -175,17 +175,13 @@ class PaymentSearchServiceTest {
     @Test
     @DisplayName("판매자 미입금 건은 HELD escrow 목록을 반환한다")
     void findAllPendingSellerIncomes_success_returnsHeldEscrows() {
-        Escrow escrow = Escrow.create(
+        Escrow escrow = Escrow.hold(
                 escrowId,
                 orderId,
                 UUID.randomUUID(),
+                UUID.randomUUID(),
                 memberId,
                 amount(8_000L),
-                EscrowStatus.HELD,
-                null,
-                null,
-                now.plusDays(7),
-                now,
                 now
         );
         given(escrowRepository.findPendingBySellerMemberId(any(), any())).willReturn(

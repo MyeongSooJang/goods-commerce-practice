@@ -83,278 +83,75 @@ public class Escrow {
     private Escrow(
             UUID escrowId,
             UUID orderId,
-            UUID referenceId,
-            EscrowReferenceType referenceType,
-            UUID buyerMemberId,
-            UUID sellerMemberId,
-            BigDecimal amount,
-            BigDecimal originalAmount,
-            BigDecimal refundedAmount,
-            EscrowStatus escrowStatus,
-            LocalDateTime refundedAt,
-            LocalDateTime releasedAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
-    ) {
-        this.escrowId = Objects.requireNonNull(escrowId);
-        this.orderId = Objects.requireNonNull(orderId);
-        this.referenceId = Objects.requireNonNull(referenceId);
-        this.referenceType = Objects.requireNonNull(referenceType);
-        this.buyerMemberId = Objects.requireNonNull(buyerMemberId);
-        this.sellerMemberId = Objects.requireNonNull(sellerMemberId);
-        this.amount = Objects.requireNonNull(amount);
-        this.originalAmount = Objects.requireNonNull(originalAmount);
-        this.refundedAmount = Objects.requireNonNull(refundedAmount);
-        this.escrowStatus = Objects.requireNonNull(escrowStatus);
-        this.refundedAt = refundedAt;
-        this.releasedAt = releasedAt;
-        this.createdAt = Objects.requireNonNull(createdAt);
-        this.updatedAt = updatedAt;
-    }
-
-    public static Escrow createHeld(
-            UUID escrowId,
-            UUID orderId,
-            UUID referenceId,
-            EscrowReferenceType referenceType,
+            UUID orderItemId,
             UUID buyerMemberId,
             UUID sellerMemberId,
             BigDecimal amount,
             LocalDateTime createdAt
     ) {
-        LocalDateTime now = Objects.requireNonNull(createdAt);
-        BigDecimal validatedAmount = validatePositiveAmount(amount);
+        this.escrowId = Objects.requireNonNull(escrowId);
+        this.orderId = Objects.requireNonNull(orderId);
+        this.referenceId = Objects.requireNonNull(orderItemId);
+        this.referenceType = EscrowReferenceType.ORDER_ITEM;
+        this.buyerMemberId = Objects.requireNonNull(buyerMemberId);
+        this.sellerMemberId = Objects.requireNonNull(sellerMemberId);
+        this.amount = amount;
+        this.originalAmount = amount;
+        this.refundedAmount = BigDecimal.ZERO;
+        this.escrowStatus = EscrowStatus.HELD;
+        this.createdAt = Objects.requireNonNull(createdAt);
+        this.updatedAt = createdAt;
+    }
+
+    /**
+     * 주문 항목 하나의 판매자 몫을 보관 상태로 만든다.
+     */
+    public static Escrow hold(
+            UUID escrowId,
+            UUID orderId,
+            UUID orderItemId,
+            UUID buyerMemberId,
+            UUID sellerMemberId,
+            BigDecimal amount,
+            LocalDateTime now
+    ) {
         return new Escrow(
                 escrowId,
                 orderId,
-                referenceId,
-                referenceType,
+                orderItemId,
                 buyerMemberId,
                 sellerMemberId,
-                validatedAmount,
-                validatedAmount,
-                BigDecimal.ZERO,
-                EscrowStatus.HELD,
-                null,
-                null,
-                now,
+                validatePositiveAmount(amount),
                 now
         );
     }
 
     /**
-     * 하위 호환용 팩토리다. reference는 ORDER 기준으로 채운다.
+     * 구매확정으로 판매자 몫이 되는 상태로 바꾼다. 보관 상태에서만 가능하다.
      */
-    public static Escrow createHeld(
-            UUID escrowId,
-            UUID orderId,
-            UUID buyerMemberId,
-            UUID sellerMemberId,
-            BigDecimal amount,
-            LocalDateTime createdAt
-    ) {
-        return createHeld(
-                escrowId,
-                orderId,
-                orderId,
-                EscrowReferenceType.ORDER,
-                buyerMemberId,
-                sellerMemberId,
-                amount,
-                createdAt
-        );
-    }
-
-    public static Escrow create(
-            UUID escrowId,
-            UUID orderId,
-            UUID referenceId,
-            EscrowReferenceType referenceType,
-            UUID buyerMemberId,
-            UUID sellerMemberId,
-            BigDecimal amount,
-            EscrowStatus escrowStatus,
-            LocalDateTime refundedAt,
-            LocalDateTime releasedAt,
-            LocalDateTime releaseAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
-    ) {
-        BigDecimal validatedAmount = validatePositiveAmount(amount);
-        return new Escrow(
-                escrowId,
-                orderId,
-                referenceId,
-                referenceType,
-                buyerMemberId,
-                sellerMemberId,
-                validatedAmount,
-                validatedAmount,
-                BigDecimal.ZERO,
-                escrowStatus,
-                refundedAt,
-                releasedAt,
-                createdAt,
-                updatedAt
-        );
-    }
-
-    /**
-     * 하위 호환용 팩토리다. reference는 ORDER 기준으로 채운다.
-     */
-    public static Escrow create(
-            UUID escrowId,
-            UUID orderId,
-            UUID buyerMemberId,
-            UUID sellerMemberId,
-            BigDecimal amount,
-            EscrowStatus escrowStatus,
-            LocalDateTime refundedAt,
-            LocalDateTime releasedAt,
-            LocalDateTime releaseAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
-    ) {
-        return create(
-                escrowId,
-                orderId,
-                orderId,
-                EscrowReferenceType.ORDER,
-                buyerMemberId,
-                sellerMemberId,
-                amount,
-                escrowStatus,
-                refundedAt,
-                releasedAt,
-                releaseAt,
-                createdAt,
-                updatedAt
-        );
-    }
-
-    public static Escrow create(
-            UUID escrowId,
-            UUID orderId,
-            UUID referenceId,
-            EscrowReferenceType referenceType,
-            UUID buyerMemberId,
-            UUID sellerMemberId,
-            BigDecimal amount,
-            BigDecimal originalAmount,
-            BigDecimal refundedAmount,
-            EscrowStatus escrowStatus,
-            LocalDateTime refundedAt,
-            LocalDateTime releasedAt,
-            LocalDateTime releaseAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
-    ) {
-        BigDecimal validatedAmount = validateNonNegativeAmount(amount);
-        BigDecimal validatedOriginalAmount = validatePositiveAmount(originalAmount);
-        BigDecimal validatedRefundedAmount = validateNonNegativeAmount(refundedAmount);
-
-        if (validatedRefundedAmount.compareTo(validatedOriginalAmount) > 0) {
-            throw new IllegalArgumentException("환불 금액은 원금보다 클 수 없습니다.");
-        }
-        if (validatedAmount.compareTo(validatedOriginalAmount.subtract(validatedRefundedAmount)) != 0) {
-            throw new IllegalArgumentException("에스크로 금액은 원금에서 환불 금액을 뺀 값과 일치해야 합니다.");
-        }
-        return new Escrow(
-                escrowId,
-                orderId,
-                referenceId,
-                referenceType,
-                buyerMemberId,
-                sellerMemberId,
-                validatedAmount,
-                validatedOriginalAmount,
-                validatedRefundedAmount,
-                escrowStatus,
-                refundedAt,
-                releasedAt,
-                createdAt,
-                updatedAt
-        );
-    }
-
-    /**
-     * 하위 호환용 팩토리다. reference는 ORDER 기준으로 채운다.
-     */
-    public static Escrow create(
-            UUID escrowId,
-            UUID orderId,
-            UUID buyerMemberId,
-            UUID sellerMemberId,
-            BigDecimal amount,
-            BigDecimal originalAmount,
-            BigDecimal refundedAmount,
-            EscrowStatus escrowStatus,
-            LocalDateTime refundedAt,
-            LocalDateTime releasedAt,
-            LocalDateTime releaseAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
-    ) {
-        return create(
-                escrowId,
-                orderId,
-                orderId,
-                EscrowReferenceType.ORDER,
-                buyerMemberId,
-                sellerMemberId,
-                amount,
-                originalAmount,
-                refundedAmount,
-                escrowStatus,
-                refundedAt,
-                releasedAt,
-                releaseAt,
-                createdAt,
-                updatedAt
-        );
-    }
-
-    /**
-     * escrow 정산 완료 상태로 전이한다.
-     * release는 HELD 상태에서만 허용하고, 중복 호출 방어는 엔티티가 마지막으로 확인한다.
-     */
-    public void release(LocalDateTime releasedAt, LocalDateTime updatedAt) {
+    public void release(LocalDateTime now) {
         validateHeldStatus();
         this.escrowStatus = EscrowStatus.RELEASED;
-        this.releasedAt = Objects.requireNonNull(releasedAt);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+        this.releasedAt = Objects.requireNonNull(now);
+        this.updatedAt = now;
     }
 
     /**
-     * escrow 환불 완료 상태로 전이한다.
-     * release와 동일하게 HELD 상태에서만 허용하고, 종단 상태는 종료 상태를 막는다.
+     * 환불 금액만큼 남은 금액(amount)을 줄인다. 보관 상태에서만 가능하고, 0이 되면 REFUNDED가 된다.
      */
-    public void refund(LocalDateTime refundedAt, LocalDateTime updatedAt) {
+    public void refund(BigDecimal refundAmount, LocalDateTime now) {
         validateHeldStatus();
-        if (amount.compareTo(BigDecimal.ZERO) != 0) {
-            throw new IllegalStateException("잔액이 0인 에스크로만 환불 완료로 표시할 수 있습니다.");
-        }
-        this.escrowStatus = EscrowStatus.REFUNDED;
-        this.refundedAt = Objects.requireNonNull(refundedAt);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-    }
-
-    /**
-     * HELD/RELEASED escrow에서 환불 금액만큼 정산대상 잔액(amount)을 차감한다.
-     * amount가 0이 되면 REFUNDED 상태로 전이한다.
-     */
-    public void applyRefundAmount(BigDecimal refundAmount, LocalDateTime refundedAt, LocalDateTime updatedAt) {
-        validateRefundableStatus();
         BigDecimal validatedRefundAmount = validatePositiveAmount(refundAmount);
         if (validatedRefundAmount.compareTo(amount) > 0) {
             throw new IllegalArgumentException("환불 금액이 에스크로 금액을 초과합니다.");
         }
+        Objects.requireNonNull(now);
         this.amount = this.amount.subtract(validatedRefundAmount);
         this.refundedAmount = this.refundedAmount.add(validatedRefundAmount);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+        this.updatedAt = now;
         if (this.amount.compareTo(BigDecimal.ZERO) == 0) {
             this.escrowStatus = EscrowStatus.REFUNDED;
-            this.refundedAt = Objects.requireNonNull(refundedAt);
+            this.refundedAt = now;
         }
     }
 
@@ -367,19 +164,9 @@ public class Escrow {
         if (!isHeld()) throw new IllegalStateException("보관 상태의 에스크로만 변경할 수 있습니다.");
     }
 
-    private void validateRefundableStatus() {
-        if (!isHeld() && !isReleased()) throw new IllegalStateException("보관 또는 정산 완료 상태의 에스크로만 환불할 수 있습니다.");
-    }
-
     private static BigDecimal validatePositiveAmount(BigDecimal amount) {
         Objects.requireNonNull(amount);
         if (amount.compareTo(BigDecimal.ZERO) <= 0) throw new IllegalArgumentException("에스크로 금액은 0보다 커야 합니다.");
-        return amount;
-    }
-
-    private static BigDecimal validateNonNegativeAmount(BigDecimal amount) {
-        Objects.requireNonNull(amount);
-        if (amount.compareTo(BigDecimal.ZERO) < 0) throw new IllegalArgumentException("에스크로 금액은 음수일 수 없습니다.");
         return amount;
     }
 }

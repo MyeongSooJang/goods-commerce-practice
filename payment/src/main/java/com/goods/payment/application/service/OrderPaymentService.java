@@ -13,7 +13,6 @@ import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.model.Money;
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
@@ -77,11 +76,10 @@ public class OrderPaymentService {
 
         // buyer 결제는 한 번만 수행하고, orderItem 단위 정산 원천을 escrow로 저장한다.
         List<Escrow> escrows = command.paymentLines().stream()
-                .map(paymentLine -> Escrow.createHeld(
+                .map(paymentLine -> Escrow.hold(
                         identifierGenerator.generateUuid(),
                         command.orderId(),
                         paymentLine.orderItemId(),
-                        EscrowReferenceType.ORDER_ITEM,
                         command.buyerMemberId(),
                         paymentLine.sellerMemberId(),
                         paymentLine.lineAmount(),

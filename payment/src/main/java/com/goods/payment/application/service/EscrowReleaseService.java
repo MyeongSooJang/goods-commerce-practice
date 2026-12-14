@@ -67,7 +67,7 @@ public class EscrowReleaseService {
             }
 
             java.math.BigDecimal beforeAmount = escrow.getAmount();
-            escrow.release(now, now);
+            escrow.release(now);
             escrowRepository.save(escrow);
             recordReleaseEscrowTransaction(escrow, beforeAmount, escrow.getAmount(), now);
             releasedAny = true;

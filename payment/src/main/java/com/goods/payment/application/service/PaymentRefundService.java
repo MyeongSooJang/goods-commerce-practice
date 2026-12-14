@@ -479,7 +479,7 @@ public class PaymentRefundService {
             }
 
             BigDecimal beforeAmount = escrow.getAmount();
-            escrow.applyRefundAmount(requestedRefundAmountEntry.getValue(), refundedAt, refundedAt);
+            escrow.refund(requestedRefundAmountEntry.getValue(), refundedAt);
             escrowRepository.save(escrow);
             recordRefundEscrowTransaction(
                     escrow,

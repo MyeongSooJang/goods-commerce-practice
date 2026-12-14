@@ -171,9 +171,10 @@ class OrderPaymentServiceTest {
                     amount(12_000L),
                     List.of(new OrderPaymentLineCommand(UUID.randomUUID(), sellerMemberId, amount(12_000L)))
             );
-            Escrow existingEscrow = Escrow.createHeld(
+            Escrow existingEscrow = Escrow.hold(
                     escrowId,
                     orderId,
+                    UUID.randomUUID(),
                     buyerMemberId,
                     sellerMemberId,
                     amount(12_000L),
