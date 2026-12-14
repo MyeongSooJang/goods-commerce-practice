@@ -105,8 +105,8 @@ payment가 하는 행동은 7가지다: 지갑 만들기, 충전, 주문 결제(
 |---|---|---|
 | 지갑 만들기, 잔액 변경 | `Wallet`, `WalletTransaction` | 있음 (이름 변경, 잠금) |
 | 충전 | `Charge`, `TossApproval`(새 값 객체, 카드와 공유) | 고침 |
-| 주문 결제 | `OrderPayment`(배분 묶음을 가진 애그리거트), `OrderPaymentAllocation`, `PaymentLines`(새로) | 크게 바뀜, 설계 중 |
-| 카드 결제·취소 | `CardPayment`(PG 결제 한 건 단위로 재구성, 남은 취소 가능 금액 보유) | 크게 바뀜, 설계 중 |
+| 주문 결제 | `OrderPayment`(결제 영수증, 수단 줄 묶음을 가진 애그리거트), `OrderPaymentAllocation`, `PaymentLines`(새로) | 크게 바뀜, 설계안 `PAYMENT-DESIGN.md` |
+| 카드 결제·취소 | `CardPayment`(Toss 결제 한 건), `CardCancel`(취소 한 건) | 크게 바뀜, 설계안 `PAYMENT-DESIGN.md` |
 | 구매확정·환불의 판매자 몫 | `Escrow`, `OrderEscrows`(새 묶음) | 설계 끝남 |
 | 환불 | `PaymentRefund`, `PaymentRefundItem`, `PaymentRefundAllocation`, 반품 배송비 정책(새로) | 고침 |
 | 출금 | `WithdrawRequest`, `WithdrawPolicy`, `BankAccount` | 끝남 |
