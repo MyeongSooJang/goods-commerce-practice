@@ -10,6 +10,7 @@ import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -187,7 +188,7 @@ public class CardPaymentConfirmService {
                         orderItem.orderItemId(),
                         command.buyerId(),
                         orderItem.sellerId(),
-                        orderItem.lineAmount(),
+                        new Money(orderItem.lineAmount().longValueExact()),
                         createdAt
                 ))
                 .toList();

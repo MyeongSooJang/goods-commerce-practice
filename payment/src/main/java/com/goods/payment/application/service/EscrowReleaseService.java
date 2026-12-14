@@ -5,11 +5,9 @@ import com.goods.payment.application.dto.EscrowReleaseResult;
 import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.entity.EscrowTransaction;
 import com.goods.payment.domain.enumtype.EscrowStatus;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.application.port.PaymentEventPort;
 import java.time.LocalDateTime;
@@ -29,8 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class EscrowReleaseService {
 
     private final EscrowRepository escrowRepository;
-    private final EscrowTransactionRepository escrowTransactionRepository;
-    private final IdentifierGenerator identifierGenerator;
     private final PaymentEventPort paymentEventPort;
     private final TimeProvider timeProvider;
 
@@ -51,12 +47,12 @@ public class EscrowReleaseService {
         }
 
         LocalDateTime now = timeProvider.now();
-        java.math.BigDecimal releasedAmount = java.math.BigDecimal.ZERO;
+        Money releasedAmount = Money.ZERO;
         boolean releasedAny = false;
 
         for (Escrow escrow : sellerEscrows) {
             if (escrow.isReleased()) {
-                releasedAmount = releasedAmount.add(escrow.getAmount());
+                releasedAmount = releasedAmount.plus(escrow.getAmount());
                 continue;
             }
             if (escrow.isRefunded()) {
@@ -66,12 +62,10 @@ public class EscrowReleaseService {
                 throw new IllegalStateException("Escrow is not releasable.");
             }
 
-            java.math.BigDecimal beforeAmount = escrow.getAmount();
             escrow.release(now);
             escrowRepository.save(escrow);
-            recordReleaseEscrowTransaction(escrow, beforeAmount, escrow.getAmount(), now);
             releasedAny = true;
-            releasedAmount = releasedAmount.add(escrow.getAmount());
+            releasedAmount = releasedAmount.plus(escrow.getAmount());
 
             // settlement는 escrow 단위 원천 항목을 적재하므로, 해제된 escrow별로 후보를 발행한다.
             paymentEventPort.announceSettlementCandidateCreated(escrow, command.confirmationType(), now);
@@ -83,8 +77,8 @@ public class EscrowReleaseService {
 
         return new EscrowReleaseResult(
                 command.orderId(),
-                releasedAmount,
-                releasedAmount.compareTo(java.math.BigDecimal.ZERO) > 0 ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
+                releasedAmount.amount(),
+                releasedAmount.isPositive() ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
                 now
         );
     }
@@ -92,11 +86,11 @@ public class EscrowReleaseService {
     /**
      * 이미 해제된 escrow의 결과를 현재 응답 형식으로 재구성한다.
      */
-    private EscrowReleaseResult existingResult(UUID orderId, java.math.BigDecimal releasedAmount) {
+    private EscrowReleaseResult existingResult(UUID orderId, Money releasedAmount) {
         return new EscrowReleaseResult(
                 orderId,
-                releasedAmount,
-                releasedAmount.compareTo(java.math.BigDecimal.ZERO) > 0 ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
+                releasedAmount.amount(),
+                releasedAmount.isPositive() ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
                 timeProvider.now()
         );
     }
@@ -117,30 +111,5 @@ public class EscrowReleaseService {
         if (command.confirmationType() == null) {
             throw new InvalidOrderPaymentRequestException("구매 확정 유형은 필수입니다.");
         }
-    }
-
-    private void recordReleaseEscrowTransaction(
-            Escrow escrow,
-            java.math.BigDecimal beforeAmount,
-            java.math.BigDecimal afterAmount,
-            LocalDateTime occurredAt
-    ) {
-        EscrowTransaction transaction = EscrowTransaction.release(
-                identifierGenerator.generateUuid(),
-                escrow.getEscrowId(),
-                escrow.getOrderId(),
-                escrow.isOrderItemReference() ? escrow.getReferenceId() : null,
-                escrow.getSellerMemberId(),
-                escrow.getBuyerMemberId(),
-                beforeAmount,
-                beforeAmount,
-                afterAmount,
-                null,
-                "ESCROW_RELEASE",
-                "escrow release",
-                occurredAt,
-                occurredAt
-        );
-        escrowTransactionRepository.save(transaction);
     }
 }

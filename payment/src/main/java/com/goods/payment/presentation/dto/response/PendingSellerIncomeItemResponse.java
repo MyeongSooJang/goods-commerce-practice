@@ -2,7 +2,6 @@ package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
 import com.goods.payment.domain.enumtype.EscrowStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -12,7 +11,7 @@ import java.util.UUID;
 public record PendingSellerIncomeItemResponse(
         UUID escrowId,
         UUID orderId,
-        BigDecimal amount,
+        long amount,
         EscrowStatus escrowStatus,
         LocalDateTime createdAt,
         LocalDateTime updatedAt

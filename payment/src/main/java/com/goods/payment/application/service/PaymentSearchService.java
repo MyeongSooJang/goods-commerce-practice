@@ -16,14 +16,14 @@ import com.goods.payment.common.exception.OrderPaymentNotFoundException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.entity.EscrowTransaction;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
+import com.goods.payment.domain.model.EscrowEvents;
+import com.goods.payment.domain.model.EscrowEvent;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -53,7 +53,6 @@ public class PaymentSearchService {
     private final ChargeRepository chargeRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final EscrowRepository escrowRepository;
-    private final EscrowTransactionRepository escrowTransactionRepository;
     private final WithdrawRequestRepository withdrawRequestRepository;
     private final OrderPaymentRepository orderPaymentRepository;
 
@@ -162,8 +161,8 @@ public class PaymentSearchService {
     }
 
     public List<EscrowTransactionItemResult> findEscrowTransactionsByOrderId(UUID sellerMemberId, UUID orderId) {
-        return escrowTransactionRepository.findAllByOrderIdAndSellerMemberIdOrderByOccurredAtAsc(orderId, sellerMemberId)
-                .stream()
+        List<Escrow> escrows = escrowRepository.findAllByOrderIdAndSellerMemberId(orderId, sellerMemberId);
+        return new EscrowEvents(escrows).getEvents().stream()
                 .map(this::toEscrowTransactionItemResult)
                 .toList();
     }
@@ -216,30 +215,26 @@ public class PaymentSearchService {
         return new PendingSellerIncomeItemResult(
                 escrow.getEscrowId(),
                 escrow.getOrderId(),
-                escrow.getAmount(),
+                escrow.getAmount().amount(),
                 escrow.getEscrowStatus(),
                 escrow.getCreatedAt(),
                 escrow.getUpdatedAt()
         );
     }
 
-    private EscrowTransactionItemResult toEscrowTransactionItemResult(EscrowTransaction escrowTransaction) {
+    private EscrowTransactionItemResult toEscrowTransactionItemResult(EscrowEvent escrowEvent) {
         return new EscrowTransactionItemResult(
-                escrowTransaction.getEscrowTransactionId(),
-                escrowTransaction.getEscrowId(),
-                escrowTransaction.getOrderId(),
-                escrowTransaction.getOrderItemId(),
-                escrowTransaction.getSellerMemberId(),
-                escrowTransaction.getBuyerMemberId(),
-                escrowTransaction.getTransactionType(),
-                escrowTransaction.getAmount(),
-                escrowTransaction.getBeforeAmount(),
-                escrowTransaction.getAfterAmount(),
-                escrowTransaction.getReferenceId(),
-                escrowTransaction.getReferenceType(),
-                escrowTransaction.getDescription(),
-                escrowTransaction.getOccurredAt(),
-                escrowTransaction.getCreatedAt()
+                escrowEvent.eventId(),
+                escrowEvent.escrowId(),
+                escrowEvent.orderId(),
+                escrowEvent.orderItemId(),
+                escrowEvent.sellerMemberId(),
+                escrowEvent.eventType(),
+                escrowEvent.changedAmount().amount(),
+                escrowEvent.beforeAmount().amount(),
+                escrowEvent.afterAmount().amount(),
+                escrowEvent.description(),
+                escrowEvent.occurredAt()
         );
     }
 

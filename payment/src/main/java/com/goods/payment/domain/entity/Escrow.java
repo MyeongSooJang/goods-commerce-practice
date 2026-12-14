@@ -2,13 +2,15 @@ package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.EscrowStatus;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -49,20 +51,23 @@ public class Escrow {
     /**
      * 현재 정산 대상으로 남아있는 잔액이다.
      */
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "amount", nullable = false)
-    private BigDecimal amount;
+    private Money amount;
 
     /**
      * 주문 결제 시점의 원본 escrow 금액이다.
      */
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "original_amount", nullable = false)
-    private BigDecimal originalAmount;
+    private Money originalAmount;
 
     /**
      * 누적 환불 금액이다.
      */
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "refunded_amount", nullable = false)
-    private BigDecimal refundedAmount;
+    private Money refundedAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "escrow_status", nullable = false)
@@ -86,7 +91,7 @@ public class Escrow {
             UUID orderItemId,
             UUID buyerMemberId,
             UUID sellerMemberId,
-            BigDecimal amount,
+            Money amount,
             LocalDateTime createdAt
     ) {
         this.escrowId = Objects.requireNonNull(escrowId);
@@ -97,7 +102,7 @@ public class Escrow {
         this.sellerMemberId = Objects.requireNonNull(sellerMemberId);
         this.amount = amount;
         this.originalAmount = amount;
-        this.refundedAmount = BigDecimal.ZERO;
+        this.refundedAmount = Money.ZERO;
         this.escrowStatus = EscrowStatus.HELD;
         this.createdAt = Objects.requireNonNull(createdAt);
         this.updatedAt = createdAt;
@@ -112,7 +117,7 @@ public class Escrow {
             UUID orderItemId,
             UUID buyerMemberId,
             UUID sellerMemberId,
-            BigDecimal amount,
+            Money amount,
             LocalDateTime now
     ) {
         return new Escrow(
@@ -137,22 +142,23 @@ public class Escrow {
     }
 
     /**
-     * 환불 금액만큼 남은 금액(amount)을 줄인다. 보관 상태에서만 가능하고, 0이 되면 REFUNDED가 된다.
+     * 남은 금액 전체를 환불하고 REFUNDED가 된다. 보관 상태에서만 가능하고, 일부만 환불할 수는 없다.
      */
-    public void refund(BigDecimal refundAmount, LocalDateTime now) {
+    public void refund(Money refundAmount, LocalDateTime now) {
         validateHeldStatus();
-        BigDecimal validatedRefundAmount = validatePositiveAmount(refundAmount);
-        if (validatedRefundAmount.compareTo(amount) > 0) {
+        validatePositiveAmount(refundAmount);
+        if (!amount.isEnough(refundAmount)) {
             throw new IllegalArgumentException("환불 금액이 에스크로 금액을 초과합니다.");
         }
-        Objects.requireNonNull(now);
-        this.amount = this.amount.subtract(validatedRefundAmount);
-        this.refundedAmount = this.refundedAmount.add(validatedRefundAmount);
-        this.updatedAt = now;
-        if (this.amount.compareTo(BigDecimal.ZERO) == 0) {
-            this.escrowStatus = EscrowStatus.REFUNDED;
-            this.refundedAt = now;
+        if (!amount.equals(refundAmount)) {
+            throw new IllegalArgumentException("에스크로는 남은 금액 전체만 환불할 수 있습니다.");
         }
+        Objects.requireNonNull(now);
+        this.amount = Money.ZERO;
+        this.refundedAmount = this.refundedAmount.plus(refundAmount);
+        this.escrowStatus = EscrowStatus.REFUNDED;
+        this.refundedAt = now;
+        this.updatedAt = now;
     }
 
     public boolean isHeld() { return escrowStatus == EscrowStatus.HELD; }
@@ -164,9 +170,9 @@ public class Escrow {
         if (!isHeld()) throw new IllegalStateException("보관 상태의 에스크로만 변경할 수 있습니다.");
     }
 
-    private static BigDecimal validatePositiveAmount(BigDecimal amount) {
+    private static Money validatePositiveAmount(Money amount) {
         Objects.requireNonNull(amount);
-        if (amount.compareTo(BigDecimal.ZERO) <= 0) throw new IllegalArgumentException("에스크로 금액은 0보다 커야 합니다.");
+        if (!amount.isPositive()) throw new IllegalArgumentException("에스크로 금액은 0보다 커야 합니다.");
         return amount;
     }
 }

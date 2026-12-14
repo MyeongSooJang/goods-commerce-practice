@@ -9,7 +9,6 @@ import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.CardTransaction;
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.entity.EscrowTransaction;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.PaymentRefund;
 import com.goods.payment.domain.entity.PaymentRefundAllocation;
@@ -24,7 +23,6 @@ import com.goods.payment.domain.enumtype.PaymentRefundType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.PaymentRefundAllocationRepository;
 import com.goods.payment.domain.repository.PaymentRefundItemRepository;
@@ -57,8 +55,6 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class PaymentRefundService {
 
-    private static final BigDecimal ROUND_TRIP_DELIVERY_FEE = BigDecimal.valueOf(6_000L);
-
     private final PaymentRefundRepository paymentRefundRepository;
     private final PaymentRefundAllocationRepository paymentRefundAllocationRepository;
     private final PaymentRefundItemRepository paymentRefundItemRepository;
@@ -66,7 +62,6 @@ public class PaymentRefundService {
     private final WalletTransactionRepository walletTransactionRepository;
     private final CardTransactionRepository cardTransactionRepository;
     private final EscrowRepository escrowRepository;
-    private final EscrowTransactionRepository escrowTransactionRepository;
     private final TossPaymentGateway tossPaymentGateway;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
@@ -135,7 +130,6 @@ public class PaymentRefundService {
                         processingRefund.getOrderId(),
                         processingRefund.getTotalRefundAmount(),
                         processingRefund.getBuyerMemberId(),
-                        processingRefund.getRefundId(),
                         command.items(),
                         timeProvider.now()
                 );
@@ -201,7 +195,7 @@ public class PaymentRefundService {
             } else if (!Objects.equals(buyerMemberId, escrow.getBuyerMemberId())) {
                 throw new InvalidOrderPaymentRequestException("판매자 환불 항목들의 구매자 회원 ID는 모두 같아야 합니다.");
             }
-            refundItems.add(new PaymentRefundItemCommand(orderItemId, escrow.getAmount()));
+            refundItems.add(new PaymentRefundItemCommand(orderItemId, BigDecimal.valueOf(escrow.getAmount().amount())));
         }
 
         return new PaymentRefundCommand(
@@ -210,7 +204,7 @@ public class PaymentRefundService {
                 command.orderCancelRequestId(),
                 command.refundType(),
                 command.reason(),
-                applyRoundTripDeliveryFeeDeduction(refundItems)
+                refundItems
         );
     }
 
@@ -243,24 +237,6 @@ public class PaymentRefundService {
                 throw new InvalidOrderPaymentRequestException("판매자 환불 항목의 주문 항목 ID는 중복될 수 없습니다.");
             }
         }
-    }
-
-    private List<PaymentRefundItemCommand> applyRoundTripDeliveryFeeDeduction(List<PaymentRefundItemCommand> items) {
-        BigDecimal remainingFee = ROUND_TRIP_DELIVERY_FEE;
-        List<PaymentRefundItemCommand> deductedItems = new ArrayList<>();
-        for (PaymentRefundItemCommand item : items) {
-            BigDecimal amount = item.refundAmount();
-            BigDecimal deductedAmount;
-            if (remainingFee.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal consumedFee = remainingFee.min(amount);
-                deductedAmount = amount.subtract(consumedFee);
-                remainingFee = remainingFee.subtract(consumedFee);
-            } else {
-                deductedAmount = amount;
-            }
-            deductedItems.add(new PaymentRefundItemCommand(item.orderItemId(), deductedAmount));
-        }
-        return deductedItems;
     }
 
     private void validateRefundCommand(PaymentRefundCommand command) {
@@ -451,7 +427,6 @@ public class PaymentRefundService {
             UUID orderId,
             BigDecimal totalRefundAmount,
             UUID buyerMemberId,
-            UUID refundId,
             List<PaymentRefundItemCommand> itemCommands,
             LocalDateTime refundedAt
     ) {
@@ -478,50 +453,14 @@ public class PaymentRefundService {
                 );
             }
 
-            BigDecimal beforeAmount = escrow.getAmount();
-            escrow.refund(requestedRefundAmountEntry.getValue(), refundedAt);
+            escrow.refund(new Money(requestedRefundAmountEntry.getValue().longValueExact()), refundedAt);
             escrowRepository.save(escrow);
-            recordRefundEscrowTransaction(
-                    escrow,
-                    requestedRefundAmountEntry.getValue(),
-                    beforeAmount,
-                    escrow.getAmount(),
-                    refundId,
-                    refundedAt
-            );
             appliedTotalRefundAmount = appliedTotalRefundAmount.add(requestedRefundAmountEntry.getValue());
         }
 
         if (appliedTotalRefundAmount.compareTo(totalRefundAmount) != 0) {
             throw new InvalidOrderPaymentRequestException("에스크로 환불 금액 합계와 총 환불 금액이 일치하지 않습니다.");
         }
-    }
-
-    private void recordRefundEscrowTransaction(
-            Escrow escrow,
-            BigDecimal refundAmount,
-            BigDecimal beforeAmount,
-            BigDecimal afterAmount,
-            UUID refundId,
-            LocalDateTime occurredAt
-    ) {
-        EscrowTransaction transaction = EscrowTransaction.refund(
-                identifierGenerator.generateUuid(),
-                escrow.getEscrowId(),
-                escrow.getOrderId(),
-                escrow.isOrderItemReference() ? escrow.getReferenceId() : null,
-                escrow.getSellerMemberId(),
-                escrow.getBuyerMemberId(),
-                refundAmount,
-                beforeAmount,
-                afterAmount,
-                refundId,
-                "PAYMENT_REFUND",
-                "에스크로 환불",
-                occurredAt,
-                occurredAt
-        );
-        escrowTransactionRepository.save(transaction);
     }
 
     private Map<UUID, BigDecimal> toRequestedRefundAmountByOrderItemId(List<PaymentRefundItemCommand> itemCommands) {

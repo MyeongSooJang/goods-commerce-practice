@@ -7,14 +7,12 @@ import com.goods.payment.application.dto.OrderPaymentResult;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.entity.EscrowTransaction;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
@@ -41,7 +39,6 @@ public class OrderPaymentService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final EscrowRepository escrowRepository;
-    private final EscrowTransactionRepository escrowTransactionRepository;
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
     private final IdentifierGenerator identifierGenerator;
@@ -82,7 +79,7 @@ public class OrderPaymentService {
                         paymentLine.orderItemId(),
                         command.buyerMemberId(),
                         paymentLine.sellerMemberId(),
-                        paymentLine.lineAmount(),
+                        new Money(paymentLine.lineAmount().longValueExact()),
                         now
                 ))
                 .toList();
@@ -90,7 +87,6 @@ public class OrderPaymentService {
         walletRepository.save(buyerWallet);
         walletTransactionRepository.save(purchaseTransaction);
         escrowRepository.saveAll(escrows);
-        recordHoldEscrowTransactions(escrows, now);
         saveOrderPaymentRecords(
                 command,
                 purchaseTransaction.getId(),
@@ -185,27 +181,5 @@ public class OrderPaymentService {
                 paidAt
         );
         orderPaymentAllocationRepository.saveAll(java.util.List.of(walletAllocation));
-    }
-
-    private void recordHoldEscrowTransactions(List<Escrow> escrows, LocalDateTime occurredAt) {
-        List<EscrowTransaction> transactions = escrows.stream()
-                .map(escrow -> EscrowTransaction.hold(
-                        identifierGenerator.generateUuid(),
-                        escrow.getEscrowId(),
-                        escrow.getOrderId(),
-                        escrow.isOrderItemReference() ? escrow.getReferenceId() : null,
-                        escrow.getSellerMemberId(),
-                        escrow.getBuyerMemberId(),
-                        escrow.getAmount(),
-                        java.math.BigDecimal.ZERO,
-                        escrow.getAmount(),
-                        escrow.getReferenceId(),
-                        escrow.getReferenceType().name(),
-                        "에스크로 보관",
-                        occurredAt,
-                        occurredAt
-                ))
-                .toList();
-        escrowTransactionRepository.saveAll(transactions);
     }
 }

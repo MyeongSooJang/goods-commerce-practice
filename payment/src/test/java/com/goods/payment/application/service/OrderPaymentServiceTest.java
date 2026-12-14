@@ -18,13 +18,13 @@ import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
+import com.goods.payment.domain.model.Money;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -51,8 +51,6 @@ class OrderPaymentServiceTest {
     @Mock
     private EscrowRepository escrowRepository;
 
-    @Mock
-    private EscrowTransactionRepository escrowTransactionRepository;
 
     @Mock
     private OrderPaymentRepository orderPaymentRepository;
@@ -177,7 +175,7 @@ class OrderPaymentServiceTest {
                     UUID.randomUUID(),
                     buyerMemberId,
                     sellerMemberId,
-                    amount(12_000L),
+                    new Money(12_000L),
                     now
             );
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);

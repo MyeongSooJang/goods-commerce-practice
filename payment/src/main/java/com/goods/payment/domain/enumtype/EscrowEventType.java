@@ -1,9 +1,7 @@
 package com.goods.payment.domain.enumtype;
 
-public enum EscrowTransactionType {
+public enum EscrowEventType {
     HOLD,
     REFUND,
-    RELEASE,
-    ADJUSTMENT
+    RELEASE
 }
-

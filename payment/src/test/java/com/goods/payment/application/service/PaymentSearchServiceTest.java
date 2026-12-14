@@ -24,7 +24,6 @@ import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import java.math.BigDecimal;
@@ -59,8 +58,6 @@ class PaymentSearchServiceTest {
     @Mock
     private EscrowRepository escrowRepository;
 
-    @Mock
-    private EscrowTransactionRepository escrowTransactionRepository;
 
     @InjectMocks
     private PaymentSearchService paymentSearchService;
@@ -181,7 +178,7 @@ class PaymentSearchServiceTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 memberId,
-                amount(8_000L),
+                new Money(8_000L),
                 now
         );
         given(escrowRepository.findPendingBySellerMemberId(any(), any())).willReturn(
