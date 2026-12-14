@@ -97,6 +97,25 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [ ] D10 낙찰된 보증금의 끝(낙찰가 차감 / 반환)
 - [ ] 소수 금액 방침(0단계 항목과 같음)
 
+### 1-1-1. 목표 객체 모델 (2026-12-14)
+
+payment가 하는 행동은 7가지다: 지갑 만들기, 충전, 주문 결제(지갑/카드), 구매확정 → 판매자 정산, 환불(구매자 취소/판매자 반품), 출금, 경매 보증금. 객체는 이 행동에 필요한 만큼만 둔다.
+
+| 행동 | 맡을 객체 | 상태 |
+|---|---|---|
+| 지갑 만들기, 잔액 변경 | `Wallet`, `WalletTransaction` | 있음 (이름 변경, 잠금) |
+| 충전 | `Charge`, `TossApproval`(새 값 객체, 카드와 공유) | 고침 |
+| 주문 결제 | `OrderPayment`(배분 묶음을 가진 애그리거트), `OrderPaymentAllocation`, `PaymentLines`(새로) | 크게 바뀜, 설계 중 |
+| 카드 결제·취소 | `CardPayment`(PG 결제 한 건 단위로 재구성, 남은 취소 가능 금액 보유) | 크게 바뀜, 설계 중 |
+| 구매확정·환불의 판매자 몫 | `Escrow`, `OrderEscrows`(새 묶음) | 설계 끝남 |
+| 환불 | `PaymentRefund`, `PaymentRefundItem`, `PaymentRefundAllocation`, 반품 배송비 정책(새로) | 고침 |
+| 출금 | `WithdrawRequest`, `WithdrawPolicy`, `BankAccount` | 끝남 |
+| 경매 보증금 | `AuctionDeposit`, `AuctionDepositLedger` | 고침 |
+| 정산 지급 | 정산 지급 Service(새로) | 새로 |
+| 공통 | `Money`, `OutboxEvent`, Port | 정리 |
+
+없어지는 것: `EscrowTransaction`, 항목별로 쪼갠 `CardTransaction` 행 구조, 쓰지 않는 enum 값.
+
 ### 1-2. 도메인별 작업 (안쪽부터. 도메인 하나에 PR 하나)
 
 - [ ] **지갑 (W1~W4)**: 잠금 통일, `receive`/`return` 메서드 이름, 바깥 의존 인터페이스를 `application/port`로, 중첩 타입 최상위로
