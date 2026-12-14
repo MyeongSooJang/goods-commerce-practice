@@ -37,7 +37,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 
 ## 0단계: 시작 전 확인
 
-- [ ] 로컬 인프라로 V111 마이그레이션(`./gradlew :db-migration:bootRun`)과 payment 기동(새 `exists` 쿼리) 확인
+- [x] 로컬 인프라로 V111 마이그레이션(`./gradlew :db-migration:bootRun`)과 payment 기동 확인 — 2026-12-14 V108~V111 적용, 특성 테스트로 payment 컨텍스트 기동 확인. 새 `exists` 쿼리 자체는 아직 실행해 보지 않음
 - [ ] 소수 금액 방침 결정: 상품 가격·입찰가 입력에서 소수를 막을지(`@Digits(fraction = 0)`). order·auction·product에 금액 값 객체를 도입하기 전에 정한다
 
 ## 1단계: payment 마무리
@@ -46,7 +46,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 
 ### 1-0. 리팩터링 전: 안전망과 돈이 어긋나는 문제 (우선순위순)
 
-- [ ] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer)
+- [x] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer) — PR #11 머지(1326fa5c). `payment/src/test/.../characterization`, 17개. 결과(잔액·에스크로·응답·outbox)만 검증
 - [ ] T2 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4). 서비스 사이 호출 전용 API(`/orders`, `/cancellations`, `/seller/refunds/confirm`)를 `/internal/payments/...`로 옮기고, 호출자 없는 `/auctions/bid-fees`는 D12 확인 후 삭제한다. 순서: payment에 새 경로 추가(옛 경로 유지) → order Feign 경로 변경 배포 → payment 옛 경로 삭제
 - [ ] T3 환불 검증이 돈 이동 뒤에 있고, 실패해도 그때까지 한 지갑 입금·Toss 취소가 커밋된다 (P2 → D3)
 - [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1). 순서: payment가 항목 ID 목록이 있는 이벤트와 없는 이벤트를 모두 받게 배포 → order가 자동 확정에서도 이벤트를 보내고 항목 ID 목록을 담게 배포 → payment의 옛 형식 처리 삭제
