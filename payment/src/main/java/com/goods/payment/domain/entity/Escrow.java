@@ -119,6 +119,16 @@ public class Escrow {
      * 남은 금액 전체를 환불하고 REFUNDED가 된다. 보관 상태에서만 가능하고, 일부만 환불할 수는 없다.
      */
     public void refund(Money refundAmount, LocalDateTime now) {
+        validateRefundable(refundAmount);
+        this.amount = Money.ZERO;
+        this.escrowStatus = EscrowStatus.REFUNDED;
+        this.refundedAt = Objects.requireNonNull(now);
+    }
+
+    /**
+     * 환불할 수 있는지 확인한다. 아무것도 바꾸지 않는다.
+     */
+    public void validateRefundable(Money refundAmount) {
         validateHeldStatus();
         validatePositiveAmount(refundAmount);
         if (!amount.isEnough(refundAmount)) {
@@ -127,9 +137,6 @@ public class Escrow {
         if (!amount.equals(refundAmount)) {
             throw new IllegalArgumentException("에스크로는 남은 금액 전체만 환불할 수 있습니다.");
         }
-        this.amount = Money.ZERO;
-        this.escrowStatus = EscrowStatus.REFUNDED;
-        this.refundedAt = Objects.requireNonNull(now);
     }
 
     public boolean isHeld() { return escrowStatus == EscrowStatus.HELD; }

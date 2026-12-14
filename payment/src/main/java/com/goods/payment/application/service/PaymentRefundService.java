@@ -20,6 +20,7 @@ import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -38,6 +39,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -127,7 +129,6 @@ public class PaymentRefundService {
                 paymentRefundAllocationRepository.saveAll(refundAllocations);
                 refundEscrows(
                         processingRefund.getOrderId(),
-                        processingRefund.getTotalRefundAmount(),
                         processingRefund.getBuyerMemberId(),
                         command.items(),
                         timeProvider.now()
@@ -162,29 +163,16 @@ public class PaymentRefundService {
     private PaymentRefundCommand buildSellerRefundCommandFromEscrow(SellerRefundCommand command) {
         validateSellerRefundCommand(command);
 
-        List<Escrow> orderItemEscrows = escrowRepository.findAllByOrderItemIdIn(command.orderItemIds());
-
-        Map<UUID, Escrow> escrowByOrderItemId = new HashMap<>();
-        for (Escrow escrow : orderItemEscrows) {
-            escrowByOrderItemId.put(escrow.getOrderItemId(), escrow);
-        }
+        OrderEscrows orderEscrows = new OrderEscrows(escrowRepository.findAllByOrderItemIdIn(command.orderItemIds()));
+        Map<UUID, Money> refundAmountByOrderItemId = orderEscrows.findSellerRefundAmounts(
+                command.orderId(),
+                command.sellerMemberId(),
+                command.orderItemIds()
+        );
 
         List<PaymentRefundItemCommand> refundItems = new ArrayList<>();
-        for (UUID orderItemId : command.orderItemIds()) {
-            Escrow escrow = escrowByOrderItemId.get(orderItemId);
-            if (escrow == null) {
-                throw new InvalidOrderPaymentRequestException("주문 항목에 대한 에스크로를 찾을 수 없습니다. orderItemId=" + orderItemId);
-            }
-            if (!Objects.equals(escrow.getOrderId(), command.orderId())) {
-                throw new InvalidOrderPaymentRequestException("주문 항목의 에스크로와 주문 ID가 일치하지 않습니다. orderItemId=" + orderItemId);
-            }
-            if (!Objects.equals(escrow.getSellerMemberId(), command.sellerMemberId())) {
-                throw new InvalidOrderPaymentRequestException("해당 주문 항목에 대한 판매자 권한이 없습니다. orderItemId=" + orderItemId);
-            }
-            if (!escrow.isHeld()) {
-                throw new InvalidOrderPaymentRequestException("판매자 환불은 구매 확정 전 상태에서만 가능합니다.");
-            }
-            refundItems.add(new PaymentRefundItemCommand(orderItemId, BigDecimal.valueOf(escrow.getAmount().amount())));
+        for (Map.Entry<UUID, Money> refundEntry : refundAmountByOrderItemId.entrySet()) {
+            refundItems.add(new PaymentRefundItemCommand(refundEntry.getKey(), BigDecimal.valueOf(refundEntry.getValue().amount())));
         }
 
         return new PaymentRefundCommand(
@@ -414,66 +402,32 @@ public class PaymentRefundService {
 
     private void refundEscrows(
             UUID orderId,
-            BigDecimal totalRefundAmount,
             UUID buyerMemberId,
             List<PaymentRefundItemCommand> itemCommands,
             LocalDateTime refundedAt
     ) {
-        Map<UUID, BigDecimal> requestedRefundAmountByOrderItemId = toRequestedRefundAmountByOrderItemId(itemCommands);
-
-        List<Escrow> refundableEscrows = escrowRepository.findAllByOrderItemIdIn(
-                requestedRefundAmountByOrderItemId.keySet().stream().toList()
-        ).stream()
-                .filter(Escrow::isHeld)
-                .toList();
-
-        if (refundableEscrows.isEmpty()) {
-            throw new InvalidOrderPaymentRequestException("환불할 보관 상태 에스크로를 찾을 수 없습니다.");
-        }
+        Map<UUID, Money> refundAmountByOrderItemId = toRefundAmountByOrderItemId(itemCommands);
 
         findOrderPayment(orderId).validateBuyer(buyerMemberId);
-        Map<UUID, Escrow> escrowByOrderItemId = mapRefundableEscrowsByOrderItemId(refundableEscrows, orderId);
-        BigDecimal appliedTotalRefundAmount = BigDecimal.ZERO;
-        for (Map.Entry<UUID, BigDecimal> requestedRefundAmountEntry : requestedRefundAmountByOrderItemId.entrySet()) {
-            Escrow escrow = escrowByOrderItemId.get(requestedRefundAmountEntry.getKey());
-            if (escrow == null) {
-                throw new InvalidOrderPaymentRequestException(
-                        "주문 항목에 대한 보관 상태 에스크로를 찾을 수 없습니다. orderItemId=" + requestedRefundAmountEntry.getKey()
-                );
-            }
-
-            escrow.refund(new Money(requestedRefundAmountEntry.getValue().longValueExact()), refundedAt);
-            escrowRepository.save(escrow);
-            appliedTotalRefundAmount = appliedTotalRefundAmount.add(requestedRefundAmountEntry.getValue());
-        }
-
-        if (appliedTotalRefundAmount.compareTo(totalRefundAmount) != 0) {
-            throw new InvalidOrderPaymentRequestException("에스크로 환불 금액 합계와 총 환불 금액이 일치하지 않습니다.");
-        }
+        OrderEscrows orderEscrows = new OrderEscrows(
+                escrowRepository.findAllByOrderItemIdIn(List.copyOf(refundAmountByOrderItemId.keySet()))
+        );
+        List<Escrow> refundedEscrows = orderEscrows.refund(orderId, refundAmountByOrderItemId, refundedAt);
+        escrowRepository.saveAll(refundedEscrows);
     }
 
-    private Map<UUID, BigDecimal> toRequestedRefundAmountByOrderItemId(List<PaymentRefundItemCommand> itemCommands) {
-        Map<UUID, BigDecimal> requestedRefundAmountByOrderItemId = new HashMap<>();
+    private Map<UUID, Money> toRefundAmountByOrderItemId(List<PaymentRefundItemCommand> itemCommands) {
+        Map<UUID, Money> refundAmountByOrderItemId = new LinkedHashMap<>();
         for (PaymentRefundItemCommand itemCommand : itemCommands) {
-            requestedRefundAmountByOrderItemId.merge(itemCommand.orderItemId(), itemCommand.refundAmount(), BigDecimal::add);
+            Money refundAmount = new Money(itemCommand.refundAmount().longValueExact());
+            refundAmountByOrderItemId.merge(itemCommand.orderItemId(), refundAmount, Money::plus);
         }
-        return requestedRefundAmountByOrderItemId;
+        return refundAmountByOrderItemId;
     }
 
     private OrderPayment findOrderPayment(UUID orderId) {
         return orderPaymentRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new InvalidOrderPaymentRequestException("주문 결제를 찾을 수 없습니다. orderId=" + orderId));
-    }
-
-    private Map<UUID, Escrow> mapRefundableEscrowsByOrderItemId(List<Escrow> refundableEscrows, UUID orderId) {
-        Map<UUID, Escrow> refundableEscrowByOrderItemId = new HashMap<>();
-        for (Escrow refundableEscrow : refundableEscrows) {
-            if (!Objects.equals(refundableEscrow.getOrderId(), orderId)) {
-                throw new InvalidOrderPaymentRequestException("에스크로의 주문 ID가 요청과 일치하지 않습니다.");
-            }
-            refundableEscrowByOrderItemId.put(refundableEscrow.getOrderItemId(), refundableEscrow);
-        }
-        return refundableEscrowByOrderItemId;
     }
 
     private PaymentRefundAllocation executeCardRefund(PaymentRefund paymentRefund, List<PaymentRefundItemCommand> itemCommands) {
