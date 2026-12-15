@@ -1,6 +1,7 @@
 package com.goods.payment.infrastructure.client;
 
 import com.goods.payment.common.exception.PaymentGatewayException;
+import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.infrastructure.client.dto.response.TossPaymentResponse;
@@ -23,6 +24,8 @@ import org.springframework.web.client.RestClientResponseException;
  * 외부 응답 형식과 클라이언트 예외를 payment 공통 예외로 변환해 application 계층에 전달한다.
  */
 public class TossPaymentGatewayImpl implements TossPaymentGateway {
+
+    private static final String ALREADY_CANCELED_PAYMENT_CODE = "ALREADY_CANCELED_PAYMENT";
 
     private final RestClient restClient;
     private final TossPaymentsProperties properties;
@@ -123,10 +126,11 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
                     OffsetDateTime.parse(lastCancel.canceledAt()).toLocalDateTime()
             );
         } catch (RestClientResponseException e) {
-            throw new PaymentGatewayException(
-                    "Toss cancel failed. status=%s body=%s".formatted(e.getStatusCode(), e.getResponseBodyAsString()),
-                    e
-            );
+            String message = "Toss cancel failed. status=%s body=%s".formatted(e.getStatusCode(), e.getResponseBodyAsString());
+            if (isDefiniteRejection(e)) {
+                throw new PaymentGatewayRejectedException(message, e);
+            }
+            throw new PaymentGatewayException(message, e);
         } catch (RestClientException e) {
             throw new PaymentGatewayException("토스 결제 취소 API 호출에 실패했습니다.", e);
         } catch (RuntimeException e) {
@@ -233,5 +237,16 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
             Long cancelAmount,
             String canceledAt
     ) {
+    }
+
+    private boolean isDefiniteRejection(RestClientResponseException exception) {
+        int status = exception.getStatusCode().value();
+        if (status == 408 || status == 409 || status == 429) {
+            return false;
+        }
+        if (exception.getResponseBodyAsString().contains(ALREADY_CANCELED_PAYMENT_CODE)) {
+            return false;
+        }
+        return exception.getStatusCode().is4xxClientError();
     }
 }

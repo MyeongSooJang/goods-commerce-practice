@@ -8,6 +8,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
@@ -132,6 +133,49 @@ class TossPaymentGatewayImplTest {
         // when & then
         assertThatThrownBy(() -> tossPaymentGateway.findPayment(PAYMENT_KEY))
                 .isInstanceOf(PaymentGatewayException.class);
+    }
+
+    @Test
+    @DisplayName("토스가 요청을 거절하면 확정된 거절 예외를 던진다")
+    void 토스가_요청을_거절하면_확정된_거절_예외를_던진다() {
+        // given
+        UUID refundId = UUID.randomUUID();
+        expectCancelFailure(HttpStatus.BAD_REQUEST, "{\"code\":\"INVALID_REFUND_AMOUNT\",\"message\":\"x\"}");
+
+        // when, then
+        assertThatThrownBy(() -> tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, refundId))
+                .isInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("이미 취소된 결제 응답은 확정된 거절이 아니다")
+    void 이미_취소된_결제_응답은_확정된_거절이_아니다() {
+        // given
+        UUID refundId = UUID.randomUUID();
+        expectCancelFailure(HttpStatus.BAD_REQUEST, "{\"code\":\"ALREADY_CANCELED_PAYMENT\",\"message\":\"x\"}");
+
+        // when, then
+        assertThatThrownBy(() -> tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, refundId))
+                .isInstanceOf(PaymentGatewayException.class)
+                .isNotInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("토스 서버 오류는 확정된 거절이 아니다")
+    void 토스_서버_오류는_확정된_거절이_아니다() {
+        // given
+        UUID refundId = UUID.randomUUID();
+        expectCancelFailure(HttpStatus.INTERNAL_SERVER_ERROR, "{}");
+
+        // when, then
+        assertThatThrownBy(() -> tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, refundId))
+                .isInstanceOf(PaymentGatewayException.class)
+                .isNotInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    private void expectCancelFailure(HttpStatus status, String body) {
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY + "/cancel"))
+                .andRespond(withStatus(status).body(body).contentType(MediaType.APPLICATION_JSON));
     }
 
     private void expectCancelWithIdempotencyKey(String idempotencyKey) {
