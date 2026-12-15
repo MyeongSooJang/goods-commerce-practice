@@ -32,6 +32,8 @@ public interface EscrowRepository {
      */
     List<Escrow> findAllByOrderId(UUID orderId);
 
+    boolean existsByOrderId(UUID orderId);
+
     List<Escrow> lockAllByOrderId(UUID orderId);
 
     List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds);

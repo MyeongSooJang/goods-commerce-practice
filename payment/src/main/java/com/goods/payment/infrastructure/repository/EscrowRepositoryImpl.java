@@ -56,6 +56,11 @@ public class EscrowRepositoryImpl implements EscrowRepository {
     }
 
     @Override
+    public boolean existsByOrderId(UUID orderId) {
+        return escrowJpaRepository.existsByOrderId(orderId);
+    }
+
+    @Override
     public List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds) {
         return escrowJpaRepository.findAllByOrderItemIdIn(orderItemIds);
     }

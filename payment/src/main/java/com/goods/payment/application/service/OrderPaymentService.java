@@ -2,16 +2,16 @@ package com.goods.payment.application.service;
 
 import java.math.BigDecimal;
 import com.goods.payment.application.dto.OrderPaymentCommand;
-import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
-import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.OrderEscrows;
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -52,10 +52,9 @@ public class OrderPaymentService {
         validateCommand(command);
 
         // 다중 seller 주문에서는 orderId 아래 escrow가 여러 건 존재할 수 있다.
-        List<Escrow> existingEscrows = escrowRepository.findAllByOrderId(command.orderId());
         // 주문번호기준 escrow가 이미 존재한다면 같은 주문에 대한 중복 요청이므로 기존 결과를 재구성해서 반환한다.
-        if (!existingEscrows.isEmpty()) {
-            return existingResult(command, existingEscrows);
+        if (escrowRepository.existsByOrderId(command.orderId())) {
+            return existingResult(command, new OrderEscrows(escrowRepository.findAllByOrderId(command.orderId())));
         }
 
         // 구매자 지갑 조회
@@ -72,20 +71,16 @@ public class OrderPaymentService {
         );
 
         // buyer 결제는 한 번만 수행하고, orderItem 단위 정산 원천을 escrow로 저장한다.
-        List<Escrow> escrows = command.paymentLines().stream()
-                .map(paymentLine -> Escrow.hold(
-                        identifierGenerator.generateUuid(),
-                        command.orderId(),
-                        paymentLine.orderItemId(),
-                        paymentLine.sellerMemberId(),
-                        new Money(paymentLine.lineAmount().longValueExact()),
-                        now
-                ))
-                .toList();
+        OrderEscrows heldEscrows = OrderEscrows.hold(
+                command.orderId(),
+                command.paymentLines(),
+                identifierGenerator,
+                now
+        );
 
         walletRepository.save(buyerWallet);
         walletTransactionRepository.save(purchaseTransaction);
-        escrowRepository.saveAll(escrows);
+        escrowRepository.saveAll(heldEscrows.findEscrows());
         saveOrderPaymentRecords(
                 command,
                 purchaseTransaction.getId(),
@@ -95,7 +90,7 @@ public class OrderPaymentService {
         return new OrderPaymentResult(
                 command.orderId(),
                 buyerWallet.getId(),
-                escrows.stream().map(Escrow::getEscrowId).toList(),
+                heldEscrows.findEscrowIds(),
                 command.orderAmount(),
                 BigDecimal.valueOf(buyerWallet.getBalance().amount())
         );
@@ -104,14 +99,14 @@ public class OrderPaymentService {
     /**
      * 같은 주문이 이미 처리된 경우 기존 escrow 목록을 기반으로 응답을 재구성한다.
      */
-    private OrderPaymentResult existingResult(OrderPaymentCommand command, List<Escrow> existingEscrows) {
+    private OrderPaymentResult existingResult(OrderPaymentCommand command, OrderEscrows existingEscrows) {
         Wallet buyerWallet = walletRepository.findByMemberId(command.buyerMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 
         return new OrderPaymentResult(
                 command.orderId(),
                 buyerWallet.getId(),
-                existingEscrows.stream().map(Escrow::getEscrowId).toList(),
+                existingEscrows.findEscrowIds(),
                 command.orderAmount(),
                 BigDecimal.valueOf(buyerWallet.getBalance().amount())
         );
@@ -135,14 +130,14 @@ public class OrderPaymentService {
         }
 
         java.math.BigDecimal totalLineAmount = java.math.BigDecimal.ZERO;
-        for (OrderPaymentLineCommand paymentLine : command.paymentLines()) {
+        for (OrderPaymentValidationItemData paymentLine : command.paymentLines()) {
             if (paymentLine == null) {
                 throw new InvalidOrderPaymentRequestException("결제 라인에 비어 있는 항목이 포함될 수 없습니다.");
             }
             if (paymentLine.orderItemId() == null) {
                 throw new InvalidOrderPaymentRequestException("주문 항목 ID는 필수입니다.");
             }
-            if (paymentLine.sellerMemberId() == null) {
+            if (paymentLine.sellerId() == null) {
                 throw new InvalidOrderPaymentRequestException("판매자 회원 ID는 필수입니다.");
             }
             if (paymentLine.lineAmount() == null || paymentLine.lineAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {

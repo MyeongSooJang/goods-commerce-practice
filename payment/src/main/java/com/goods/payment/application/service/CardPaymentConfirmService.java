@@ -6,11 +6,11 @@ import com.goods.payment.application.dto.OrderPaymentValidationCommand;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.entity.CardTransaction;
-import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -77,12 +77,13 @@ public class CardPaymentConfirmService {
             }
 
             cardTransactionRepository.saveAll(cardTransactions);
-            List<Escrow> heldEscrows = createHeldEscrows(
-                    command,
+            OrderEscrows heldEscrows = OrderEscrows.hold(
+                    command.orderId(),
                     validationData.orderItems(),
+                    identifierGenerator,
                     confirmation.approvedAt()
             );
-            escrowRepository.saveAll(heldEscrows);
+            escrowRepository.saveAll(heldEscrows.findEscrows());
             saveOrderPaymentRecords(command, transactionGroupId, confirmation.approvedAt());
             cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
 
@@ -172,23 +173,6 @@ public class CardPaymentConfirmService {
                         command.orderId().toString(),
                         orderItem.lineAmount().longValueExact(),
                         requestedAt
-                ))
-                .toList();
-    }
-
-    private List<Escrow> createHeldEscrows(
-            CardPaymentConfirmCommand command,
-            List<OrderPaymentValidationItemData> orderItems,
-            LocalDateTime createdAt
-    ) {
-        return orderItems.stream()
-                .map(orderItem -> Escrow.hold(
-                        identifierGenerator.generateUuid(),
-                        command.orderId(),
-                        orderItem.orderItemId(),
-                        orderItem.sellerId(),
-                        new Money(orderItem.lineAmount().longValueExact()),
-                        createdAt
                 ))
                 .toList();
     }

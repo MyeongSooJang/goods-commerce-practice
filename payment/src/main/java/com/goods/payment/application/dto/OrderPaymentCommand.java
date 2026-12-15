@@ -1,5 +1,6 @@
 package com.goods.payment.application.dto;
 
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
@@ -12,6 +13,6 @@ public record OrderPaymentCommand(
         UUID orderId,
         UUID buyerMemberId,
         BigDecimal orderAmount,
-        List<OrderPaymentLineCommand> paymentLines
+        List<OrderPaymentValidationItemData> paymentLines
 ) {
 }

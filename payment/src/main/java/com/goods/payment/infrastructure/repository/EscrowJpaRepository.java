@@ -19,6 +19,8 @@ public interface EscrowJpaRepository extends JpaRepository<Escrow, UUID> {
 
     List<Escrow> findAllByOrderId(UUID orderId);
 
+    boolean existsByOrderId(UUID orderId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     List<Escrow> findWithLockByOrderId(UUID orderId);
 

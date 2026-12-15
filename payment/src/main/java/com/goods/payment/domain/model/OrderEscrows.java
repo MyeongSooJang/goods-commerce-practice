@@ -5,6 +5,8 @@ import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.RefundInProgressException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.enumtype.EscrowStatus;
+import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,6 +26,44 @@ public class OrderEscrows {
 
     public OrderEscrows(List<Escrow> escrows) {
         this.escrows = List.copyOf(escrows);
+    }
+
+    /**
+     * 주문 항목마다 판매자 몫을 보관하는 에스크로를 만든다.
+     */
+    public static OrderEscrows hold(
+            UUID orderId,
+            List<OrderPaymentValidationItemData> orderItems,
+            IdentifierGenerator identifierGenerator,
+            LocalDateTime now
+    ) {
+        List<Escrow> heldEscrows = orderItems.stream()
+                .map(orderItem -> Escrow.hold(
+                        identifierGenerator.generateUuid(),
+                        orderId,
+                        orderItem.orderItemId(),
+                        orderItem.sellerId(),
+                        new Money(orderItem.lineAmount().longValueExact()),
+                        now
+                ))
+                .toList();
+        return new OrderEscrows(heldEscrows);
+    }
+
+    public List<Escrow> findEscrows() {
+        return escrows;
+    }
+
+    public List<UUID> findEscrowIds() {
+        return escrows.stream()
+                .map(Escrow::getEscrowId)
+                .toList();
+    }
+
+    public List<UUID> findOrderItemIds() {
+        return escrows.stream()
+                .map(Escrow::getOrderItemId)
+                .toList();
     }
 
     /**

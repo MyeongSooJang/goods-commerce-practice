@@ -5,11 +5,11 @@ import com.goods.payment.application.dto.OrderPaymentApiLineCommand;
 import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.application.dto.OrderPaymentCommand;
 import com.goods.payment.application.dto.OrderPaymentFailureCode;
-import com.goods.payment.application.dto.OrderPaymentLineCommand;
 import com.goods.payment.application.dto.OrderPaymentResult;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import java.math.BigDecimal;
 import java.util.List;
@@ -135,9 +135,9 @@ public class OrderPaymentApiService {
     }
 
     // orderLines를 orderItem 단위 결제 입력으로 정규화한다.
-    private List<OrderPaymentLineCommand> toPaymentLines(List<OrderPaymentApiLineCommand> orderLines) {
+    private List<OrderPaymentValidationItemData> toPaymentLines(List<OrderPaymentApiLineCommand> orderLines) {
         return orderLines.stream()
-                .map(line -> new OrderPaymentLineCommand(
+                .map(line -> new OrderPaymentValidationItemData(
                         line.orderItemId(),
                         line.sellerId(),
                         line.lineTotalPrice()

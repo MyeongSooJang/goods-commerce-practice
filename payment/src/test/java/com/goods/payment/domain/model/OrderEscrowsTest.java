@@ -8,6 +8,8 @@ import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.enumtype.EscrowStatus;
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +24,31 @@ class OrderEscrowsTest {
 
     private final UUID orderId = UUID.randomUUID();
     private final UUID sellerMemberId = UUID.randomUUID();
+
+    @Test
+    void 주문_항목마다_판매자_몫을_보관하는_에스크로를_만든다() {
+        UUID firstItemId = UUID.randomUUID();
+        UUID secondItemId = UUID.randomUUID();
+        UUID otherSellerId = UUID.randomUUID();
+
+        OrderEscrows orderEscrows = OrderEscrows.hold(
+                orderId,
+                List.of(
+                        new OrderPaymentValidationItemData(firstItemId, sellerMemberId, BigDecimal.valueOf(22_000L)),
+                        new OrderPaymentValidationItemData(secondItemId, otherSellerId, BigDecimal.valueOf(28_000L))
+                ),
+                UUID::randomUUID,
+                HELD_AT
+        );
+
+        assertThat(orderEscrows.findOrderItemIds()).containsExactly(firstItemId, secondItemId);
+        assertThat(orderEscrows.findEscrows())
+                .allMatch(escrow -> escrow.getOrderId().equals(orderId))
+                .allMatch(escrow -> escrow.getEscrowStatus() == EscrowStatus.HELD);
+        assertThat(orderEscrows.findEscrows().get(1).getSellerMemberId()).isEqualTo(otherSellerId);
+        assertThat(orderEscrows.findEscrows().get(1).getAmount()).isEqualTo(money(28_000L));
+        assertThat(orderEscrows.findEscrowIds()).hasSize(2).doesNotHaveDuplicates();
+    }
 
     private Money money(long amount) {
         return new Money(amount);
