@@ -34,7 +34,6 @@ import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.application.port.PaymentEventPort;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -89,7 +88,7 @@ public class PaymentRefundService {
 
         PaymentRefund existingRefund = findExistingRefundByRequestId(command.orderCancelRequestId());
         if (existingRefund != null) {
-            return toPaymentRefundResult(existingRefund, paymentRefundItemRepository.findAllByRefundId(existingRefund.getRefundId()));
+            return createPaymentRefundResult(existingRefund, paymentRefundItemRepository.findAllByRefundId(existingRefund.getRefundId()));
         }
 
         // Serialize same-order refund attempts to avoid concurrent double processing.
@@ -97,11 +96,11 @@ public class PaymentRefundService {
 
         existingRefund = findExistingRefundByRequestId(command.orderCancelRequestId());
         if (existingRefund != null) {
-            return toPaymentRefundResult(existingRefund, paymentRefundItemRepository.findAllByRefundId(existingRefund.getRefundId()));
+            return createPaymentRefundResult(existingRefund, paymentRefundItemRepository.findAllByRefundId(existingRefund.getRefundId()));
         }
 
         LocalDateTime refundRequestedAt = timeProvider.now();
-        BigDecimal requestedTotalRefundAmount = calculateTotalRefundAmount(command.items());
+        long requestedTotalRefundAmount = calculateTotalRefundAmount(command.items());
         PaymentRefundMethod resolvedPaymentMethod = resolvePaymentRefundMethod(command.items());
         validateCardRefundReason(resolvedPaymentMethod, command.reason(), requestedTotalRefundAmount);
 
@@ -124,8 +123,8 @@ public class PaymentRefundService {
         PaymentRefund processingRefund = paymentRefundRepository.save(savedRequestedRefund);
 
         try {
-            if (processingRefund.getTotalRefundAmount().compareTo(BigDecimal.ZERO) > 0) {
-                Map<UUID, Money> refundAmountByOrderItemId = toRefundAmountByOrderItemId(command.items());
+            if (processingRefund.getTotalRefundAmount() > 0) {
+                Map<UUID, Money> refundAmountByOrderItemId = createRefundAmountByOrderItemId(command.items());
                 OrderEscrows orderEscrows = findRefundableEscrows(
                         processingRefund.getOrderId(),
                         processingRefund.getBuyerMemberId(),
@@ -151,7 +150,7 @@ public class PaymentRefundService {
 
             notifyCompletionByFlow(succeededRefund, command.items(), completionFlow);
 
-            return toPaymentRefundResult(succeededRefund, succeededRefundItems);
+            return createPaymentRefundResult(succeededRefund, succeededRefundItems);
         } catch (RuntimeException exception) {
             LocalDateTime failedAt = timeProvider.now();
             String failureReason = resolveFailureReason(exception.getMessage());
@@ -162,7 +161,7 @@ public class PaymentRefundService {
             processingRefund.markFailed(failedAt, failedAt);
             PaymentRefund failedRefund = paymentRefundRepository.save(processingRefund);
 
-            return toPaymentRefundResult(failedRefund, failedRefundItems);
+            return createPaymentRefundResult(failedRefund, failedRefundItems);
         }
     }
 
@@ -178,7 +177,7 @@ public class PaymentRefundService {
 
         List<PaymentRefundItemCommand> refundItems = new ArrayList<>();
         for (Map.Entry<UUID, Money> refundEntry : refundAmountByOrderItemId.entrySet()) {
-            refundItems.add(new PaymentRefundItemCommand(refundEntry.getKey(), BigDecimal.valueOf(refundEntry.getValue().amount())));
+            refundItems.add(new PaymentRefundItemCommand(refundEntry.getKey(), refundEntry.getValue().amount()));
         }
 
         return new PaymentRefundCommand(
@@ -258,7 +257,7 @@ public class PaymentRefundService {
     private PaymentRefund saveRequestedRefund(
             PaymentRefundCommand command,
             PaymentRefundMethod paymentRefundMethod,
-            BigDecimal requestedTotalRefundAmount,
+            long requestedTotalRefundAmount,
             LocalDateTime refundRequestedAt
     ) {
         PaymentRefund requestedRefund = PaymentRefund.createRequested(
@@ -291,17 +290,17 @@ public class PaymentRefundService {
         if (item.orderItemId() == null) {
             throw new InvalidOrderPaymentRequestException("주문 항목 ID는 필수입니다.");
         }
-        if (item.refundAmount() == null || item.refundAmount().compareTo(BigDecimal.ZERO) < 0) {
+        if (item.refundAmount() < 0) {
             throw new InvalidOrderPaymentRequestException("환불 금액은 음수일 수 없습니다.");
         }
     }
 
-    private BigDecimal calculateTotalRefundAmount(List<PaymentRefundItemCommand> items) {
-        BigDecimal totalAmount = BigDecimal.ZERO;
+    private long calculateTotalRefundAmount(List<PaymentRefundItemCommand> items) {
+        long totalAmount = 0;
         for (PaymentRefundItemCommand item : items) {
-            totalAmount = totalAmount.add(item.refundAmount());
+            totalAmount += item.refundAmount();
         }
-        if (totalAmount.compareTo(BigDecimal.ZERO) < 0) {
+        if (totalAmount < 0) {
             throw new InvalidOrderPaymentRequestException("총 환불 금액은 음수일 수 없습니다.");
         }
         return totalAmount;
@@ -333,9 +332,9 @@ public class PaymentRefundService {
     private void validateCardRefundReason(
             PaymentRefundMethod paymentRefundMethod,
             String refundReason,
-            BigDecimal totalRefundAmount
+            long totalRefundAmount
     ) {
-        if (totalRefundAmount == null || totalRefundAmount.compareTo(BigDecimal.ZERO) == 0) {
+        if (totalRefundAmount == 0) {
             return;
         }
         if ((paymentRefundMethod == PaymentRefundMethod.CARD || paymentRefundMethod == PaymentRefundMethod.MIXED)
@@ -379,10 +378,10 @@ public class PaymentRefundService {
 
     private PaymentRefundAllocation executeWalletRefund(
             PaymentRefund paymentRefund,
-            BigDecimal refundAmount,
+            long refundAmount,
             LocalDateTime refundedAt
     ) {
-        if (refundAmount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (refundAmount <= 0) {
             throw new InvalidOrderPaymentRequestException("지갑 환불 금액은 0보다 커야 합니다.");
         }
         Wallet buyerWallet = walletRepository.findByMemberId(paymentRefund.getBuyerMemberId())
@@ -390,7 +389,7 @@ public class PaymentRefundService {
 
         WalletTransaction refundTransaction = buyerWallet.receiveRefund(
                 identifierGenerator.generateUuid(),
-                new Money(refundAmount.longValueExact()),
+                new Money(refundAmount),
                 paymentRefund.getRefundId(),
                 refundedAt
         );
@@ -429,10 +428,10 @@ public class PaymentRefundService {
         escrowRepository.saveAll(refundedEscrows);
     }
 
-    private Map<UUID, Money> toRefundAmountByOrderItemId(List<PaymentRefundItemCommand> itemCommands) {
+    private Map<UUID, Money> createRefundAmountByOrderItemId(List<PaymentRefundItemCommand> itemCommands) {
         Map<UUID, Money> refundAmountByOrderItemId = new LinkedHashMap<>();
         for (PaymentRefundItemCommand itemCommand : itemCommands) {
-            Money refundAmount = new Money(itemCommand.refundAmount().longValueExact());
+            Money refundAmount = new Money(itemCommand.refundAmount());
             refundAmountByOrderItemId.merge(itemCommand.orderItemId(), refundAmount, Money::plus);
         }
         return refundAmountByOrderItemId;
@@ -447,7 +446,7 @@ public class PaymentRefundService {
         List<CardTransaction> originalPayments = findOriginalCardPayments(itemCommands);
         Map<UUID, CardTransaction> originalPaymentMap = mapOriginalPaymentsByOrderItemId(originalPayments);
         List<UUID> orderItemIds = itemCommands.stream().map(PaymentRefundItemCommand::orderItemId).distinct().toList();
-        BigDecimal cardRefundAmount = calculateTotalRefundAmount(itemCommands);
+        long cardRefundAmount = calculateTotalRefundAmount(itemCommands);
 
         validateOriginalCardPayments(orderItemIds, originalPaymentMap, paymentRefund.getBuyerMemberId());
         UUID cardCancelTransactionGroupId = executeCardCancellation(
@@ -495,7 +494,7 @@ public class PaymentRefundService {
                 .toList();
         validateOriginalCardPayments(cardOrderItemIds, originalPaymentMap, paymentRefund.getBuyerMemberId());
 
-        BigDecimal cardRefundAmount = calculateTotalRefundAmount(cardRefundItems);
+        long cardRefundAmount = calculateTotalRefundAmount(cardRefundItems);
         UUID cardCancelTransactionGroupId = executeCardCancellation(
                 paymentRefund,
                 cardRefundItems,
@@ -504,7 +503,7 @@ public class PaymentRefundService {
                 cardRefundAmount
         );
 
-        BigDecimal walletRefundAmount = calculateTotalRefundAmount(walletRefundItems);
+        long walletRefundAmount = calculateTotalRefundAmount(walletRefundItems);
         PaymentRefundAllocation walletAllocation = executeWalletRefund(paymentRefund, walletRefundAmount, refundedAt);
 
         PaymentRefundAllocation cardAllocation = PaymentRefundAllocation.cardAllocation(
@@ -530,9 +529,9 @@ public class PaymentRefundService {
             List<PaymentRefundItemCommand> cardRefundItems,
             List<CardTransaction> originalPayments,
             Map<UUID, CardTransaction> originalPaymentMap,
-            BigDecimal cancellationAmount
+            long cancellationAmount
     ) {
-        Map<UUID, BigDecimal> remainingAmountByOrderItemId = validateAndResolveRemainingAmounts(
+        Map<UUID, Long> remainingAmountByOrderItemId = validateAndResolveRemainingAmounts(
                 cardRefundItems,
                 originalPaymentMap
         );
@@ -568,7 +567,7 @@ public class PaymentRefundService {
         return cancelTransactionGroupId;
     }
 
-    private Map<UUID, BigDecimal> validateAndResolveRemainingAmounts(
+    private Map<UUID, Long> validateAndResolveRemainingAmounts(
             List<PaymentRefundItemCommand> cardRefundItems,
             Map<UUID, CardTransaction> originalPaymentMap
     ) {
@@ -580,35 +579,35 @@ public class PaymentRefundService {
         List<CardTransaction> successfulCancels = cardTransactionRepository.findSuccessfulCancelsByRelatedTransactionIds(
                 originalTransactionIds
         );
-        Map<UUID, BigDecimal> remainingAmountByOriginalTransactionId = resolveRemainingAmountByOriginalTransactionId(
+        Map<UUID, Long> remainingAmountByOriginalTransactionId = resolveRemainingAmountByOriginalTransactionId(
                 originalPaymentMap,
                 successfulCancels
         );
 
-        Map<UUID, BigDecimal> remainingAmountByOrderItemId = new HashMap<>();
+        Map<UUID, Long> remainingAmountByOrderItemId = new HashMap<>();
         for (PaymentRefundItemCommand cardRefundItem : cardRefundItems) {
             CardTransaction originalPayment = Objects.requireNonNull(originalPaymentMap.get(cardRefundItem.orderItemId()));
             UUID originalTransactionId = originalPayment.getCardTransactionId();
-            BigDecimal currentRemainingAmount = remainingAmountByOriginalTransactionId.get(originalTransactionId);
+            Long currentRemainingAmount = remainingAmountByOriginalTransactionId.get(originalTransactionId);
             if (currentRemainingAmount == null) {
                 throw new InvalidOrderPaymentRequestException("주문 항목의 남은 카드 결제 금액을 찾을 수 없습니다. orderItemId=" + cardRefundItem.orderItemId());
             }
-            if (cardRefundItem.refundAmount().compareTo(currentRemainingAmount) > 0) {
+            if (cardRefundItem.refundAmount() > currentRemainingAmount) {
                 throw new InvalidOrderPaymentRequestException("카드 환불 금액이 남은 결제 금액을 초과합니다. orderItemId=" + cardRefundItem.orderItemId());
             }
 
-            BigDecimal nextRemainingAmount = currentRemainingAmount.subtract(cardRefundItem.refundAmount());
+            long nextRemainingAmount = currentRemainingAmount - cardRefundItem.refundAmount();
             remainingAmountByOriginalTransactionId.put(originalTransactionId, nextRemainingAmount);
             remainingAmountByOrderItemId.put(cardRefundItem.orderItemId(), nextRemainingAmount);
         }
         return remainingAmountByOrderItemId;
     }
 
-    private Map<UUID, BigDecimal> resolveRemainingAmountByOriginalTransactionId(
+    private Map<UUID, Long> resolveRemainingAmountByOriginalTransactionId(
             Map<UUID, CardTransaction> originalPaymentMap,
             List<CardTransaction> successfulCancels
     ) {
-        Map<UUID, BigDecimal> canceledAmountByOriginalTransactionId = new HashMap<>();
+        Map<UUID, Long> canceledAmountByOriginalTransactionId = new HashMap<>();
         for (CardTransaction successfulCancel : successfulCancels) {
             UUID originalTransactionId = successfulCancel.getRelatedTransactionId();
             if (originalTransactionId == null) {
@@ -617,19 +616,19 @@ public class PaymentRefundService {
             canceledAmountByOriginalTransactionId.merge(
                     originalTransactionId,
                     resolveApprovedAmount(successfulCancel),
-                    BigDecimal::add
+                    Long::sum
             );
         }
 
-        Map<UUID, BigDecimal> remainingAmountByOriginalTransactionId = new HashMap<>();
+        Map<UUID, Long> remainingAmountByOriginalTransactionId = new HashMap<>();
         for (CardTransaction originalPayment : originalPaymentMap.values()) {
-            BigDecimal originalApprovedAmount = resolveApprovedAmount(originalPayment);
-            BigDecimal canceledAmount = canceledAmountByOriginalTransactionId.getOrDefault(
+            long originalApprovedAmount = resolveApprovedAmount(originalPayment);
+            long canceledAmount = canceledAmountByOriginalTransactionId.getOrDefault(
                     originalPayment.getCardTransactionId(),
-                    BigDecimal.ZERO
+                    0L
             );
-            BigDecimal remainingAmount = originalApprovedAmount.subtract(canceledAmount);
-            if (remainingAmount.compareTo(BigDecimal.ZERO) < 0) {
+            long remainingAmount = originalApprovedAmount - canceledAmount;
+            if (remainingAmount < 0) {
                 throw new InvalidOrderPaymentRequestException("남은 카드 결제 금액이 올바르지 않습니다. orderItemId=" + originalPayment.getReferenceId());
             }
             remainingAmountByOriginalTransactionId.put(originalPayment.getCardTransactionId(), remainingAmount);
@@ -637,13 +636,13 @@ public class PaymentRefundService {
         return remainingAmountByOriginalTransactionId;
     }
 
-    private BigDecimal resolveApprovedAmount(CardTransaction cardTransaction) {
-        BigDecimal approvedAmount = cardTransaction.getApprovedAmount();
-        if (approvedAmount != null && approvedAmount.compareTo(BigDecimal.ZERO) > 0) {
+    private long resolveApprovedAmount(CardTransaction cardTransaction) {
+        Long approvedAmount = cardTransaction.getApprovedAmount();
+        if (approvedAmount != null && approvedAmount > 0) {
             return approvedAmount;
         }
-        BigDecimal requestedAmount = cardTransaction.getRequestedAmount();
-        if (requestedAmount != null && requestedAmount.compareTo(BigDecimal.ZERO) > 0) {
+        long requestedAmount = cardTransaction.getRequestedAmount();
+        if (requestedAmount > 0) {
             return requestedAmount;
         }
         throw new InvalidOrderPaymentRequestException("카드 거래 금액이 올바르지 않습니다.");
@@ -689,8 +688,8 @@ public class PaymentRefundService {
         return paymentKey;
     }
 
-    private void validateCardCancellationAmount(BigDecimal expectedAmount, BigDecimal canceledAmount) {
-        if (expectedAmount.compareTo(canceledAmount) != 0) {
+    private void validateCardCancellationAmount(long expectedAmount, long canceledAmount) {
+        if (expectedAmount != canceledAmount) {
             throw new InvalidOrderPaymentRequestException("카드 취소 금액이 요청 금액과 일치하지 않습니다.");
         }
     }
@@ -698,8 +697,8 @@ public class PaymentRefundService {
     private CardTransaction createApprovedCancelTransaction(
             UUID cancelTransactionGroupId,
             CardTransaction originalPayment,
-            BigDecimal cancelAmount,
-            BigDecimal remainingAmount,
+            long cancelAmount,
+            long remainingAmount,
             CardTransactionCancelScope cancelScope,
             String cancelReason,
             LocalDateTime canceledAt
@@ -744,10 +743,10 @@ public class PaymentRefundService {
             return;
         }
 
-        BigDecimal totalRefundedAmount = paymentRefundRepository.findAllByOrderIdAndRefundStatus(orderId, PaymentRefundStatus.SUCCEEDED)
+        long totalRefundedAmount = paymentRefundRepository.findAllByOrderIdAndRefundStatus(orderId, PaymentRefundStatus.SUCCEEDED)
                 .stream()
-                .map(PaymentRefund::getTotalRefundAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .mapToLong(PaymentRefund::getTotalRefundAmount)
+                .sum();
 
         LocalDateTime now = timeProvider.now();
         orderPayment.markRefundStatusByTotalRefundedAmount(totalRefundedAmount, now);
@@ -798,7 +797,7 @@ public class PaymentRefundService {
         return failureReason;
     }
 
-    private PaymentRefundResult toPaymentRefundResult(PaymentRefund paymentRefund, List<PaymentRefundItem> paymentRefundItems) {
+    private PaymentRefundResult createPaymentRefundResult(PaymentRefund paymentRefund, List<PaymentRefundItem> paymentRefundItems) {
         List<PaymentRefundItemResult> itemResults = paymentRefundItems.stream()
                 .map(item -> new PaymentRefundItemResult(
                         item.getOrderItemId(),

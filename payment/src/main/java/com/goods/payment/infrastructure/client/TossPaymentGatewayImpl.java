@@ -1,12 +1,10 @@
 package com.goods.payment.infrastructure.client;
 
 import com.goods.payment.common.exception.PaymentGatewayException;
-import com.goods.payment.common.exception.PaymentGatewayAmountConversionException;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.infrastructure.client.dto.response.TossPaymentResponse;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -43,14 +41,14 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
      * Toss 승인 API를 호출하고 application에서 필요한 최소 응답만 추려 반환한다.
      * HTTP 오류, 빈 응답, 파싱 오류는 모두 PaymentGatewayException으로 통일한다.
      */
-    public TossPaymentConfirmation confirm(String paymentKey, String orderId, BigDecimal amount) {
+    public TossPaymentConfirmation confirm(String paymentKey, String orderId, long amount) {
         validateConfiguration();
         try {
             TossConfirmResponse response = restClient.post()
                     .uri("/v1/payments/confirm")
                     // 넣어 외부 시스켐이 중복처리하지 않도록 멱등성 키를 헤더로 보낸다.
                     .header("Idempotency-Key", orderId)
-                    .body(new TossConfirmRequest(paymentKey, orderId, toTossAmount(amount)))
+                    .body(new TossConfirmRequest(paymentKey, orderId, amount))
                     .retrieve()// 응답을 가져옴
                     .body(TossConfirmResponse.class); //JSON 응답을 Java 객체로 역직렬화
 
@@ -66,7 +64,7 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
             return new TossPaymentConfirmation(
                     response.paymentKey(),
                     response.orderId(),
-                    BigDecimal.valueOf(response.totalAmount()),
+                    response.totalAmount(),
                     OffsetDateTime.parse(response.approvedAt()).toLocalDateTime(),
                     response.method(),
                     response.transfer() == null ? null : response.transfer().bankCode(),
@@ -96,7 +94,7 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
     public TossPaymentCancellation cancel(
             String paymentKey,
             String cancelReason,
-            BigDecimal cancelAmount,
+            long cancelAmount,
             UUID refundId
     ) {
         validateConfiguration();
@@ -105,7 +103,7 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
             TossCancelResponse response = restClient.post()
                     .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
                     .header("Idempotency-Key", "cancel-" + refundId)
-                    .body(new TossCancelRequest(cancelReason, toTossCancelAmount(cancelAmount))) // 일부 취소하지 않을 경우 cancelAmount을 null로 보낼 수 있다.
+                    .body(new TossCancelRequest(cancelReason, cancelAmount)) // 일부 취소하지 않을 경우 cancelAmount을 null로 보낼 수 있다.
                     .retrieve()
                     .body(TossCancelResponse.class);
 
@@ -121,7 +119,7 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
 
             return new TossPaymentCancellation(
                     response.paymentKey(),
-                    BigDecimal.valueOf(lastCancel.cancelAmount()),
+                    lastCancel.cancelAmount(),
                     OffsetDateTime.parse(lastCancel.canceledAt()).toLocalDateTime()
             );
         } catch (RestClientResponseException e) {
@@ -177,31 +175,6 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
         }
         if (isBlank(properties.secretKey())) {
             throw new PaymentGatewayException("토스 결제 secret-key 설정은 필수입니다.");
-        }
-    }
-
-    private Long toTossAmount(BigDecimal amount) {
-        if (amount == null) {
-            throw new PaymentGatewayException("토스 결제 승인 금액은 필수입니다.");
-        }
-        try {
-            return amount.longValueExact();
-        } catch (ArithmeticException e) {
-            throw new PaymentGatewayAmountConversionException("Toss 승인 요청 금액은 원 단위 정수여야 합니다. amount=" + amount, e);
-        }
-    }
-
-    private Long toTossCancelAmount(BigDecimal cancelAmount) {
-        if (cancelAmount == null) {
-            return null;
-        }
-        try {
-            return cancelAmount.longValueExact();
-        } catch (ArithmeticException e) {
-            throw new PaymentGatewayAmountConversionException(
-                    "Toss 취소 요청 금액은 원 단위 정수여야 합니다. cancelAmount=" + cancelAmount,
-                    e
-            );
         }
     }
 

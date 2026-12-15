@@ -8,7 +8,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -33,7 +32,7 @@ public class PaymentRefundAllocation {
     private PaymentAllocationMethod method;
 
     @Column(name = "amount", nullable = false, updatable = false)
-    private BigDecimal amount;
+    private long amount;
 
     @Column(name = "card_cancel_transaction_group_id", updatable = false)
     private UUID cardCancelTransactionGroupId;
@@ -48,7 +47,7 @@ public class PaymentRefundAllocation {
             UUID refundAllocationId,
             UUID refundId,
             PaymentAllocationMethod method,
-            BigDecimal amount,
+            long amount,
             UUID cardCancelTransactionGroupId,
             UUID walletRefundTransactionId,
             LocalDateTime createdAt
@@ -65,7 +64,7 @@ public class PaymentRefundAllocation {
     public static PaymentRefundAllocation walletAllocation(
             UUID refundAllocationId,
             UUID refundId,
-            BigDecimal amount,
+            long amount,
             UUID walletRefundTransactionId,
             LocalDateTime createdAt
     ) {
@@ -83,7 +82,7 @@ public class PaymentRefundAllocation {
     public static PaymentRefundAllocation cardAllocation(
             UUID refundAllocationId,
             UUID refundId,
-            BigDecimal amount,
+            long amount,
             UUID cardCancelTransactionGroupId,
             LocalDateTime createdAt
     ) {
@@ -98,8 +97,8 @@ public class PaymentRefundAllocation {
         );
     }
 
-    private static BigDecimal validatePositiveAmount(BigDecimal amount) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) <= 0) {
+    private static long validatePositiveAmount(long amount) {
+        if (amount <= 0) {
             throw new IllegalArgumentException("환불 배분 금액은 0보다 커야 합니다.");
         }
         return amount;

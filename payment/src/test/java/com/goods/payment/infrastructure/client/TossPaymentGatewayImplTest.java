@@ -11,7 +11,6 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,8 +52,8 @@ class TossPaymentGatewayImplTest {
         expectCancelWithIdempotencyKey("cancel-" + secondRefundId);
 
         // when
-        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", BigDecimal.valueOf(22_000), firstRefundId);
-        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", BigDecimal.valueOf(22_000), secondRefundId);
+        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, firstRefundId);
+        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, secondRefundId);
 
         // then
         tossServer.verify();
@@ -69,8 +68,8 @@ class TossPaymentGatewayImplTest {
         expectCancelWithIdempotencyKey("cancel-" + refundId);
 
         // when
-        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", BigDecimal.valueOf(22_000), refundId);
-        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", BigDecimal.valueOf(22_000), refundId);
+        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, refundId);
+        tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, refundId);
 
         // then
         tossServer.verify();

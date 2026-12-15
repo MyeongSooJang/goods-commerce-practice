@@ -3,6 +3,7 @@ package com.goods.payment.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -107,7 +108,7 @@ class ConfirmChargeServiceTest {
                     new TossPaymentGateway.TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
-                            amount(10_000L),
+                            10_000L,
                             approvedAt,
                             "계좌이체",
                             "92",
@@ -115,7 +116,7 @@ class ConfirmChargeServiceTest {
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
-            given(tossPaymentGateway.confirm(any(), any(), any())).willReturn(confirmation);
+            given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
             given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
@@ -144,7 +145,7 @@ class ConfirmChargeServiceTest {
                     new TossPaymentGateway.TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
-                            amount(10_000L),
+                            10_000L,
                             approvedAt,
                             "카드",
                             null,
@@ -152,7 +153,7 @@ class ConfirmChargeServiceTest {
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
-            given(tossPaymentGateway.confirm(any(), any(), any())).willReturn(confirmation);
+            given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
             given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
@@ -174,7 +175,7 @@ class ConfirmChargeServiceTest {
                     new TossPaymentGateway.TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
-                            amount(10_000L),
+                            10_000L,
                             approvedAt,
                             "계좌이체",
                             null,
@@ -182,7 +183,7 @@ class ConfirmChargeServiceTest {
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
-            given(tossPaymentGateway.confirm(any(), any(), any())).willReturn(confirmation);
+            given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
@@ -243,7 +244,7 @@ class ConfirmChargeServiceTest {
         void confirmCharge_tossGatewayFails_marksChargeFailedOnly() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
-            given(tossPaymentGateway.confirm(any(), any(), any()))
+            given(tossPaymentGateway.confirm(any(), any(), anyLong()))
                     .willThrow(new PaymentGatewayException("confirm rejected"));
             given(timeProvider.now()).willReturn(now.plusMinutes(3));
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
@@ -284,7 +285,7 @@ class ConfirmChargeServiceTest {
                     new TossPaymentGateway.TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
-                            decimal("10000.00"),
+                            10_000L,
                             approvedAt,
                             "계좌이체",
                             "92",
@@ -292,7 +293,7 @@ class ConfirmChargeServiceTest {
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
-            given(tossPaymentGateway.confirm(any(), any(), any())).willReturn(confirmation);
+            given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
             given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));

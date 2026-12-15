@@ -97,8 +97,8 @@ public class OrderPayment {
         );
     }
 
-    public void markRefundStatusByTotalRefundedAmount(BigDecimal totalRefundedAmount, LocalDateTime updatedAt) {
-        BigDecimal validatedRefundedAmount = validateNonNegativeAmount(totalRefundedAmount);
+    public void markRefundStatusByTotalRefundedAmount(long totalRefundedAmount, LocalDateTime updatedAt) {
+        BigDecimal validatedRefundedAmount = validateNonNegativeAmount(BigDecimal.valueOf(totalRefundedAmount));
         if (validatedRefundedAmount.compareTo(totalAmount) > 0) {
             throw new IllegalArgumentException("총 환불 금액이 총 결제 금액을 초과합니다.");
         }

@@ -3,6 +3,7 @@ package com.goods.payment.characterization;
 import static com.goods.payment.characterization.PaymentLineFixture.line;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -57,7 +58,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         UUID buyerId = UUID.randomUUID();
         UUID orderId = UUID.randomUUID();
         orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
-        given(tossPaymentGateway.confirm(anyString(), anyString(), any()))
+        given(tossPaymentGateway.confirm(anyString(), anyString(), anyLong()))
                 .willThrow(new PaymentGatewayException("승인 거절"));
 
         // when
@@ -79,8 +80,8 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         orderValidatesAs(orderId, buyerId, List.of(canceled, kept));
         tossApproves(orderId, 50_000);
         confirmCard(orderId, buyerId, 50_000);
-        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), any(), any()))
-                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, BigDecimal.valueOf(22_000), FIXED_AT));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT));
 
         // when
         mockMvc.perform(post("/api/payments/cancellations")
@@ -98,7 +99,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
                 .andExpect(status().isOk());
 
         // then
-        verify(tossPaymentGateway).cancel(eq(PAYMENT_KEY), anyString(), eq(BigDecimal.valueOf(22_000)), any());
+        verify(tossPaymentGateway).cancel(eq(PAYMENT_KEY), anyString(), eq(22_000L), any());
         assertThat(balanceOf(buyerId)).isEqualTo(0);
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
         assertThat(escrowAmount(orderId, kept.orderItemId())).isEqualTo(28_000);
@@ -114,9 +115,9 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
     }
 
     private void tossApproves(UUID orderId, long amount) {
-        given(tossPaymentGateway.confirm(eq(PAYMENT_KEY), eq(orderId.toString()), any()))
+        given(tossPaymentGateway.confirm(eq(PAYMENT_KEY), eq(orderId.toString()), anyLong()))
                 .willReturn(new TossPaymentConfirmation(
-                        PAYMENT_KEY, orderId.toString(), BigDecimal.valueOf(amount), FIXED_AT, "카드", null, "신한"));
+                        PAYMENT_KEY, orderId.toString(), amount, FIXED_AT, "카드", null, "신한"));
     }
 
     private void confirmCard(UUID orderId, UUID buyerId, long amount) throws Exception {

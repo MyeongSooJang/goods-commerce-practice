@@ -71,7 +71,7 @@ public class CardPaymentConfirmService {
                 cardTransaction.approve(
                         confirmation.paymentKey(),
                         cardTransaction.getRequestedAmount(),
-                        java.math.BigDecimal.ZERO,
+                        0L,
                         confirmation.approvedAt()
                 );
             }
@@ -115,7 +115,7 @@ public class CardPaymentConfirmService {
         if (command.paymentKey() == null || command.paymentKey().isBlank()) {
             throw new InvalidCardPaymentRequestException("paymentKey는 필수입니다.");
         }
-        if (command.amount() == null || command.amount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+        if (command.amount() <= 0) {
             throw new InvalidCardPaymentRequestException("결제 금액은 0보다 커야 합니다.");
         }
 
@@ -123,7 +123,7 @@ public class CardPaymentConfirmService {
 
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
         OrderPaymentValidationData validationData = orderPaymentValidationService.validateOrderPayment(
-                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), command.amount())
+                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), java.math.BigDecimal.valueOf(command.amount()))
         );
         if (validationData == null || validationData.orderItems() == null || validationData.orderItems().isEmpty()) {
             throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 주문 항목이 없습니다.");
@@ -131,7 +131,7 @@ public class CardPaymentConfirmService {
 
         java.math.BigDecimal orderItemsTotalAmount = getOrderItemsTotalAmount(validationData);
 
-        if (orderItemsTotalAmount.compareTo(command.amount()) != 0) {
+        if (orderItemsTotalAmount.compareTo(java.math.BigDecimal.valueOf(command.amount())) != 0) {
             throw new InvalidCardPaymentRequestException("주문 항목 합계와 요청 결제 금액이 일치하지 않습니다.");
         }
         return validationData;
@@ -170,7 +170,7 @@ public class CardPaymentConfirmService {
                         orderItem.orderItemId(),
                         command.buyerId(),
                         command.orderId().toString(),
-                        orderItem.lineAmount(),
+                        orderItem.lineAmount().longValueExact(),
                         requestedAt
                 ))
                 .toList();
@@ -200,9 +200,7 @@ public class CardPaymentConfirmService {
         if (!Objects.equals(confirmation.orderId(), command.orderId().toString())) {
             throw new InvalidCardPaymentRequestException("승인된 주문 ID가 요청 주문 ID와 일치하지 않습니다.");
         }
-        if (confirmation.approvedAmount() == null
-                || command.amount() == null
-                || confirmation.approvedAmount().compareTo(command.amount()) != 0) {
+        if (confirmation.approvedAmount() != command.amount()) {
             throw new InvalidCardPaymentRequestException("승인된 결제 금액이 요청 금액과 일치하지 않습니다.");
         }
         if (!isAllowedPgMethod(confirmation.method())) {
@@ -269,7 +267,7 @@ public class CardPaymentConfirmService {
                 identifierGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerId(),
-                command.amount(),
+                java.math.BigDecimal.valueOf(command.amount()),
                 OrderPaymentMethod.CARD,
                 paidAt
         );
@@ -278,7 +276,7 @@ public class CardPaymentConfirmService {
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
                 identifierGenerator.generateUuid(),
                 savedOrderPayment.getOrderPaymentId(),
-                command.amount(),
+                java.math.BigDecimal.valueOf(command.amount()),
                 cardTransactionGroupId,
                 paidAt
         );

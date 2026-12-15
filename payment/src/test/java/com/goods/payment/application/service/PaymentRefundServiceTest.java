@@ -190,7 +190,7 @@ class PaymentRefundServiceTest {
                 UUID.randomUUID(),
                 PaymentRefundType.PARTIAL,
                 "단순 변심",
-                List.of(new PaymentRefundItemCommand(orderItemId, BigDecimal.valueOf(refundAmount)))
+                List.of(new PaymentRefundItemCommand(orderItemId, refundAmount))
         );
     }
 }

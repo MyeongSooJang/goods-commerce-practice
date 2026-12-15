@@ -1,7 +1,6 @@
 package com.goods.payment.domain.service;
 
 import com.goods.payment.domain.model.TossPayment;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -10,12 +9,12 @@ import java.util.UUID;
  */
 public interface TossPaymentGateway {
 
-    TossPaymentConfirmation confirm(String paymentKey, String orderId, BigDecimal amount);
+    TossPaymentConfirmation confirm(String paymentKey, String orderId, long amount);
 
     TossPaymentCancellation cancel(
             String paymentKey,
             String cancelReason,
-            BigDecimal cancelAmount,
+            long cancelAmount,
             UUID refundId
     );
 
@@ -27,7 +26,7 @@ public interface TossPaymentGateway {
     record TossPaymentConfirmation(
             String paymentKey,
             String orderId,
-            BigDecimal approvedAmount,
+            long approvedAmount,
             LocalDateTime approvedAt,
             String method,
             String transferBankCode,
@@ -40,7 +39,7 @@ public interface TossPaymentGateway {
      */
     record TossPaymentCancellation(
             String paymentKey,
-            BigDecimal canceledAmount,
+            long canceledAmount,
             LocalDateTime canceledAt
     ) {
     }
