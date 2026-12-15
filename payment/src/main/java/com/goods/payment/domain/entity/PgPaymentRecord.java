@@ -92,6 +92,20 @@ public class PgPaymentRecord {
                 recordedAt);
     }
 
+    public static PgPaymentRecord createLookedUp(UUID id,
+                                                 TossPaymentConfirmation confirmation,
+                                                 LocalDateTime recordedAt)
+    {
+        return new PgPaymentRecord(
+                id,
+                confirmation.paymentKey(),
+                confirmation.orderId(),
+                PgCallType.LOOKUP,
+                CONFIRMED_HTTP_STATUS,
+                confirmation.rawResponse(),
+                recordedAt);
+    }
+
     public static PgPaymentRecord createConfirmFailed(UUID id,
                                                       String paymentKey,
                                                       String orderId,

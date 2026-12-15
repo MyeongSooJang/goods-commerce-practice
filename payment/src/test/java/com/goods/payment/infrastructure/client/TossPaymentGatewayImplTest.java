@@ -109,6 +109,27 @@ class TossPaymentGatewayImplTest {
     }
 
     @Test
+    @DisplayName("결제 조회는 상태와 승인 정보를 secret을 뺀 원문과 함께 돌려준다")
+    void 결제_조회는_상태와_승인_정보를_원문과_함께_돌려준다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY))
+                .andRespond(withSuccess("""
+                        {"paymentKey": "payment-key", "status": "DONE", "orderId": "order-1", "totalAmount": 22000,
+                         "approvedAt": "2026-01-01T12:00:00+09:00", "method": "카드", "secret": "ps_secret_value"}
+                        """, MediaType.APPLICATION_JSON));
+
+        // when
+        TossPayment payment = tossPaymentGateway.findPayment(PAYMENT_KEY);
+
+        // then
+        assertThat(payment.isApproved()).isTrue();
+        assertThat(payment.orderId()).isEqualTo("order-1");
+        assertThat(payment.totalAmount()).isEqualTo(22_000L);
+        assertThat(payment.approvedAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 12, 0));
+        assertThat(payment.rawResponse()).doesNotContain("ps_secret_value");
+    }
+
+    @Test
     @DisplayName("취소된 적 없는 결제는 취소 금액이 0이다")
     void 취소된_적_없는_결제는_취소_금액이_0이다() {
         // given

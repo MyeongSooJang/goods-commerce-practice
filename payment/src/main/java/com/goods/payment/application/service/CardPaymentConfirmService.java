@@ -14,6 +14,7 @@ import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.model.CardPaymentGroup;
 import com.goods.payment.domain.model.OrderEscrows;
+import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
@@ -71,6 +72,41 @@ public class CardPaymentConfirmService {
         CardPaymentConfirmResult result = completePayment(command, groupId, validationData, confirmation);
         cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
         return result;
+    }
+
+    public void recoverPendingPayment(UUID groupId) {
+        CardPaymentGroup group = new CardPaymentGroup(cardTransactionRepository.findByTransactionGroupId(groupId));
+        if (!group.isPending()) {
+            return;
+        }
+        CardPaymentConfirmCommand command = new CardPaymentConfirmCommand(
+                group.findBuyerId(),
+                group.findOrderId(),
+                group.findPaymentKey(),
+                group.findRequestedAmount());
+
+        List<CardTransaction> orderPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
+        if (CardPaymentGroup.findApproved(orderPayments).isPresent()) {
+            failPayment(groupId, "같은 주문의 다른 카드 결제가 이미 승인되었습니다.");
+            return;
+        }
+
+        TossPayment tossPayment = tossPaymentGateway.findPayment(command.paymentKey());
+        if (tossPayment.isNeverApproved()) {
+            failPayment(groupId, "토스에서 승인되지 않은 결제입니다.");
+            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), "토스에서 승인되지 않은 결제입니다.");
+            return;
+        }
+        if (!tossPayment.isApproved()) {
+            log.warn("토스 결제 상태가 확정되지 않아 다음 주기에 다시 확인합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
+            return;
+        }
+
+        TossPaymentConfirmation confirmation = tossPayment.createConfirmation();
+        savePgRecord(PgPaymentRecord.createLookedUp(identifierGenerator.generateUuid(), confirmation, timeProvider.now()));
+        OrderPaymentValidationData validationData = validateOrderPayment(command);
+        completePayment(command, groupId, validationData, confirmation);
+        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
     }
 
     private void validateCommandOrPublishFailure(CardPaymentConfirmCommand command) {

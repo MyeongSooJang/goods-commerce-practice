@@ -76,6 +76,28 @@ public class CardPaymentGroup {
         }
     }
 
+    public boolean isPending() {
+        return transactions.stream().allMatch(CardTransaction::isPending);
+    }
+
+    public UUID findBuyerId() {
+        return transactions.get(0).getBuyerMemberId();
+    }
+
+    public UUID findOrderId() {
+        return UUID.fromString(transactions.get(0).getPgOrderId());
+    }
+
+    public String findPaymentKey() {
+        return transactions.get(0).getPgPaymentKey();
+    }
+
+    public long findRequestedAmount() {
+        return transactions.stream()
+                .mapToLong(CardTransaction::getRequestedAmount)
+                .sum();
+    }
+
     public long findApprovedAmount() {
         return transactions.stream()
                 .mapToLong(CardTransaction::findPaidAmount)
