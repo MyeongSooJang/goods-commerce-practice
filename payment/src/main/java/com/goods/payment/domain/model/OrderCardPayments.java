@@ -51,6 +51,18 @@ public class OrderCardPayments {
                 .reduce(Money.ZERO, Money::plus);
     }
 
+    public boolean isCanceledAtPgButUnrecorded(List<PaymentRefundItem> refundItems,
+                                               TossPayment tossPayment)
+    {
+        Money cardRefundAmount = sumCardRefundAmount(refundItems);
+        Money recordedAmount = sumCanceledAmount();
+        Money pgCanceledAmount = new Money(tossPayment.findCanceledAmount());
+        if (!cardRefundAmount.isPositive() || !pgCanceledAmount.isEnough(recordedAmount)) {
+            return false;
+        }
+        return pgCanceledAmount.minus(recordedAmount).isEnough(cardRefundAmount);
+    }
+
     public String findPaymentKey() {
         if (payments.isEmpty()) {
             throw new InvalidOrderPaymentRequestException("원본 카드 결제 내역이 필요합니다.");

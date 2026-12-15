@@ -104,14 +104,12 @@ public class PaymentRefundService {
 
         List<PaymentRefundItem> items = paymentRefundItemRepository.findAllByRefundId(refundId);
         OrderCardPayments cardPayments = findOrderCardPayments(refund.getOrderId());
-        long cardRefundAmount = cardPayments.sumCardRefundAmount(items).amount();
 
         TossPayment tossPayment = tossPaymentGateway.findPayment(cardPayments.findPaymentKey());
-        long unrecordedCanceledAmount = tossPayment.findCanceledAmount() - cardPayments.sumCanceledAmount().amount();
-        if (cardRefundAmount > 0 && unrecordedCanceledAmount >= cardRefundAmount) {
+        if (cardPayments.isCanceledAtPgButUnrecorded(items, tossPayment)) {
             return transactionTemplate.execute(status -> completeCardRefund(
                     refundId,
-                    cardRefundAmount,
+                    cardPayments.sumCardRefundAmount(items).amount(),
                     tossPayment.findLastCanceledAt(),
                     CompletionFlow.RECOVERY
             ));
