@@ -125,12 +125,18 @@ public class PaymentRefundService {
 
         try {
             if (processingRefund.getTotalRefundAmount().compareTo(BigDecimal.ZERO) > 0) {
+                Map<UUID, Money> refundAmountByOrderItemId = toRefundAmountByOrderItemId(command.items());
+                OrderEscrows orderEscrows = findRefundableEscrows(
+                        processingRefund.getOrderId(),
+                        processingRefund.getBuyerMemberId(),
+                        refundAmountByOrderItemId
+                );
                 List<PaymentRefundAllocation> refundAllocations = executeRefundByPaymentMethod(processingRefund, command.items());
                 paymentRefundAllocationRepository.saveAll(refundAllocations);
                 refundEscrows(
+                        orderEscrows,
                         processingRefund.getOrderId(),
-                        processingRefund.getBuyerMemberId(),
-                        command.items(),
+                        refundAmountByOrderItemId,
                         timeProvider.now()
                 );
             }
@@ -400,18 +406,25 @@ public class PaymentRefundService {
         );
     }
 
-    private void refundEscrows(
+    private OrderEscrows findRefundableEscrows(
             UUID orderId,
             UUID buyerMemberId,
-            List<PaymentRefundItemCommand> itemCommands,
-            LocalDateTime refundedAt
+            Map<UUID, Money> refundAmountByOrderItemId
     ) {
-        Map<UUID, Money> refundAmountByOrderItemId = toRefundAmountByOrderItemId(itemCommands);
-
         findOrderPayment(orderId).validateBuyer(buyerMemberId);
         OrderEscrows orderEscrows = new OrderEscrows(
                 escrowRepository.findAllByOrderItemIdIn(List.copyOf(refundAmountByOrderItemId.keySet()))
         );
+        orderEscrows.validateRefundable(orderId, refundAmountByOrderItemId);
+        return orderEscrows;
+    }
+
+    private void refundEscrows(
+            OrderEscrows orderEscrows,
+            UUID orderId,
+            Map<UUID, Money> refundAmountByOrderItemId,
+            LocalDateTime refundedAt
+    ) {
         List<Escrow> refundedEscrows = orderEscrows.refund(orderId, refundAmountByOrderItemId, refundedAt);
         escrowRepository.saveAll(refundedEscrows);
     }

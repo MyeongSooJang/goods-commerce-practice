@@ -89,7 +89,10 @@ public class OrderEscrows {
         return refundedEscrows;
     }
 
-    private void validateRefundable(UUID orderId, Map<UUID, Money> refundAmountByOrderItemId) {
+    /**
+     * 환불할 수 있는지 확인한다. 아무것도 바꾸지 않는다.
+     */
+    public void validateRefundable(UUID orderId, Map<UUID, Money> refundAmountByOrderItemId) {
         List<Escrow> heldEscrows = escrows.stream()
                 .filter(Escrow::isHeld)
                 .toList();
