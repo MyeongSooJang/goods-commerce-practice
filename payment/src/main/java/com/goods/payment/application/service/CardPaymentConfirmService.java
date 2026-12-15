@@ -1,107 +1,182 @@
 package com.goods.payment.application.service;
 
-import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.CardPaymentConfirmResult;
 import com.goods.payment.application.dto.OrderPaymentValidationCommand;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
-import com.goods.payment.domain.entity.CardTransaction;
+import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
-import com.goods.payment.domain.enumtype.OrderPaymentMethod;
-import com.goods.payment.domain.model.Money;
-import com.goods.payment.domain.model.OrderEscrows;
+import com.goods.payment.domain.entity.PgPaymentRecord;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
-import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
-import com.goods.payment.domain.repository.OrderPaymentRepository;
+import com.goods.payment.domain.enumtype.OrderPaymentMethod;
+import com.goods.payment.domain.model.CardPaymentGroup;
+import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
+import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
+import com.goods.payment.domain.repository.OrderPaymentRepository;
+import com.goods.payment.domain.repository.PgPaymentRecordRepository;
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.TimeProvider;
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
+@Slf4j
 @Service
-@Transactional
 @RequiredArgsConstructor
 public class CardPaymentConfirmService {
 
-    private static final String CARD_METHOD = "카드";
-    private static final String EASY_PAY_METHOD = "간편결제";
+    private static final String DEFAULT_FAILURE_REASON = "카드 결제 승인 처리에 실패했습니다.";
 
     private final CardTransactionRepository cardTransactionRepository;
     private final EscrowRepository escrowRepository;
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
+    private final PgPaymentRecordRepository pgPaymentRecordRepository;
     private final TossPaymentGateway tossPaymentGateway;
     private final OrderPaymentValidationService orderPaymentValidationService;
     private final CardConfirmResultEventPublisher cardConfirmResultEventPublisher;
     private final IdentifierGenerator identifierGenerator;
     private final TimeProvider timeProvider;
+    private final TransactionTemplate transactionTemplate;
 
     public CardPaymentConfirmResult confirmCardPayment(CardPaymentConfirmCommand command) {
+        OrderPaymentValidationData validationData = validateRequest(command);
+
+        UUID groupId = transactionTemplate.execute(status -> savePendingPayment(command, validationData));
+        TossPaymentConfirmation confirmation = confirmWithToss(command, groupId);
+
+        CardPaymentConfirmResult result = completePayment(command, groupId, validationData, confirmation);
+        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
+        return result;
+    }
+
+    private OrderPaymentValidationData validateRequest(CardPaymentConfirmCommand command) {
         try {
             validateCommand(command);
-            OrderPaymentValidationData validationData = validateOrderPayment(command);
-
-            UUID transactionGroupId = identifierGenerator.generateUuid();
-            var requestedAt = timeProvider.now();
-            List<CardTransaction> cardTransactions = createPendingTransactions(
-                    command,
-                    validationData.orderItems(),
-                    transactionGroupId,
-                    requestedAt
-            );
-
-            cardTransactionRepository.saveAll(cardTransactions);
-
-            TossPaymentConfirmation confirmation = confirmWithToss(command, cardTransactions);
-            validateConfirmation(command, confirmation);
-
-            for (CardTransaction cardTransaction : cardTransactions) {
-                cardTransaction.approve(
-                        confirmation.paymentKey(),
-                        cardTransaction.getRequestedAmount(),
-                        0L,
-                        confirmation.approvedAt()
-                );
-            }
-
-            cardTransactionRepository.saveAll(cardTransactions);
-            OrderEscrows heldEscrows = OrderEscrows.hold(
-                    command.orderId(),
-                    validationData.orderItems(),
-                    identifierGenerator,
-                    confirmation.approvedAt()
-            );
-            escrowRepository.saveAll(heldEscrows.findEscrows());
-            saveOrderPaymentRecords(command, transactionGroupId, confirmation.approvedAt());
-            cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
-
-            return new CardPaymentConfirmResult(
-                    transactionGroupId,
-                    command.orderId(),
-                    command.buyerId(),
-                    confirmation.approvedAmount(),
-                    CardTransactionStatus.SUCCESS,
-                    confirmation.approvedAt()
-            );
+            return validateOrderPayment(command);
         } catch (RuntimeException exception) {
             if (command != null && command.orderId() != null) {
-                cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailReason(exception));
+                cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
             }
             throw exception;
         }
+    }
+
+    private UUID savePendingPayment(CardPaymentConfirmCommand command, OrderPaymentValidationData validationData) {
+        CardPaymentGroup group = CardPaymentGroup.startPayment(
+                identifierGenerator,
+                command.buyerId(),
+                command.orderId(),
+                command.paymentKey(),
+                validationData.orderItems(),
+                timeProvider.now());
+        cardTransactionRepository.saveAll(group.findTransactions());
+        return group.findGroupId();
+    }
+
+    private TossPaymentConfirmation confirmWithToss(CardPaymentConfirmCommand command, UUID groupId) {
+        TossPaymentConfirmation confirmation;
+        try {
+            confirmation = tossPaymentGateway.confirm(
+                    command.paymentKey(),
+                    command.orderId().toString(),
+                    command.amount());
+        } catch (PaymentGatewayRejectedException exception) {
+            saveRejectionRecord(command, exception);
+            failPayment(groupId, exception.getMessage());
+            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
+            throw exception;
+        } catch (PaymentGatewayException exception) {
+            saveRejectionRecord(command, exception);
+            log.error("토스 승인 결과를 알 수 없어 카드 결제를 대기 상태로 남깁니다. orderId={}", command.orderId(), exception);
+            throw exception;
+        } catch (RuntimeException exception) {
+            log.error("토스 승인 결과를 알 수 없어 카드 결제를 대기 상태로 남깁니다. orderId={}", command.orderId(), exception);
+            throw exception;
+        }
+        savePgRecord(PgPaymentRecord.createConfirmed(identifierGenerator.generateUuid(), confirmation, timeProvider.now()));
+        return confirmation;
+    }
+
+    private void saveRejectionRecord(CardPaymentConfirmCommand command, PaymentGatewayException exception) {
+        if (!exception.hasResponse()) {
+            return;
+        }
+        savePgRecord(PgPaymentRecord.createConfirmFailed(
+                identifierGenerator.generateUuid(),
+                command.paymentKey(),
+                command.orderId().toString(),
+                exception,
+                timeProvider.now()));
+    }
+
+    private void savePgRecord(PgPaymentRecord record) {
+        try {
+            transactionTemplate.executeWithoutResult(status -> pgPaymentRecordRepository.save(record));
+        } catch (RuntimeException exception) {
+            log.error("PG 응답 기록 저장에 실패했습니다. paymentKey={}", record.getPaymentKey(), exception);
+        }
+    }
+
+    private void failPayment(UUID groupId, String failureReason) {
+        transactionTemplate.executeWithoutResult(status -> {
+            CardPaymentGroup group = new CardPaymentGroup(cardTransactionRepository.findByTransactionGroupId(groupId));
+            group.fail(resolveFailureReason(failureReason), timeProvider.now());
+            cardTransactionRepository.saveAll(group.findTransactions());
+        });
+    }
+
+    private CardPaymentConfirmResult completePayment(
+            CardPaymentConfirmCommand command,
+            UUID groupId,
+            OrderPaymentValidationData validationData,
+            TossPaymentConfirmation confirmation) {
+        try {
+            confirmation.validateCardPayment(command.orderId().toString(), command.amount());
+            return transactionTemplate.execute(status -> approvePayment(command, groupId, validationData, confirmation));
+        } catch (RuntimeException exception) {
+            log.error("토스 승인 뒤 결제 반영에 실패해 카드 결제를 대기 상태로 남깁니다. orderId={}", command.orderId(), exception);
+            throw exception;
+        }
+    }
+
+    private CardPaymentConfirmResult approvePayment(
+            CardPaymentConfirmCommand command,
+            UUID groupId,
+            OrderPaymentValidationData validationData,
+            TossPaymentConfirmation confirmation) {
+        CardPaymentGroup group = new CardPaymentGroup(cardTransactionRepository.findByTransactionGroupId(groupId));
+        group.approve(confirmation);
+        cardTransactionRepository.saveAll(group.findTransactions());
+
+        OrderEscrows heldEscrows = OrderEscrows.hold(
+                command.orderId(),
+                validationData.orderItems(),
+                identifierGenerator,
+                confirmation.approvedAt());
+        escrowRepository.saveAll(heldEscrows.findEscrows());
+        saveOrderPaymentRecords(command, groupId, confirmation.approvedAt());
+
+        return new CardPaymentConfirmResult(
+                groupId,
+                command.orderId(),
+                command.buyerId(),
+                confirmation.approvedAmount(),
+                CardTransactionStatus.SUCCESS,
+                confirmation.approvedAt());
     }
 
     private void validateCommand(CardPaymentConfirmCommand command) {
@@ -120,13 +195,11 @@ public class CardPaymentConfirmService {
         if (command.amount() <= 0) {
             throw new InvalidCardPaymentRequestException("결제 금액은 0보다 커야 합니다.");
         }
-
     }
 
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
         OrderPaymentValidationData validationData = orderPaymentValidationService.validateOrderPayment(
-                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), java.math.BigDecimal.valueOf(command.amount()))
-        );
+                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), java.math.BigDecimal.valueOf(command.amount())));
         if (validationData == null || validationData.orderItems() == null || validationData.orderItems().isEmpty()) {
             throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 주문 항목이 없습니다.");
         }
@@ -159,104 +232,28 @@ public class CardPaymentConfirmService {
         return orderItemsTotalAmount;
     }
 
-    private List<CardTransaction> createPendingTransactions(
-            CardPaymentConfirmCommand command,
-            List<OrderPaymentValidationItemData> orderItems,
-            UUID transactionGroupId,
-            java.time.LocalDateTime requestedAt
-    ) {
-        return orderItems.stream()
-                .map(orderItem -> CardTransaction.pendingPayment(
-                        identifierGenerator.generateUuid(),
-                        transactionGroupId,
-                        orderItem.orderItemId(),
-                        command.buyerId(),
-                        command.orderId().toString(),
-                        command.paymentKey(),
-                        orderItem.lineAmount().longValueExact(),
-                        requestedAt
-                ))
-                .toList();
-    }
-
-    private void validateConfirmation(
-            CardPaymentConfirmCommand command,
-            TossPaymentConfirmation confirmation
-    ) {
-        if (!Objects.equals(confirmation.orderId(), command.orderId().toString())) {
-            throw new InvalidCardPaymentRequestException("승인된 주문 ID가 요청 주문 ID와 일치하지 않습니다.");
-        }
-        if (confirmation.approvedAmount() != command.amount()) {
-            throw new InvalidCardPaymentRequestException("승인된 결제 금액이 요청 금액과 일치하지 않습니다.");
-        }
-        if (!isAllowedPgMethod(confirmation.method())) {
-            throw new InvalidCardPaymentRequestException("승인된 결제 수단이 카드가 아닙니다.");
-        }
-    }
-
-    private boolean isAllowedPgMethod(String method) {
-        return CARD_METHOD.equals(method) || EASY_PAY_METHOD.equals(method);
-    }
-
-    private void failTransactions(List<CardTransaction> cardTransactions, String failureReason) {
-        var failedAt = timeProvider.now();
-        String resolvedFailureReason = resolveFailureReason(failureReason);
-        for (CardTransaction cardTransaction : cardTransactions) {
-            cardTransaction.fail(null, resolvedFailureReason, failedAt);
-        }
-        cardTransactionRepository.saveAll(cardTransactions);
+    private String resolveFailureReason(Exception exception) {
+        return resolveFailureReason(exception.getMessage());
     }
 
     private String resolveFailureReason(String failureReason) {
         if (failureReason == null || failureReason.isBlank()) {
-            return "카드 결제 승인 처리에 실패했습니다.";
+            return DEFAULT_FAILURE_REASON;
         }
         return failureReason;
-    }
-
-    private TossPaymentConfirmation confirmWithToss(
-            CardPaymentConfirmCommand command,
-            List<CardTransaction> cardTransactions
-    ) {
-        try {
-            return tossPaymentGateway.confirm(
-                    command.paymentKey(),
-                    command.orderId().toString(),
-                    command.amount()
-            );
-        } catch (PaymentGatewayException exception) {
-            failTransactions(cardTransactions, exception.getMessage());
-            throw exception;
-        } catch (RuntimeException exception) {
-            failTransactions(cardTransactions, exception.getMessage());
-            throw exception;
-        }
-    }
-
-    private String resolveFailReason(RuntimeException exception) {
-        if (exception == null) {
-            return "카드 결제 승인 처리에 실패했습니다.";
-        }
-        String message = exception.getMessage();
-        if (message == null || message.isBlank()) {
-            return "카드 결제 승인 처리에 실패했습니다.";
-        }
-        return message;
     }
 
     private void saveOrderPaymentRecords(
             CardPaymentConfirmCommand command,
             UUID cardTransactionGroupId,
-            LocalDateTime paidAt
-    ) {
+            LocalDateTime paidAt) {
         OrderPayment orderPayment = OrderPayment.createSucceeded(
                 identifierGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerId(),
                 java.math.BigDecimal.valueOf(command.amount()),
                 OrderPaymentMethod.CARD,
-                paidAt
-        );
+                paidAt);
         OrderPayment savedOrderPayment = orderPaymentRepository.save(orderPayment);
 
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
@@ -264,8 +261,7 @@ public class CardPaymentConfirmService {
                 savedOrderPayment.getOrderPaymentId(),
                 java.math.BigDecimal.valueOf(command.amount()),
                 cardTransactionGroupId,
-                paidAt
-        );
-        orderPaymentAllocationRepository.saveAll(java.util.List.of(cardAllocation));
+                paidAt);
+        orderPaymentAllocationRepository.saveAll(List.of(cardAllocation));
     }
 }
