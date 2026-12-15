@@ -4,14 +4,13 @@ import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.RefundInProgressException;
 import com.goods.payment.domain.entity.Escrow;
+import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -99,10 +98,9 @@ public class OrderEscrows {
     }
 
     /**
-     * 판매자 반품 요청의 주문 항목이 모두 그 주문·판매자의 보관 중인 에스크로인지 확인하고, 항목별 환불 금액(남은 금액 전체)을 돌려준다.
+     * 판매자 반품 요청의 주문 항목이 모두 그 주문·판매자의 보관 중인 에스크로인지 확인한다. 아무것도 바꾸지 않는다.
      */
-    public Map<UUID, Money> findSellerRefundAmounts(UUID orderId, UUID sellerMemberId, List<UUID> orderItemIds) {
-        Map<UUID, Money> refundAmountByOrderItemId = new LinkedHashMap<>();
+    public void validateSellerRefundable(UUID orderId, UUID sellerMemberId, List<UUID> orderItemIds) {
         for (UUID orderItemId : orderItemIds) {
             Escrow escrow = findEscrowOrEmpty(orderItemId)
                     .orElseThrow(() -> new InvalidOrderPaymentRequestException("주문 항목에 대한 에스크로를 찾을 수 없습니다. orderItemId=" + orderItemId));
@@ -118,20 +116,27 @@ public class OrderEscrows {
             if (!escrow.isHeld()) {
                 throw new InvalidOrderPaymentRequestException("판매자 환불은 구매 확정 전 상태에서만 가능합니다.");
             }
-            refundAmountByOrderItemId.put(orderItemId, escrow.getAmount());
         }
-        return refundAmountByOrderItemId;
+    }
+
+    /**
+     * 주문 항목의 에스크로에 남은 금액이다. 전액 환불하는 금액이 된다.
+     */
+    public Money findRefundAmount(UUID orderItemId) {
+        return findEscrowOrEmpty(orderItemId)
+                .orElseThrow(() -> new InvalidOrderPaymentRequestException("주문 항목에 대한 에스크로를 찾을 수 없습니다. orderItemId=" + orderItemId))
+                .getAmount();
     }
 
     /**
      * 주문 항목별 환불을 시작해 처리 중으로 바꾸고, 시작한 에스크로를 돌려준다. 하나라도 시작할 수 없으면 아무것도 바꾸지 않고 거절한다.
      */
-    public List<Escrow> startRefund(UUID orderId, Map<UUID, Money> refundAmountByOrderItemId) {
-        validateRefundable(orderId, refundAmountByOrderItemId);
+    public List<Escrow> startRefund(UUID orderId, List<PaymentRefundItem> refundItems) {
+        validateRefundable(orderId, refundItems);
 
         List<Escrow> startedEscrows = new ArrayList<>();
-        for (UUID orderItemId : refundAmountByOrderItemId.keySet()) {
-            Escrow heldEscrow = findEscrow(orderItemId, Escrow::isHeld);
+        for (PaymentRefundItem refundItem : refundItems) {
+            Escrow heldEscrow = findEscrow(refundItem.getOrderItemId(), Escrow::isHeld);
             heldEscrow.startRefund();
             startedEscrows.add(heldEscrow);
         }
@@ -153,13 +158,13 @@ public class OrderEscrows {
      * 주문 항목별로 환불을 끝내고, 환불된 에스크로를 돌려준다. 보관 또는 처리 중인 에스크로만 환불할 수 있고,
      * 하나라도 환불할 수 없으면 아무것도 바꾸지 않고 거절한다.
      */
-    public List<Escrow> refund(UUID orderId, Map<UUID, Money> refundAmountByOrderItemId, LocalDateTime now) {
-        validateRefundCompletable(orderId, refundAmountByOrderItemId);
+    public List<Escrow> refund(UUID orderId, List<PaymentRefundItem> refundItems, LocalDateTime now) {
+        validateRefundCompletable(orderId, refundItems);
 
         List<Escrow> refundedEscrows = new ArrayList<>();
-        for (Map.Entry<UUID, Money> refundEntry : refundAmountByOrderItemId.entrySet()) {
-            Escrow refundableEscrow = findEscrow(refundEntry.getKey(), Escrow::isRefundCompletable);
-            refundableEscrow.refund(refundEntry.getValue(), now);
+        for (PaymentRefundItem refundItem : refundItems) {
+            Escrow refundableEscrow = findEscrow(refundItem.getOrderItemId(), Escrow::isRefundCompletable);
+            refundableEscrow.refund(new Money(refundItem.getRefundAmount()), now);
             refundedEscrows.add(refundableEscrow);
         }
         return refundedEscrows;
@@ -168,25 +173,25 @@ public class OrderEscrows {
     /**
      * 환불을 시작할 수 있는지 확인한다. 아무것도 바꾸지 않는다.
      */
-    public void validateRefundable(UUID orderId, Map<UUID, Money> refundAmountByOrderItemId) {
-        for (UUID orderItemId : refundAmountByOrderItemId.keySet()) {
-            boolean processing = findEscrowOrEmpty(orderItemId)
+    public void validateRefundable(UUID orderId, List<PaymentRefundItem> refundItems) {
+        for (PaymentRefundItem refundItem : refundItems) {
+            boolean processing = findEscrowOrEmpty(refundItem.getOrderItemId())
                     .filter(Escrow::isProcessing)
                     .isPresent();
             if (processing) {
-                throw new RefundInProgressException("이미 환불이 처리 중인 주문 항목입니다. orderItemId=" + orderItemId);
+                throw new RefundInProgressException("이미 환불이 처리 중인 주문 항목입니다. orderItemId=" + refundItem.getOrderItemId());
             }
         }
-        validateRefund(orderId, refundAmountByOrderItemId, Escrow::isHeld, Escrow::validateRefundable);
+        validateRefund(orderId, refundItems, Escrow::isHeld, Escrow::validateRefundable);
     }
 
-    private void validateRefundCompletable(UUID orderId, Map<UUID, Money> refundAmountByOrderItemId) {
-        validateRefund(orderId, refundAmountByOrderItemId, Escrow::isRefundCompletable, Escrow::validateRefundCompletable);
+    private void validateRefundCompletable(UUID orderId, List<PaymentRefundItem> refundItems) {
+        validateRefund(orderId, refundItems, Escrow::isRefundCompletable, Escrow::validateRefundCompletable);
     }
 
     private void validateRefund(
             UUID orderId,
-            Map<UUID, Money> refundAmountByOrderItemId,
+            List<PaymentRefundItem> refundItems,
             Predicate<Escrow> refundableState,
             BiConsumer<Escrow, Money> validateAmount
     ) {
@@ -201,8 +206,8 @@ public class OrderEscrows {
                 throw new InvalidOrderPaymentRequestException("에스크로의 주문 ID가 요청과 일치하지 않습니다.");
             }
         }
-        for (Map.Entry<UUID, Money> refundEntry : refundAmountByOrderItemId.entrySet()) {
-            validateAmount.accept(findEscrow(refundEntry.getKey(), refundableState), refundEntry.getValue());
+        for (PaymentRefundItem refundItem : refundItems) {
+            validateAmount.accept(findEscrow(refundItem.getOrderItemId(), refundableState), new Money(refundItem.getRefundAmount()));
         }
     }
 

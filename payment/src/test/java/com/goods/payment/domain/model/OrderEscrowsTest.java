@@ -7,13 +7,12 @@ import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
+import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +47,10 @@ class OrderEscrowsTest {
         assertThat(orderEscrows.findEscrows().get(1).getSellerMemberId()).isEqualTo(otherSellerId);
         assertThat(orderEscrows.findEscrows().get(1).getAmount()).isEqualTo(money(28_000L));
         assertThat(orderEscrows.findEscrowIds()).hasSize(2).doesNotHaveDuplicates();
+    }
+
+    private PaymentRefundItem refundItem(UUID orderItemId, long amount) {
+        return PaymentRefundItem.createRequested(UUID.randomUUID(), UUID.randomUUID(), orderItemId, amount, NOW);
     }
 
     private Money money(long amount) {
@@ -119,12 +122,10 @@ class OrderEscrowsTest {
         UUID secondItemId = UUID.randomUUID();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(heldEscrow(firstItemId, 22_000L), heldEscrow(secondItemId, 28_000L)));
 
-        Map<UUID, Money> refundAmounts = orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(firstItemId, secondItemId));
+        orderEscrows.validateSellerRefundable(orderId, sellerMemberId, List.of(firstItemId, secondItemId));
 
-        assertThat(refundAmounts).containsOnly(
-                Map.entry(firstItemId, money(22_000L)),
-                Map.entry(secondItemId, money(28_000L))
-        );
+        assertThat(orderEscrows.findRefundAmount(firstItemId)).isEqualTo(money(22_000L));
+        assertThat(orderEscrows.findRefundAmount(secondItemId)).isEqualTo(money(28_000L));
     }
 
     @Test
@@ -132,7 +133,7 @@ class OrderEscrowsTest {
         UUID missingOrderItemId = UUID.randomUUID();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(heldEscrow(UUID.randomUUID(), 22_000L)));
 
-        assertThatThrownBy(() -> orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(missingOrderItemId)))
+        assertThatThrownBy(() -> orderEscrows.validateSellerRefundable(orderId, sellerMemberId, List.of(missingOrderItemId)))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("주문 항목에 대한 에스크로를 찾을 수 없습니다. orderItemId=" + missingOrderItemId);
     }
@@ -142,7 +143,7 @@ class OrderEscrowsTest {
         UUID orderItemId = UUID.randomUUID();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(heldEscrow(UUID.randomUUID(), orderItemId, sellerMemberId, 22_000L)));
 
-        assertThatThrownBy(() -> orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(orderItemId)))
+        assertThatThrownBy(() -> orderEscrows.validateSellerRefundable(orderId, sellerMemberId, List.of(orderItemId)))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("주문 항목의 에스크로와 주문 ID가 일치하지 않습니다. orderItemId=" + orderItemId);
     }
@@ -152,7 +153,7 @@ class OrderEscrowsTest {
         UUID orderItemId = UUID.randomUUID();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(heldEscrow(orderId, orderItemId, UUID.randomUUID(), 22_000L)));
 
-        assertThatThrownBy(() -> orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(orderItemId)))
+        assertThatThrownBy(() -> orderEscrows.validateSellerRefundable(orderId, sellerMemberId, List.of(orderItemId)))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("해당 주문 항목에 대한 판매자 권한이 없습니다. orderItemId=" + orderItemId);
     }
@@ -164,7 +165,7 @@ class OrderEscrowsTest {
         released.release(HELD_AT.plusHours(1));
         OrderEscrows orderEscrows = new OrderEscrows(List.of(released));
 
-        assertThatThrownBy(() -> orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(orderItemId)))
+        assertThatThrownBy(() -> orderEscrows.validateSellerRefundable(orderId, sellerMemberId, List.of(orderItemId)))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("판매자 환불은 구매 확정 전 상태에서만 가능합니다.");
     }
@@ -178,7 +179,9 @@ class OrderEscrowsTest {
         OrderEscrows orderEscrows = new OrderEscrows(List.of(first, second));
 
         List<Escrow> refundedEscrows = orderEscrows.refund(
-                orderId, Map.of(firstItemId, money(22_000L), secondItemId, money(28_000L)), NOW);
+                orderId,
+                List.of(refundItem(firstItemId, 22_000L), refundItem(secondItemId, 28_000L)),
+                NOW);
 
         assertThat(refundedEscrows).containsExactlyInAnyOrder(first, second);
         assertThat(first.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
@@ -192,11 +195,12 @@ class OrderEscrowsTest {
         Escrow ok = heldEscrow(okItemId, 22_000L);
         Escrow wrongAmount = heldEscrow(wrongAmountItemId, 28_000L);
         OrderEscrows orderEscrows = new OrderEscrows(List.of(ok, wrongAmount));
-        Map<UUID, Money> refundAmounts = new java.util.LinkedHashMap<>();
-        refundAmounts.put(okItemId, money(22_000L));
-        refundAmounts.put(wrongAmountItemId, money(10_000L));
+        List<PaymentRefundItem> refundLines = List.of(
+                refundItem(okItemId, 22_000L),
+                refundItem(wrongAmountItemId, 10_000L)
+        );
 
-        assertThatThrownBy(() -> orderEscrows.refund(orderId, refundAmounts, NOW))
+        assertThatThrownBy(() -> orderEscrows.refund(orderId, refundLines, NOW))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("에스크로는 남은 금액 전체만 환불할 수 있습니다.");
         assertThat(ok.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
@@ -210,7 +214,7 @@ class OrderEscrowsTest {
         released.release(HELD_AT.plusHours(1));
         OrderEscrows orderEscrows = new OrderEscrows(List.of(released));
 
-        assertThatThrownBy(() -> orderEscrows.refund(orderId, Map.of(orderItemId, money(22_000L)), NOW))
+        assertThatThrownBy(() -> orderEscrows.refund(orderId, List.of(refundItem(orderItemId, 22_000L)), NOW))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INVALID_ORDER_PAYMENT_REQUEST);
@@ -222,7 +226,7 @@ class OrderEscrowsTest {
         Escrow otherOrderEscrow = heldEscrow(UUID.randomUUID(), orderItemId, sellerMemberId, 22_000L);
         OrderEscrows orderEscrows = new OrderEscrows(List.of(otherOrderEscrow));
 
-        assertThatThrownBy(() -> orderEscrows.refund(orderId, Map.of(orderItemId, money(22_000L)), NOW))
+        assertThatThrownBy(() -> orderEscrows.refund(orderId, List.of(refundItem(orderItemId, 22_000L)), NOW))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("에스크로의 주문 ID가 요청과 일치하지 않습니다.");
         assertThat(otherOrderEscrow.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
@@ -234,11 +238,12 @@ class OrderEscrowsTest {
         UUID missingItemId = UUID.randomUUID();
         Escrow existing = heldEscrow(existingItemId, 22_000L);
         OrderEscrows orderEscrows = new OrderEscrows(List.of(existing));
-        Map<UUID, Money> refundAmounts = new java.util.LinkedHashMap<>();
-        refundAmounts.put(existingItemId, money(22_000L));
-        refundAmounts.put(missingItemId, money(1_000L));
+        List<PaymentRefundItem> refundLines = List.of(
+                refundItem(existingItemId, 22_000L),
+                refundItem(missingItemId, 1_000L)
+        );
 
-        assertThatThrownBy(() -> orderEscrows.refund(orderId, refundAmounts, NOW))
+        assertThatThrownBy(() -> orderEscrows.refund(orderId, refundLines, NOW))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("주문 항목에 대한 보관 상태 에스크로를 찾을 수 없습니다. orderItemId=" + missingItemId);
         assertThat(existing.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
@@ -251,7 +256,7 @@ class OrderEscrowsTest {
         Escrow second = heldEscrow(UUID.randomUUID(), 28_000L);
         OrderEscrows orderEscrows = new OrderEscrows(List.of(first, second));
 
-        List<Escrow> startedEscrows = orderEscrows.startRefund(orderId, Map.of(firstItemId, money(22_000L)));
+        List<Escrow> startedEscrows = orderEscrows.startRefund(orderId, List.of(refundItem(firstItemId, 22_000L)));
 
         assertThat(startedEscrows).containsExactly(first);
         assertThat(first.getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
@@ -265,7 +270,7 @@ class OrderEscrowsTest {
         escrow.startRefund();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(escrow));
 
-        assertThatThrownBy(() -> orderEscrows.startRefund(orderId, Map.of(orderItemId, money(22_000L))))
+        assertThatThrownBy(() -> orderEscrows.startRefund(orderId, List.of(refundItem(orderItemId, 22_000L))))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessageContaining("처리 중");
     }
@@ -278,11 +283,12 @@ class OrderEscrowsTest {
         Escrow processing = heldEscrow(processingItemId, 28_000L);
         processing.startRefund();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(ok, processing));
-        Map<UUID, Money> refundAmounts = new LinkedHashMap<>();
-        refundAmounts.put(okItemId, money(22_000L));
-        refundAmounts.put(processingItemId, money(28_000L));
+        List<PaymentRefundItem> refundLines = List.of(
+                refundItem(okItemId, 22_000L),
+                refundItem(processingItemId, 28_000L)
+        );
 
-        assertThatThrownBy(() -> orderEscrows.startRefund(orderId, refundAmounts))
+        assertThatThrownBy(() -> orderEscrows.startRefund(orderId, refundLines))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class);
 
         assertThat(ok.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
@@ -295,7 +301,7 @@ class OrderEscrowsTest {
         escrow.startRefund();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(escrow));
 
-        List<Escrow> refundedEscrows = orderEscrows.refund(orderId, Map.of(orderItemId, money(22_000L)), NOW);
+        List<Escrow> refundedEscrows = orderEscrows.refund(orderId, List.of(refundItem(orderItemId, 22_000L)), NOW);
 
         assertThat(refundedEscrows).containsExactly(escrow);
         assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
@@ -336,7 +342,7 @@ class OrderEscrowsTest {
         escrow.startRefund();
         OrderEscrows orderEscrows = new OrderEscrows(List.of(escrow));
 
-        assertThatThrownBy(() -> orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(orderItemId)))
+        assertThatThrownBy(() -> orderEscrows.validateSellerRefundable(orderId, sellerMemberId, List.of(orderItemId)))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessageContaining("처리 중");
     }
