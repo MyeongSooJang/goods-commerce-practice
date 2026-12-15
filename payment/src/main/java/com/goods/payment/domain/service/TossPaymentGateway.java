@@ -30,7 +30,8 @@ public interface TossPaymentGateway {
             LocalDateTime approvedAt,
             String method,
             String transferBankCode,
-            String cardCompany
+            String cardCompany,
+            String rawResponse
     ) {
     }
 
@@ -40,7 +41,8 @@ public interface TossPaymentGateway {
     record TossPaymentCancellation(
             String paymentKey,
             long canceledAmount,
-            LocalDateTime canceledAt
+            LocalDateTime canceledAt,
+            String rawResponse
     ) {
     }
 }

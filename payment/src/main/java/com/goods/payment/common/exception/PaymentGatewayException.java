@@ -5,11 +5,40 @@ package com.goods.payment.common.exception;
  */
 public class PaymentGatewayException extends CustomException {
 
+    private final Integer httpStatus;
+    private final String responseBody;
+
     public PaymentGatewayException(String message) {
         super(ErrorCode.PAYMENT_GATEWAY_ERROR, message);
+        this.httpStatus = null;
+        this.responseBody = null;
     }
 
     public PaymentGatewayException(String message, Throwable cause) {
         super(ErrorCode.PAYMENT_GATEWAY_ERROR, message, cause);
+        this.httpStatus = null;
+        this.responseBody = null;
+    }
+
+    public PaymentGatewayException(String message,
+                                   int httpStatus,
+                                   String responseBody,
+                                   Throwable cause)
+    {
+        super(ErrorCode.PAYMENT_GATEWAY_ERROR, message, cause);
+        this.httpStatus = httpStatus;
+        this.responseBody = responseBody;
+    }
+
+    public boolean hasResponse() {
+        return httpStatus != null && responseBody != null;
+    }
+
+    public int getHttpStatus() {
+        return httpStatus;
+    }
+
+    public String getResponseBody() {
+        return responseBody;
     }
 }

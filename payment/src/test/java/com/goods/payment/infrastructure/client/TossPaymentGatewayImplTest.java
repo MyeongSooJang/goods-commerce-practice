@@ -1,5 +1,7 @@
 package com.goods.payment.infrastructure.client;
 
+import com.goods.payment.domain.service.TossPaymentGateway.TossPaymentCancellation;
+import com.goods.payment.domain.service.TossPaymentGateway.TossPaymentConfirmation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -11,6 +13,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.model.TossPayment;
+import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -22,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
 
 @DisplayName("TossPaymentGatewayImpl 테스트")
 class TossPaymentGatewayImplTest {
@@ -40,7 +44,7 @@ class TossPaymentGatewayImplTest {
         RestClient.Builder restClientBuilder = RestClient.builder();
         tossServer = MockRestServiceServer.bindTo(restClientBuilder).build();
         TossPaymentsProperties properties = new TossPaymentsProperties(BASE_URL, "client", "secret", "success", "fail", false);
-        tossPaymentGateway = new TossPaymentGatewayImpl(restClientBuilder, properties);
+        tossPaymentGateway = new TossPaymentGatewayImpl(restClientBuilder, properties, JsonMapper.builder().build());
     }
 
     @Test
@@ -171,6 +175,95 @@ class TossPaymentGatewayImplTest {
         assertThatThrownBy(() -> tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, refundId))
                 .isInstanceOf(PaymentGatewayException.class)
                 .isNotInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("승인 응답은 secret을 뺀 원문과 함께 돌려준다")
+    void 승인_응답은_secret을_뺀_원문과_함께_돌려준다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/confirm"))
+                .andRespond(withSuccess("""
+                        {"paymentKey": "payment-key", "orderId": "order-1", "totalAmount": 22000,
+                         "approvedAt": "2026-01-01T12:00:00+09:00", "method": "카드", "secret": "ps_secret_value",
+                         "card": {"company": "현대"}}
+                        """, MediaType.APPLICATION_JSON));
+
+        // when
+        TossPaymentConfirmation confirmation = tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L);
+
+        // then
+        assertThat(confirmation.approvedAmount()).isEqualTo(22_000L);
+        assertThat(confirmation.cardCompany()).isEqualTo("현대");
+        assertThat(confirmation.rawResponse()).contains("\"totalAmount\":22000").contains("현대");
+        assertThat(confirmation.rawResponse()).doesNotContain("secret").doesNotContain("ps_secret_value");
+    }
+
+    @Test
+    @DisplayName("취소 응답은 secret을 뺀 원문과 함께 돌려준다")
+    void 취소_응답은_secret을_뺀_원문과_함께_돌려준다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY + "/cancel"))
+                .andRespond(withSuccess("""
+                        {"paymentKey": "payment-key", "secret": "ps_secret_value",
+                         "cancels": [{"cancelAmount": 22000, "canceledAt": "2026-01-01T12:00:00+09:00"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        // when
+        TossPaymentCancellation cancellation =
+                tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, UUID.randomUUID());
+
+        // then
+        assertThat(cancellation.canceledAmount()).isEqualTo(22_000L);
+        assertThat(cancellation.rawResponse()).contains("\"cancelAmount\":22000");
+        assertThat(cancellation.rawResponse()).doesNotContain("ps_secret_value");
+    }
+
+    @Test
+    @DisplayName("승인이 거절되면 HTTP 상태와 응답 본문을 예외에 담는다")
+    void 승인이_거절되면_HTTP_상태와_응답_본문을_예외에_담는다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/confirm"))
+                .andRespond(withStatus(HttpStatus.BAD_REQUEST)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\":\"REJECT_CARD_COMPANY\",\"message\":\"한도 초과\"}"));
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                .isInstanceOfSatisfying(PaymentGatewayException.class, exception -> {
+                    assertThat(exception.hasResponse()).isTrue();
+                    assertThat(exception.getHttpStatus()).isEqualTo(400);
+                    assertThat(exception.getResponseBody()).contains("REJECT_CARD_COMPANY");
+                });
+    }
+
+    @Test
+    @DisplayName("JSON이 아닌 오류 응답은 JSON 문자열로 감싸 저장할 수 있게 한다")
+    void JSON이_아닌_오류_응답은_JSON_문자열로_감싼다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/confirm"))
+                .andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                        .contentType(MediaType.TEXT_HTML)
+                        .body("<html>bad gateway</html>"));
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                .isInstanceOfSatisfying(PaymentGatewayException.class, exception -> {
+                    assertThat(exception.getHttpStatus()).isEqualTo(502);
+                    assertThat(exception.getResponseBody()).isEqualTo("\"<html>bad gateway</html>\"");
+                });
+    }
+
+    @Test
+    @DisplayName("응답을 받지 못한 호출은 응답 정보가 없다")
+    void 응답을_받지_못한_호출은_응답_정보가_없다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/confirm"))
+                .andRespond(withSuccess("", MediaType.APPLICATION_JSON));
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                .isInstanceOfSatisfying(PaymentGatewayException.class,
+                        exception -> assertThat(exception.hasResponse()).isFalse());
     }
 
     private void expectCancelFailure(HttpStatus status, String body) {

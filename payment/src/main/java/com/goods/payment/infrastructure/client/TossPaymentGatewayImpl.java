@@ -4,6 +4,7 @@ import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.service.TossPaymentGateway;
+import com.goods.payment.infrastructure.client.dto.response.TossPaymentCancelResponse;
 import com.goods.payment.infrastructure.client.dto.response.TossPaymentResponse;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,9 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Base64;
 import java.util.UUID;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -29,8 +33,13 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
 
     private final RestClient restClient;
     private final TossPaymentsProperties properties;
+    private final ObjectMapper objectMapper;
 
-    public TossPaymentGatewayImpl(RestClient.Builder restClientBuilder, TossPaymentsProperties properties) {
+    public TossPaymentGatewayImpl(RestClient.Builder restClientBuilder,
+                                  TossPaymentsProperties properties,
+                                  ObjectMapper objectMapper)
+    {
+        this.objectMapper = objectMapper;
         this.properties = properties;
         this.restClient = restClientBuilder
                 .baseUrl(properties.baseUrl()) // 기본 url 설정
@@ -47,36 +56,43 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
     public TossPaymentConfirmation confirm(String paymentKey, String orderId, long amount) {
         validateConfiguration();
         try {
-            TossConfirmResponse response = restClient.post()
+            String responseBody = restClient.post()
                     .uri("/v1/payments/confirm")
                     // 넣어 외부 시스켐이 중복처리하지 않도록 멱등성 키를 헤더로 보낸다.
                     .header("Idempotency-Key", orderId)
                     .body(new TossConfirmRequest(paymentKey, orderId, amount))
                     .retrieve()// 응답을 가져옴
-                    .body(TossConfirmResponse.class); //JSON 응답을 Java 객체로 역직렬화
+                    .body(String.class);
 
-
-            if (response == null) {
+            if (responseBody == null || responseBody.isBlank()) {
                 throw new PaymentGatewayException("토스 결제 승인 응답이 비어 있습니다.");
             }
-            if (response.paymentKey() == null || response.orderId() == null
-                    || response.totalAmount() == null || response.approvedAt() == null) {
+            JsonNode response = objectMapper.readTree(responseBody);
+            String approvedPaymentKey = findText(response, "paymentKey");
+            String approvedOrderId = findText(response, "orderId");
+            String approvedAt = findText(response, "approvedAt");
+            JsonNode totalAmount = response.get("totalAmount");
+            if (approvedPaymentKey == null || approvedOrderId == null || approvedAt == null
+                    || totalAmount == null || totalAmount.isNull()) {
                 throw new PaymentGatewayException("토스 결제 승인 응답에 필수 값이 누락되었습니다.");
             }
 
             return new TossPaymentConfirmation(
-                    response.paymentKey(),
-                    response.orderId(),
-                    response.totalAmount(),
-                    OffsetDateTime.parse(response.approvedAt()).toLocalDateTime(),
-                    response.method(),
-                    response.transfer() == null ? null : response.transfer().bankCode(),
-                    response.card() == null ? null : response.card().company()
+                    approvedPaymentKey,
+                    approvedOrderId,
+                    totalAmount.asLong(),
+                    OffsetDateTime.parse(approvedAt).toLocalDateTime(),
+                    findText(response, "method"),
+                    findText(response.path("transfer"), "bankCode"),
+                    findText(response.path("card"), "company"),
+                    removeSecret(response)
             );
         } catch (RestClientResponseException e) {
             throw new PaymentGatewayException(
                     "토스 결제 승인 호출에 실패했습니다. status=%s body=%s"
                             .formatted(e.getStatusCode(), e.getResponseBodyAsString()),
+                    e.getStatusCode().value(),
+                    toJson(e.getResponseBodyAsString()),
                     e
             );
         } catch (RestClientException e) {
@@ -103,19 +119,21 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
         validateConfiguration();
 
         try {
-            TossCancelResponse response = restClient.post()
+            String responseBody = restClient.post()
                     .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
                     .header("Idempotency-Key", "cancel-" + refundId)
                     .body(new TossCancelRequest(cancelReason, cancelAmount)) // 일부 취소하지 않을 경우 cancelAmount을 null로 보낼 수 있다.
                     .retrieve()
-                    .body(TossCancelResponse.class);
+                    .body(String.class);
 
-
+            TossPaymentResponse response = responseBody == null || responseBody.isBlank()
+                    ? null
+                    : objectMapper.readValue(responseBody, TossPaymentResponse.class);
             if (response == null || response.cancels() == null || response.cancels().isEmpty()) {
                 throw new PaymentGatewayException("Toss cancel response is empty.");
             }
             //취소 목록에서 마지막 하나의 목록을 담는다.
-            TossCancelItem lastCancel = response.cancels().get(response.cancels().size() - 1);
+            TossPaymentCancelResponse lastCancel = response.cancels().get(response.cancels().size() - 1);
             if (lastCancel.cancelAmount() == null || lastCancel.canceledAt() == null) {
                 throw new PaymentGatewayException("Toss cancel response is missing required fields.");
             }
@@ -123,14 +141,17 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
             return new TossPaymentCancellation(
                     response.paymentKey(),
                     lastCancel.cancelAmount(),
-                    OffsetDateTime.parse(lastCancel.canceledAt()).toLocalDateTime()
+                    OffsetDateTime.parse(lastCancel.canceledAt()).toLocalDateTime(),
+                    removeSecret(responseBody)
             );
         } catch (RestClientResponseException e) {
             String message = "Toss cancel failed. status=%s body=%s".formatted(e.getStatusCode(), e.getResponseBodyAsString());
+            int httpStatus = e.getStatusCode().value();
+            String failureBody = toJson(e.getResponseBodyAsString());
             if (isDefiniteRejection(e)) {
-                throw new PaymentGatewayRejectedException(message, e);
+                throw new PaymentGatewayRejectedException(message, httpStatus, failureBody, e);
             }
-            throw new PaymentGatewayException(message, e);
+            throw new PaymentGatewayException(message, httpStatus, failureBody, e);
         } catch (RestClientException e) {
             throw new PaymentGatewayException("토스 결제 취소 API 호출에 실패했습니다.", e);
         } catch (RuntimeException e) {
@@ -173,6 +194,34 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
         }
     }
 
+    private String findText(JsonNode node, String fieldName) {
+        JsonNode field = node.get(fieldName);
+        if (field == null || field.isNull()) {
+            return null;
+        }
+        return field.asString();
+    }
+
+    private String removeSecret(String responseBody) {
+        return removeSecret(objectMapper.readTree(responseBody));
+    }
+
+    private String removeSecret(JsonNode response) {
+        if (response instanceof ObjectNode responseObject) {
+            responseObject.remove("secret");
+        }
+        return objectMapper.writeValueAsString(response);
+    }
+
+    private String toJson(String responseBody) {
+        String body = responseBody == null ? "" : responseBody;
+        try {
+            return removeSecret(body);
+        } catch (RuntimeException e) {
+            return objectMapper.writeValueAsString(body);
+        }
+    }
+
     private void validateConfiguration() {
         if (isBlank(properties.baseUrl())) {
             throw new PaymentGatewayException("토스 결제 base-url 설정은 필수입니다.");
@@ -200,42 +249,9 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
     ) {
     }
 
-    private record TossConfirmResponse(
-            String paymentKey,
-            String orderId,
-            Long totalAmount,
-            String approvedAt,
-            String method,
-            TossTransfer transfer,
-            TossCard card
-    ) {
-    }
-
-    private record TossTransfer(
-            String bankCode
-    ) {
-    }
-
-    private record TossCard(
-            String company
-    ) {
-    }
-
     private record TossCancelRequest(
             String cancelReason,
             Long cancelAmount
-    ) {
-    }
-
-    private record TossCancelResponse(
-            String paymentKey,
-            List<TossCancelItem> cancels
-    ) {
-    }
-
-    private record TossCancelItem(
-            Long cancelAmount,
-            String canceledAt
     ) {
     }
 

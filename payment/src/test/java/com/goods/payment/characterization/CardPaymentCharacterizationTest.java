@@ -95,7 +95,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         tossApproves(orderId, 50_000);
         confirmCard(orderId, buyerId, 50_000);
         given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
-                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT));
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT, "{}"));
 
         // when
         mockMvc.perform(post("/api/payments/cancellations")
@@ -132,7 +132,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any())).willAnswer(invocation -> {
             transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
             escrowStatusDuringCall.set(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus());
-            return new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT);
+            return new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT, "{}");
         });
 
         // when
@@ -188,7 +188,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         PaymentLineFixture canceled = line(22_000);
         paidByCard(orderId, buyerId, canceled, line(28_000));
         given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
-                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 10_000L, FIXED_AT));
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 10_000L, FIXED_AT, "{}"));
 
         // when
         cancel(orderId, buyerId, canceled, 22_000);
@@ -224,7 +224,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         PaymentLineFixture canceled = line(22_000);
         paidByCard(orderId, buyerId, canceled, line(28_000));
         given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
-                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT));
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT, "{}"));
         UUID requestId = UUID.randomUUID();
         mockMvc.perform(cancelRequest(orderId, buyerId, requestId, canceled, 22_000)).andExpect(status().isOk());
 
@@ -351,7 +351,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
     private void tossApproves(UUID orderId, long amount) {
         given(tossPaymentGateway.confirm(eq(PAYMENT_KEY), eq(orderId.toString()), anyLong()))
                 .willReturn(new TossPaymentConfirmation(
-                        PAYMENT_KEY, orderId.toString(), amount, FIXED_AT, "카드", null, "신한"));
+                        PAYMENT_KEY, orderId.toString(), amount, FIXED_AT, "카드", null, "신한", "{}"));
     }
 
     private void confirmCard(UUID orderId, UUID buyerId, long amount) throws Exception {
