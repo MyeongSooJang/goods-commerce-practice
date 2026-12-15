@@ -47,7 +47,8 @@ paths:
 - 생성 직후 같은 트랜잭션에서 바로 바뀌는 상태를 두지 않는다. 처음 저장되는 상태로 만든다 (출금 요청은 `REQUESTED` 없이 `PROCESSING`으로 생성).
 - 두 엔티티의 연결은 한 방향으로 둔다. 결과(원장, 이력)가 원인을 참조하고, 원인이 결과의 ID를 되받아 저장하지 않는다 (`wallet_transaction.reference_id` → 출금 요청).
 - 형식 규칙이 있는 값(금액, 계좌번호 등)은 record 값 객체의 compact constructor에서 정규화·검증한다 (payment의 `Money`, `BankAccount`). 금액 값 객체는 `common`으로 올리지 않고 모듈마다 두며, 그 모듈을 리팩터링할 때 도입한다. DB 매핑은 `AttributeConverter`. 서비스 사이 메시지·DTO의 금액은 숫자 타입으로 둔다.
-- 클래스·enum·record 안에 다른 타입을 선언하지 않는다. 필요한 타입은 최상위 파일로 만든다.
+- 클래스·enum·record·interface 안에 다른 타입을 선언하지 않는다(`private`·`static` 중첩 포함). 필요한 타입은 최상위 파일로 만든다.
+- 행동(메서드)이 없고 값만 옮기는 record를 새로 만들지 않는다. 이미 있는 객체로 대신할 수 있는지 먼저 본다. 계층 경계 데이터(요청·응답·메시지·Command/Result)는 예외다. 상세와 점검은 `orchestrator-domain-design` 스킬.
 
 ## 예외
 
