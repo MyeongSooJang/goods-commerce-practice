@@ -161,7 +161,7 @@ public class OrderPaymentService {
                 identifierGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerMemberId(),
-                command.orderAmount(),
+                new Money(command.orderAmount().longValueExact()),
                 OrderPaymentMethod.WALLET,
                 paidAt
         );
@@ -170,7 +170,7 @@ public class OrderPaymentService {
         OrderPaymentAllocation walletAllocation = OrderPaymentAllocation.walletAllocation(
                 identifierGenerator.generateUuid(),
                 savedOrderPayment.getOrderPaymentId(),
-                command.orderAmount(),
+                new Money(command.orderAmount().longValueExact()),
                 walletTransactionId,
                 paidAt
         );

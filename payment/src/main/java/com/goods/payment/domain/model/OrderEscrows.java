@@ -164,7 +164,7 @@ public class OrderEscrows {
         List<Escrow> refundedEscrows = new ArrayList<>();
         for (PaymentRefundItem refundItem : refundItems) {
             Escrow refundableEscrow = findEscrow(refundItem.getOrderItemId(), Escrow::isRefundCompletable);
-            refundableEscrow.refund(new Money(refundItem.getRefundAmount()), now);
+            refundableEscrow.refund(refundItem.getRefundAmount(), now);
             refundedEscrows.add(refundableEscrow);
         }
         return refundedEscrows;
@@ -207,7 +207,7 @@ public class OrderEscrows {
             }
         }
         for (PaymentRefundItem refundItem : refundItems) {
-            validateAmount.accept(findEscrow(refundItem.getOrderItemId(), refundableState), new Money(refundItem.getRefundAmount()));
+            validateAmount.accept(findEscrow(refundItem.getOrderItemId(), refundableState), refundItem.getRefundAmount());
         }
     }
 

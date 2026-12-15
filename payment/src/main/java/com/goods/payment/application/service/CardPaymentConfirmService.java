@@ -3,7 +3,6 @@ package com.goods.payment.application.service;
 import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.CardPaymentConfirmResult;
 import com.goods.payment.application.dto.OrderPaymentValidationCommand;
-import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.entity.CardTransaction;
@@ -13,6 +12,7 @@ import com.goods.payment.domain.entity.PgPaymentRecord;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.model.CardPaymentGroup;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.repository.CardTransactionRepository;
@@ -23,10 +23,10 @@ import com.goods.payment.domain.repository.PgPaymentRecordRepository;
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
-import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -56,8 +56,6 @@ public class CardPaymentConfirmService {
     private final TransactionTemplate transactionTemplate;
 
     public CardPaymentConfirmResult confirmCardPayment(CardPaymentConfirmCommand command) {
-        validateCommandOrPublishFailure(command);
-
         List<CardTransaction> previousPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
         Optional<CardPaymentGroup> approvedGroup = CardPaymentGroup.findApproved(previousPayments);
         if (approvedGroup.isPresent()) {
@@ -83,7 +81,7 @@ public class CardPaymentConfirmService {
                 group.findBuyerId(),
                 group.findOrderId(),
                 group.findPaymentKey(),
-                group.findRequestedAmount());
+                group.findRequestedAmount().amount());
 
         List<CardTransaction> orderPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
         if (CardPaymentGroup.findApproved(orderPayments).isPresent()) {
@@ -116,15 +114,6 @@ public class CardPaymentConfirmService {
         cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
     }
 
-    private void validateCommandOrPublishFailure(CardPaymentConfirmCommand command) {
-        try {
-            validateCommand(command);
-        } catch (RuntimeException exception) {
-            publishRequestFailed(command, exception);
-            throw exception;
-        }
-    }
-
     private OrderPaymentValidationData validateOrderPaymentOrPublishFailure(CardPaymentConfirmCommand command) {
         try {
             return validateOrderPayment(command);
@@ -135,18 +124,16 @@ public class CardPaymentConfirmService {
     }
 
     private void publishRequestFailed(CardPaymentConfirmCommand command, RuntimeException exception) {
-        if (command != null && command.orderId() != null) {
-            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
-        }
+        cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
     }
 
     private CardPaymentConfirmResult createRetryResult(CardPaymentConfirmCommand command, CardPaymentGroup approvedGroup) {
-        approvedGroup.validateRetryOf(command.buyerId(), command.amount());
+        approvedGroup.validateRetryOf(command.buyerId(), new Money(command.amount()));
         return new CardPaymentConfirmResult(
                 approvedGroup.findGroupId(),
                 command.orderId(),
                 command.buyerId(),
-                approvedGroup.findApprovedAmount(),
+                approvedGroup.findApprovedAmount().amount(),
                 CardTransactionStatus.SUCCESS,
                 approvedGroup.findApprovedAt());
     }
@@ -257,57 +244,11 @@ public class CardPaymentConfirmService {
                 confirmation.approvedAt());
     }
 
-    private void validateCommand(CardPaymentConfirmCommand command) {
-        if (command == null) {
-            throw new InvalidCardPaymentRequestException("카드 결제 승인 요청이 필요합니다.");
-        }
-        if (command.buyerId() == null) {
-            throw new InvalidCardPaymentRequestException("구매자 ID는 필수입니다.");
-        }
-        if (command.orderId() == null) {
-            throw new InvalidCardPaymentRequestException("주문 ID는 필수입니다.");
-        }
-        if (command.paymentKey() == null || command.paymentKey().isBlank()) {
-            throw new InvalidCardPaymentRequestException("paymentKey는 필수입니다.");
-        }
-        if (command.amount() <= 0) {
-            throw new InvalidCardPaymentRequestException("결제 금액은 0보다 커야 합니다.");
-        }
-    }
-
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
         OrderPaymentValidationData validationData = orderPaymentValidationService.validateOrderPayment(
-                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), java.math.BigDecimal.valueOf(command.amount())));
-        if (validationData == null || validationData.orderItems() == null || validationData.orderItems().isEmpty()) {
-            throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 주문 항목이 없습니다.");
-        }
-
-        java.math.BigDecimal orderItemsTotalAmount = getOrderItemsTotalAmount(validationData);
-
-        if (orderItemsTotalAmount.compareTo(java.math.BigDecimal.valueOf(command.amount())) != 0) {
-            throw new InvalidCardPaymentRequestException("주문 항목 합계와 요청 결제 금액이 일치하지 않습니다.");
-        }
+                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), BigDecimal.valueOf(command.amount())));
+        validationData.validatePayableAmount(command.amount());
         return validationData;
-    }
-
-    private static java.math.BigDecimal getOrderItemsTotalAmount(OrderPaymentValidationData validationData) {
-        java.math.BigDecimal orderItemsTotalAmount = java.math.BigDecimal.ZERO;
-        for (OrderPaymentValidationItemData orderItem : validationData.orderItems()) {
-            if (orderItem == null) {
-                throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 비어 있는 주문 항목이 포함되어 있습니다.");
-            }
-            if (orderItem.orderItemId() == null) {
-                throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 주문 항목 ID가 없습니다.");
-            }
-            if (orderItem.sellerId() == null) {
-                throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 판매자 ID가 없습니다.");
-            }
-            if (orderItem.lineAmount() == null || orderItem.lineAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
-                throw new InvalidCardPaymentRequestException("주문 결제 검증 결과의 주문 항목 금액이 올바르지 않습니다.");
-            }
-            orderItemsTotalAmount = orderItemsTotalAmount.add(orderItem.lineAmount());
-        }
-        return orderItemsTotalAmount;
     }
 
     private String resolveFailureReason(Exception exception) {
@@ -329,7 +270,7 @@ public class CardPaymentConfirmService {
                 identifierGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerId(),
-                java.math.BigDecimal.valueOf(command.amount()),
+                new Money(command.amount()),
                 OrderPaymentMethod.CARD,
                 paidAt);
         OrderPayment savedOrderPayment = orderPaymentRepository.save(orderPayment);
@@ -337,7 +278,7 @@ public class CardPaymentConfirmService {
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
                 identifierGenerator.generateUuid(),
                 savedOrderPayment.getOrderPaymentId(),
-                java.math.BigDecimal.valueOf(command.amount()),
+                new Money(command.amount()),
                 cardTransactionGroupId,
                 paidAt);
         orderPaymentAllocationRepository.saveAll(List.of(cardAllocation));

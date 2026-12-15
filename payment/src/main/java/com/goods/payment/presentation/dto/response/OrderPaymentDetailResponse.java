@@ -2,14 +2,13 @@ package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.OrderPaymentDetailResult;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record OrderPaymentDetailResponse(
         UUID orderPaymentId,
         UUID orderId,
-        BigDecimal totalAmount,
+        long totalAmount,
         String paymentMethod,
         String paymentStatus,
         LocalDateTime paidAt

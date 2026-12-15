@@ -1,7 +1,10 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.PaymentAllocationMethod;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -31,8 +34,9 @@ public class PaymentRefundAllocation {
     @Column(name = "method", nullable = false, length = 20, updatable = false)
     private PaymentAllocationMethod method;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "amount", nullable = false, updatable = false)
-    private long amount;
+    private Money amount;
 
     @Column(name = "card_cancel_transaction_group_id", updatable = false)
     private UUID cardCancelTransactionGroupId;
@@ -47,7 +51,7 @@ public class PaymentRefundAllocation {
             UUID refundAllocationId,
             UUID refundId,
             PaymentAllocationMethod method,
-            long amount,
+            Money amount,
             UUID cardCancelTransactionGroupId,
             UUID walletRefundTransactionId,
             LocalDateTime createdAt
@@ -64,7 +68,7 @@ public class PaymentRefundAllocation {
     public static PaymentRefundAllocation walletAllocation(
             UUID refundAllocationId,
             UUID refundId,
-            long amount,
+            Money amount,
             UUID walletRefundTransactionId,
             LocalDateTime createdAt
     ) {
@@ -82,7 +86,7 @@ public class PaymentRefundAllocation {
     public static PaymentRefundAllocation cardAllocation(
             UUID refundAllocationId,
             UUID refundId,
-            long amount,
+            Money amount,
             UUID cardCancelTransactionGroupId,
             LocalDateTime createdAt
     ) {
@@ -97,8 +101,8 @@ public class PaymentRefundAllocation {
         );
     }
 
-    private static long validatePositiveAmount(long amount) {
-        if (amount <= 0) {
+    private static Money validatePositiveAmount(Money amount) {
+        if (!Objects.requireNonNull(amount).isPositive()) {
             throw new IllegalArgumentException("환불 배분 금액은 0보다 커야 합니다.");
         }
         return amount;

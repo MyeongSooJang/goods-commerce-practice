@@ -1,7 +1,10 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.PaymentRefundItemStatus;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -30,8 +33,9 @@ public class PaymentRefundItem {
     @Column(name = "order_item_id", nullable = false, updatable = false)
     private UUID orderItemId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "refund_amount", nullable = false, updatable = false)
-    private long refundAmount;
+    private Money refundAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -50,7 +54,7 @@ public class PaymentRefundItem {
             UUID refundItemId,
             UUID refundId,
             UUID orderItemId,
-            long refundAmount,
+            Money refundAmount,
             PaymentRefundItemStatus status,
             String failureReason,
             LocalDateTime createdAt,
@@ -59,7 +63,7 @@ public class PaymentRefundItem {
         this.refundItemId = Objects.requireNonNull(refundItemId);
         this.refundId = Objects.requireNonNull(refundId);
         this.orderItemId = Objects.requireNonNull(orderItemId);
-        this.refundAmount = validateNonNegativeAmount(refundAmount);
+        this.refundAmount = Objects.requireNonNull(refundAmount);
         this.status = Objects.requireNonNull(status);
         this.failureReason = failureReason;
         this.createdAt = Objects.requireNonNull(createdAt);
@@ -70,7 +74,7 @@ public class PaymentRefundItem {
             UUID refundItemId,
             UUID refundId,
             UUID orderItemId,
-            long refundAmount,
+            Money refundAmount,
             LocalDateTime requestedAt
     ) {
         LocalDateTime now = Objects.requireNonNull(requestedAt);
@@ -106,12 +110,4 @@ public class PaymentRefundItem {
         this.failureReason = Objects.requireNonNull(failureReason);
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
-
-    private static long validateNonNegativeAmount(long amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("환불 금액은 음수일 수 없습니다.");
-        }
-        return amount;
-    }
 }
-

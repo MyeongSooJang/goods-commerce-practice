@@ -3,14 +3,16 @@ package com.goods.payment.domain.entity;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.enumtype.OrderPaymentStatus;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -33,8 +35,9 @@ public class OrderPayment {
     @Column(name = "buyer_member_id", nullable = false, updatable = false)
     private UUID buyerMemberId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "total_amount", nullable = false, updatable = false)
-    private BigDecimal totalAmount;
+    private Money totalAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", nullable = false, length = 20)
@@ -57,7 +60,7 @@ public class OrderPayment {
             UUID orderPaymentId,
             UUID orderId,
             UUID buyerMemberId,
-            BigDecimal totalAmount,
+            Money totalAmount,
             OrderPaymentMethod paymentMethod,
             OrderPaymentStatus paymentStatus,
             LocalDateTime paidAt,
@@ -79,7 +82,7 @@ public class OrderPayment {
             UUID orderPaymentId,
             UUID orderId,
             UUID buyerMemberId,
-            BigDecimal totalAmount,
+            Money totalAmount,
             OrderPaymentMethod paymentMethod,
             LocalDateTime paidAt
     ) {
@@ -97,18 +100,17 @@ public class OrderPayment {
         );
     }
 
-    public void markRefundStatusByTotalRefundedAmount(long totalRefundedAmount, LocalDateTime updatedAt) {
-        BigDecimal validatedRefundedAmount = validateNonNegativeAmount(BigDecimal.valueOf(totalRefundedAmount));
-        if (validatedRefundedAmount.compareTo(totalAmount) > 0) {
+    public void markRefundStatusByTotalRefundedAmount(Money totalRefundedAmount, LocalDateTime updatedAt) {
+        if (!totalAmount.isEnough(totalRefundedAmount)) {
             throw new IllegalArgumentException("총 환불 금액이 총 결제 금액을 초과합니다.");
         }
 
-        if (validatedRefundedAmount.compareTo(BigDecimal.ZERO) == 0) {
+        if (!totalRefundedAmount.isPositive()) {
             this.paymentStatus = OrderPaymentStatus.SUCCEEDED;
-        } else if (validatedRefundedAmount.compareTo(totalAmount) < 0) {
-            this.paymentStatus = OrderPaymentStatus.PARTIAL_REFUNDED;
-        } else {
+        } else if (totalAmount.equals(totalRefundedAmount)) {
             this.paymentStatus = OrderPaymentStatus.REFUNDED;
+        } else {
+            this.paymentStatus = OrderPaymentStatus.PARTIAL_REFUNDED;
         }
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
@@ -122,18 +124,10 @@ public class OrderPayment {
         }
     }
 
-    private static BigDecimal validatePositiveAmount(BigDecimal amount) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) <= 0) {
+    private static Money validatePositiveAmount(Money amount) {
+        if (!Objects.requireNonNull(amount).isPositive()) {
             throw new IllegalArgumentException("총 결제 금액은 0보다 커야 합니다.");
         }
         return amount;
     }
-
-    private static BigDecimal validateNonNegativeAmount(BigDecimal amount) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("총 환불 금액은 음수일 수 없습니다.");
-        }
-        return amount;
-    }
 }
-

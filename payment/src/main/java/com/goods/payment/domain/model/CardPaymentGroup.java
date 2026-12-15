@@ -51,7 +51,7 @@ public class CardPaymentGroup {
                         buyerId,
                         orderId.toString(),
                         paymentKey,
-                        orderItem.lineAmount().longValueExact(),
+                        new Money(orderItem.lineAmount().longValueExact()),
                         requestedAt))
                 .toList();
         return new CardPaymentGroup(pendingTransactions);
@@ -65,12 +65,12 @@ public class CardPaymentGroup {
         }
     }
 
-    public void validateRetryOf(UUID buyerId, long amount) {
+    public void validateRetryOf(UUID buyerId, Money amount) {
         boolean sameBuyer = transactions.stream().allMatch(transaction -> transaction.isBuyer(buyerId));
         if (!sameBuyer) {
             throw new InvalidCardPaymentRequestException("이미 승인된 카드 결제의 구매자와 요청 구매자가 다릅니다.");
         }
-        if (findApprovedAmount() != amount) {
+        if (!findApprovedAmount().equals(amount)) {
             throw new InvalidCardPaymentRequestException("이미 승인된 카드 결제 금액과 요청 금액이 다릅니다.");
         }
     }
@@ -91,16 +91,16 @@ public class CardPaymentGroup {
         return transactions.get(0).getPgPaymentKey();
     }
 
-    public long findRequestedAmount() {
+    public Money findRequestedAmount() {
         return transactions.stream()
-                .mapToLong(CardTransaction::getRequestedAmount)
-                .sum();
+                .map(CardTransaction::getRequestedAmount)
+                .reduce(Money.ZERO, Money::plus);
     }
 
-    public long findApprovedAmount() {
+    public Money findApprovedAmount() {
         return transactions.stream()
-                .mapToLong(CardTransaction::findPaidAmount)
-                .sum();
+                .map(CardTransaction::findPaidAmount)
+                .reduce(Money.ZERO, Money::plus);
     }
 
     public LocalDateTime findApprovedAt() {

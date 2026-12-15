@@ -1,14 +1,16 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -32,8 +34,9 @@ public class OrderPaymentAllocation {
     @Column(name = "method", nullable = false, length = 20, updatable = false)
     private OrderPaymentMethod method;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "amount", nullable = false, updatable = false)
-    private BigDecimal amount;
+    private Money amount;
 
     @Column(name = "card_transaction_group_id", updatable = false)
     private UUID cardTransactionGroupId;
@@ -48,7 +51,7 @@ public class OrderPaymentAllocation {
             UUID allocationId,
             UUID orderPaymentId,
             OrderPaymentMethod method,
-            BigDecimal amount,
+            Money amount,
             UUID cardTransactionGroupId,
             UUID walletTransactionId,
             LocalDateTime createdAt
@@ -65,7 +68,7 @@ public class OrderPaymentAllocation {
     public static OrderPaymentAllocation walletAllocation(
             UUID allocationId,
             UUID orderPaymentId,
-            BigDecimal amount,
+            Money amount,
             UUID walletTransactionId,
             LocalDateTime createdAt
     ) {
@@ -83,7 +86,7 @@ public class OrderPaymentAllocation {
     public static OrderPaymentAllocation cardAllocation(
             UUID allocationId,
             UUID orderPaymentId,
-            BigDecimal amount,
+            Money amount,
             UUID cardTransactionGroupId,
             LocalDateTime createdAt
     ) {
@@ -98,8 +101,8 @@ public class OrderPaymentAllocation {
         );
     }
 
-    private static BigDecimal validatePositiveAmount(BigDecimal amount) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) <= 0) {
+    private static Money validatePositiveAmount(Money amount) {
+        if (!Objects.requireNonNull(amount).isPositive()) {
             throw new IllegalArgumentException("배분 금액은 0보다 커야 합니다.");
         }
         return amount;
