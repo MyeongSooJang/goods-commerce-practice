@@ -113,14 +113,13 @@ public class CardPaymentGroup {
             transaction.approve(
                     confirmation.paymentKey(),
                     transaction.getRequestedAmount(),
-                    0L,
                     confirmation.approvedAt());
         }
     }
 
     public void fail(String failureReason, LocalDateTime failedAt) {
         for (CardTransaction transaction : transactions) {
-            transaction.fail(null, Objects.requireNonNull(failureReason), failedAt);
+            transaction.fail(Objects.requireNonNull(failureReason), failedAt);
         }
     }
 
