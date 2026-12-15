@@ -97,19 +97,15 @@ public class AuctionDepositService {
     ) {
         Wallet previousBidderWallet = walletRepository.findByMemberIdForUpdate(previousAuctionDeposit.getBidderId())
                 .orElseThrow(WalletNotFoundException::new);
-        BigDecimal refundAmount = previousAuctionDeposit.getDepositAmount();
-        WalletTransaction refundWalletTransaction = previousBidderWallet.returnAuctionDeposit(
+        WalletTransaction refundWalletTransaction = previousAuctionDeposit.refundTo(
+                previousBidderWallet,
                 identifierGenerator.generateUuid(),
-                new Money(refundAmount.longValueExact()),
-                previousAuctionDeposit.getAuctionId(),
                 occurredAt
         );
         walletRepository.save(previousBidderWallet);
         walletTransactionRepository.save(refundWalletTransaction);
-
-        previousAuctionDeposit.refund(refundWalletTransaction.getId(), occurredAt);
         auctionDepositRepository.save(previousAuctionDeposit);
-        return refundAmount;
+        return previousAuctionDeposit.getDepositAmount();
     }
 
     private void validateCommand(AuctionDepositCommand command) {

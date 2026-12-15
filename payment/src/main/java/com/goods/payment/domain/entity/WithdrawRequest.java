@@ -136,6 +136,23 @@ public class WithdrawRequest {
                                    requestedAt);
     }
 
+    public WalletTransaction withdrawFrom(Wallet wallet,
+                                          UUID transactionId,
+                                          LocalDateTime withdrawnAt)
+    {
+        validateWallet(wallet);
+        return wallet.withdraw(transactionId, amount, withdrawRequestId, withdrawnAt);
+    }
+
+    public WalletTransaction refundTo(Wallet wallet,
+                                      UUID transactionId,
+                                      LocalDateTime refundedAt)
+    {
+        validateStatus(WithdrawStatus.FAILED);
+        validateWallet(wallet);
+        return wallet.refundWithdrawal(transactionId, amount, withdrawRequestId, refundedAt);
+    }
+
     public void complete(LocalDateTime processedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
         this.status = WithdrawStatus.COMPLETED;
@@ -150,6 +167,12 @@ public class WithdrawRequest {
         this.failureReason = failureReason;
         this.processedAt = Objects.requireNonNull(failedAt);
         this.updatedAt = failedAt;
+    }
+
+    private void validateWallet(Wallet wallet) {
+        if (!wallet.hasId(walletId)) {
+            throw new IllegalArgumentException("출금 요청의 지갑이 아닙니다.");
+        }
     }
 
     private void validateFailureReason(String failureReason) {
