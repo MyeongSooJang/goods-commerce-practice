@@ -32,6 +32,10 @@ public record TossPayment(
         return NEVER_APPROVED.contains(status);
     }
 
+    public boolean isUndetermined() {
+        return !isApproved() && !isNeverApproved();
+    }
+
     public TossPaymentConfirmation createConfirmation() {
         if (!isApproved()) {
             throw new IllegalStateException("승인 완료 상태가 아닌 토스 결제입니다. status=" + status);
