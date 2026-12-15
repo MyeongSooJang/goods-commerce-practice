@@ -71,20 +71,11 @@ public class CardTransaction {
     @Column(name = "reason", length = 255)
     private String reason;
 
-    @Column(name = "failure_reason", length = 255)
-    private String failureReason;
-
     @Column(name = "requested_at", nullable = false, updatable = false)
     private LocalDateTime requestedAt;
 
     @Column(name = "approved_at")
     private LocalDateTime approvedAt;
-
-    @Column(name = "failed_at")
-    private LocalDateTime failedAt;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
     private CardTransaction(
             UUID id,
@@ -101,11 +92,8 @@ public class CardTransaction {
             long requestedAmount,
             Long approvedAmount,
             String reason,
-            String failureReason,
             LocalDateTime requestedAt,
-            LocalDateTime approvedAt,
-            LocalDateTime failedAt,
-            LocalDateTime createdAt
+            LocalDateTime approvedAt
     ) {
         this.id = Objects.requireNonNull(id);
         this.transactionGroupId = Objects.requireNonNull(transactionGroupId);
@@ -121,14 +109,11 @@ public class CardTransaction {
         this.requestedAmount = requestedAmount;
         this.approvedAmount = approvedAmount;
         this.reason = reason;
-        this.failureReason = failureReason;
         this.requestedAt = Objects.requireNonNull(requestedAt);
         this.approvedAt = approvedAt;
-        this.failedAt = failedAt;
-        this.createdAt = Objects.requireNonNull(createdAt);
     }
 
-    public static CardTransaction pendingPayment(
+    public static CardTransaction create(
             UUID id,
             UUID transactionGroupId,
             UUID referenceId,
@@ -153,15 +138,12 @@ public class CardTransaction {
                 requestedAmount,
                 null,
                 null,
-                null,
                 requestedAt,
-                null,
-                null,
-                requestedAt
+                null
         );
     }
 
-    public static CardTransaction pendingCancel(
+    public static CardTransaction create(
             UUID id,
             UUID transactionGroupId,
             UUID relatedTransactionId,
@@ -189,11 +171,8 @@ public class CardTransaction {
                 cancelAmount,
                 null,
                 reason,
-                null,
                 requestedAt,
-                null,
-                null,
-                requestedAt
+                null
         );
     }
     public void approve(String pgPaymentKey, long approvedAmount, LocalDateTime approvedAt) {
@@ -201,15 +180,11 @@ public class CardTransaction {
         this.pgPaymentKey = Objects.requireNonNull(pgPaymentKey);
         this.approvedAmount = approvedAmount;
         this.approvedAt = Objects.requireNonNull(approvedAt);
-        this.failedAt = null;
-        this.failureReason = null;
         this.transactionStatus = CardTransactionStatus.SUCCESS;
     }
 
-    public void fail(String failureReason, LocalDateTime failedAt) {
+    public void fail() {
         validatePending();
-        this.failureReason = Objects.requireNonNull(failureReason);
-        this.failedAt = Objects.requireNonNull(failedAt);
         this.transactionStatus = CardTransactionStatus.FAILED;
     }
 
@@ -232,7 +207,7 @@ public class CardTransaction {
             String cancelReason,
             LocalDateTime canceledAt
     ) {
-        CardTransaction cancelTransaction = pendingCancel(
+        CardTransaction cancelTransaction = create(
                 cancelTransactionId,
                 cancelTransactionGroupId,
                 id,

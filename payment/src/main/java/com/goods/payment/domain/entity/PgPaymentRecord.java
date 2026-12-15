@@ -2,6 +2,7 @@ package com.goods.payment.domain.entity;
 
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.enumtype.PgCallType;
+import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,7 +25,7 @@ import org.hibernate.type.SqlTypes;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PgPaymentRecord {
 
-    private static final int CONFIRMED_HTTP_STATUS = 200;
+    private static final int SUCCESS_HTTP_STATUS = 200;
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -78,39 +79,40 @@ public class PgPaymentRecord {
         return new PgPaymentRecord(id, paymentKey, orderId, callType, httpStatus, responseBody, recordedAt);
     }
 
-    public static PgPaymentRecord createConfirmed(UUID id,
-                                                  TossPaymentConfirmation confirmation,
-                                                  LocalDateTime recordedAt)
+    public static PgPaymentRecord create(UUID id,
+                                         TossPaymentConfirmation confirmation,
+                                         LocalDateTime recordedAt)
     {
         return new PgPaymentRecord(
                 id,
                 confirmation.paymentKey(),
                 confirmation.orderId(),
                 PgCallType.CONFIRM,
-                CONFIRMED_HTTP_STATUS,
+                SUCCESS_HTTP_STATUS,
                 confirmation.rawResponse(),
                 recordedAt);
     }
 
-    public static PgPaymentRecord createLookedUp(UUID id,
-                                                 TossPaymentConfirmation confirmation,
-                                                 LocalDateTime recordedAt)
+    public static PgPaymentRecord create(UUID id,
+                                         String orderId,
+                                         TossPayment tossPayment,
+                                         LocalDateTime recordedAt)
     {
         return new PgPaymentRecord(
                 id,
-                confirmation.paymentKey(),
-                confirmation.orderId(),
+                tossPayment.paymentKey(),
+                orderId,
                 PgCallType.LOOKUP,
-                CONFIRMED_HTTP_STATUS,
-                confirmation.rawResponse(),
+                SUCCESS_HTTP_STATUS,
+                tossPayment.rawResponse(),
                 recordedAt);
     }
 
-    public static PgPaymentRecord createConfirmFailed(UUID id,
-                                                      String paymentKey,
-                                                      String orderId,
-                                                      PaymentGatewayException exception,
-                                                      LocalDateTime recordedAt)
+    public static PgPaymentRecord create(UUID id,
+                                         String paymentKey,
+                                         String orderId,
+                                         PaymentGatewayException exception,
+                                         LocalDateTime recordedAt)
     {
         return new PgPaymentRecord(
                 id,

@@ -87,23 +87,30 @@ public class CardPaymentConfirmService {
 
         List<CardTransaction> orderPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
         if (CardPaymentGroup.findApproved(orderPayments).isPresent()) {
-            failPayment(groupId, "같은 주문의 다른 카드 결제가 이미 승인되었습니다.");
+            log.warn("같은 주문의 다른 카드 결제가 이미 승인되어 대기 결제를 실패 처리합니다. transactionGroupId={}", groupId);
+            failPayment(groupId);
             return;
         }
 
         TossPayment tossPayment = tossPaymentGateway.findPayment(command.paymentKey());
-        if (tossPayment.isNeverApproved()) {
-            failPayment(groupId, "토스에서 승인되지 않은 결제입니다.");
-            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), "토스에서 승인되지 않은 결제입니다.");
+        if (!tossPayment.isApproved() && !tossPayment.isNeverApproved()) {
+            log.warn("토스 결제 상태가 확정되지 않아 다음 주기에 다시 확인합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
             return;
         }
-        if (!tossPayment.isApproved()) {
-            log.warn("토스 결제 상태가 확정되지 않아 다음 주기에 다시 확인합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
+        savePgRecord(PgPaymentRecord.create(
+                identifierGenerator.generateUuid(),
+                command.orderId().toString(),
+                tossPayment,
+                timeProvider.now()));
+
+        if (tossPayment.isNeverApproved()) {
+            log.warn("토스에서 승인되지 않은 결제라 실패 처리합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
+            failPayment(groupId);
+            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), "토스에서 승인되지 않은 결제입니다.");
             return;
         }
 
         TossPaymentConfirmation confirmation = tossPayment.createConfirmation();
-        savePgRecord(PgPaymentRecord.createLookedUp(identifierGenerator.generateUuid(), confirmation, timeProvider.now()));
         OrderPaymentValidationData validationData = validateOrderPayment(command);
         completePayment(command, groupId, validationData, confirmation);
         cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
@@ -146,7 +153,7 @@ public class CardPaymentConfirmService {
 
     private UUID savePendingPayment(CardPaymentConfirmCommand command, OrderPaymentValidationData validationData) {
         List<CardTransaction> previousPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
-        CardPaymentGroup group = CardPaymentGroup.startPayment(
+        CardPaymentGroup group = CardPaymentGroup.create(
                 identifierGenerator,
                 previousPayments,
                 command.buyerId(),
@@ -167,7 +174,7 @@ public class CardPaymentConfirmService {
                     command.amount());
         } catch (PaymentGatewayRejectedException exception) {
             saveRejectionRecord(command, exception);
-            failPayment(groupId, exception.getMessage());
+            failPayment(groupId);
             cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
             throw exception;
         } catch (PaymentGatewayException exception) {
@@ -178,7 +185,7 @@ public class CardPaymentConfirmService {
             log.error("토스 승인 결과를 알 수 없어 카드 결제를 대기 상태로 남깁니다. orderId={}", command.orderId(), exception);
             throw exception;
         }
-        savePgRecord(PgPaymentRecord.createConfirmed(identifierGenerator.generateUuid(), confirmation, timeProvider.now()));
+        savePgRecord(PgPaymentRecord.create(identifierGenerator.generateUuid(), confirmation, timeProvider.now()));
         return confirmation;
     }
 
@@ -186,7 +193,7 @@ public class CardPaymentConfirmService {
         if (!exception.hasResponse()) {
             return;
         }
-        savePgRecord(PgPaymentRecord.createConfirmFailed(
+        savePgRecord(PgPaymentRecord.create(
                 identifierGenerator.generateUuid(),
                 command.paymentKey(),
                 command.orderId().toString(),
@@ -202,10 +209,10 @@ public class CardPaymentConfirmService {
         }
     }
 
-    private void failPayment(UUID groupId, String failureReason) {
+    private void failPayment(UUID groupId) {
         transactionTemplate.executeWithoutResult(status -> {
             CardPaymentGroup group = new CardPaymentGroup(cardTransactionRepository.findByTransactionGroupId(groupId));
-            group.fail(resolveFailureReason(failureReason), timeProvider.now());
+            group.fail();
             cardTransactionRepository.saveAll(group.findTransactions());
         });
     }

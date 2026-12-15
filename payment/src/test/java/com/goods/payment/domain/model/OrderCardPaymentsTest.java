@@ -189,7 +189,7 @@ class OrderCardPaymentsTest {
     }
 
     private CardTransaction payment(UUID orderItemId, String paymentKey, long amount) {
-        CardTransaction payment = CardTransaction.pendingPayment(
+        CardTransaction payment = CardTransaction.create(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 orderItemId,

@@ -275,6 +275,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         // then
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("FAILED");
         assertThat(escrowsOf(orderId)).isEmpty();
+        assertThat(pgRecordStatusesOf(orderId)).containsExactly(200);
         verify(cardConfirmResultEventPublisher).publishConfirmFailed(eq(orderId), anyString());
     }
 
@@ -291,6 +292,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
 
         // then
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+        assertThat(pgRecordStatusesOf(orderId)).isEmpty();
         verify(cardConfirmResultEventPublisher, never()).publishConfirmFailed(any(), anyString());
         verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any());
     }
