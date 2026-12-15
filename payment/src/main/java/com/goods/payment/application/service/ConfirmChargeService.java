@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import java.math.BigDecimal;
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmResult;
@@ -65,7 +66,7 @@ public class ConfirmChargeService {
             throw new InvalidChargeRequestException("승인 금액이 충전 요청 금액과 일치하지 않습니다.");
         }
 
-        TossPaymentGateway.TossPaymentConfirmation confirmation;
+        TossPaymentConfirmation confirmation;
         try {
             confirmation = tossPaymentGateway.confirm(
                     command.paymentKey(),
@@ -129,7 +130,7 @@ public class ConfirmChargeService {
 
     private void validateConfirmation(
             ChargeConfirmCommand command,
-            TossPaymentGateway.TossPaymentConfirmation confirmation
+            TossPaymentConfirmation confirmation
     ) {
         if (!Objects.equals(confirmation.paymentKey(), command.paymentKey())) {
             throw new ChargeConfirmationMismatchException("Toss 승인 응답의 paymentKey가 충전 요청과 일치하지 않습니다.");
@@ -158,7 +159,7 @@ public class ConfirmChargeService {
         return failureReason;
     }
 
-    private String resolveTossBankCode(TossPaymentGateway.TossPaymentConfirmation confirmation) {
+    private String resolveTossBankCode(TossPaymentConfirmation confirmation) {
         if (!"계좌이체".equals(confirmation.method())) {
             return null;
         }

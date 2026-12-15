@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.enumtype.CardTransactionCancelScope;
 import com.goods.payment.domain.enumtype.CardTransactionReferenceType;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
@@ -25,7 +26,7 @@ public class CardTransaction {
 
     @Id
     @Column(name = "card_transaction_id", nullable = false, updatable = false)
-    private UUID cardTransactionId;
+    private UUID id;
 
     @Column(name = "transaction_group_id", nullable = false, updatable = false)
     private UUID transactionGroupId;
@@ -92,7 +93,7 @@ public class CardTransaction {
     private LocalDateTime createdAt;
 
     private CardTransaction(
-            UUID cardTransactionId,
+            UUID id,
             UUID transactionGroupId,
             UUID relatedTransactionId,
             UUID referenceId,
@@ -114,7 +115,7 @@ public class CardTransaction {
             LocalDateTime failedAt,
             LocalDateTime createdAt
     ) {
-        this.cardTransactionId = Objects.requireNonNull(cardTransactionId);
+        this.id = Objects.requireNonNull(id);
         this.transactionGroupId = Objects.requireNonNull(transactionGroupId);
         this.relatedTransactionId = relatedTransactionId;
         this.referenceId = Objects.requireNonNull(referenceId);
@@ -138,7 +139,7 @@ public class CardTransaction {
     }
 
     public static CardTransaction pendingPayment(
-            UUID cardTransactionId,
+            UUID id,
             UUID transactionGroupId,
             UUID referenceId,
             UUID buyerMemberId,
@@ -147,7 +148,7 @@ public class CardTransaction {
             LocalDateTime requestedAt
     ) {
         return new CardTransaction(
-                cardTransactionId,
+                id,
                 transactionGroupId,
                 null,
                 referenceId,
@@ -172,7 +173,7 @@ public class CardTransaction {
     }
 
     public static CardTransaction pendingCancel(
-            UUID cardTransactionId,
+            UUID id,
             UUID transactionGroupId,
             UUID relatedTransactionId,
             UUID referenceId,
@@ -185,7 +186,7 @@ public class CardTransaction {
             LocalDateTime requestedAt
     ) {
         return new CardTransaction(
-                cardTransactionId,
+                id,
                 transactionGroupId,
                 Objects.requireNonNull(relatedTransactionId),
                 referenceId,
@@ -226,6 +227,43 @@ public class CardTransaction {
         this.failureReason = Objects.requireNonNull(failureReason);
         this.failedAt = Objects.requireNonNull(failedAt);
         this.transactionStatus = CardTransactionStatus.FAILED;
+    }
+
+    public long findPaidAmount() {
+        if (approvedAmount == null || approvedAmount <= 0) {
+            throw new InvalidOrderPaymentRequestException("승인된 금액이 없는 카드 거래입니다. cardTransactionId=" + id);
+        }
+        return approvedAmount;
+    }
+
+    public boolean isBuyer(UUID memberId) {
+        return buyerMemberId.equals(memberId);
+    }
+
+    public CardTransaction createApprovedCancel(
+            UUID cancelTransactionId,
+            UUID cancelTransactionGroupId,
+            CardTransactionCancelScope cancelScope,
+            long cancelAmount,
+            long remainingAmount,
+            String cancelReason,
+            LocalDateTime canceledAt
+    ) {
+        CardTransaction cancelTransaction = pendingCancel(
+                cancelTransactionId,
+                cancelTransactionGroupId,
+                id,
+                referenceId,
+                buyerMemberId,
+                pgOrderId,
+                pgPaymentKey,
+                cancelScope,
+                cancelAmount,
+                cancelReason,
+                canceledAt
+        );
+        cancelTransaction.approve(Objects.requireNonNull(pgPaymentKey), cancelAmount, remainingAmount, canceledAt);
+        return cancelTransaction;
     }
 
     public boolean isPending() {

@@ -29,8 +29,8 @@ public class CardTransactionRepositoryImpl implements CardTransactionRepository 
     }
 
     @Override
-    public Optional<CardTransaction> findByCardTransactionId(UUID cardTransactionId) {
-        return cardTransactionJpaRepository.findById(cardTransactionId);
+    public Optional<CardTransaction> findById(UUID id) {
+        return cardTransactionJpaRepository.findById(id);
     }
 
     @Override

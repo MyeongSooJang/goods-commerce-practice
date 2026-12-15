@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -104,15 +105,16 @@ class ConfirmChargeServiceTest {
         void confirmCharge_success_updatesChargeAndWallet() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
             LocalDateTime approvedAt = now.plusMinutes(5);
-            TossPaymentGateway.TossPaymentConfirmation confirmation =
-                    new TossPaymentGateway.TossPaymentConfirmation(
+            TossPaymentConfirmation confirmation =
+                    new TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
                             10_000L,
                             approvedAt,
                             "계좌이체",
                             "92",
-                            null
+                            null,
+                            "{}"
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
@@ -141,15 +143,16 @@ class ConfirmChargeServiceTest {
         void confirmCharge_nonTransferMethod_doesNotStoreBankCode() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
             LocalDateTime approvedAt = now.plusMinutes(5);
-            TossPaymentGateway.TossPaymentConfirmation confirmation =
-                    new TossPaymentGateway.TossPaymentConfirmation(
+            TossPaymentConfirmation confirmation =
+                    new TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
                             10_000L,
                             approvedAt,
                             "카드",
                             null,
-                            "현대카드"
+                            "현대카드",
+                            "{}"
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
@@ -171,15 +174,16 @@ class ConfirmChargeServiceTest {
         void confirmCharge_transferWithoutBankCode_throwsException() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
             LocalDateTime approvedAt = now.plusMinutes(5);
-            TossPaymentGateway.TossPaymentConfirmation confirmation =
-                    new TossPaymentGateway.TossPaymentConfirmation(
+            TossPaymentConfirmation confirmation =
+                    new TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
                             10_000L,
                             approvedAt,
                             "계좌이체",
                             null,
-                            null
+                            null,
+                            "{}"
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));
@@ -281,15 +285,16 @@ class ConfirmChargeServiceTest {
         void confirmCharge_sameAmountDifferentScale_success() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, decimal("10000.00"));
             LocalDateTime approvedAt = now.plusMinutes(5);
-            TossPaymentGateway.TossPaymentConfirmation confirmation =
-                    new TossPaymentGateway.TossPaymentConfirmation(
+            TossPaymentConfirmation confirmation =
+                    new TossPaymentConfirmation(
                             "payKey-001",
                             pgOrderId,
                             10_000L,
                             approvedAt,
                             "계좌이체",
                             "92",
-                            null
+                            null,
+                            "{}"
                     );
 
             given(chargeRepository.findByChargeId(chargeId)).willReturn(Optional.of(pendingCharge));

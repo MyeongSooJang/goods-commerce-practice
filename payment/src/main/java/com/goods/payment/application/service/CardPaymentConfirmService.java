@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.CardPaymentConfirmResult;
 import com.goods.payment.application.dto.OrderPaymentValidationCommand;
@@ -64,7 +65,7 @@ public class CardPaymentConfirmService {
 
             cardTransactionRepository.saveAll(cardTransactions);
 
-            TossPaymentGateway.TossPaymentConfirmation confirmation = confirmWithToss(command, cardTransactions);
+            TossPaymentConfirmation confirmation = confirmWithToss(command, cardTransactions);
             validateConfirmation(command, confirmation);
 
             for (CardTransaction cardTransaction : cardTransactions) {
@@ -179,7 +180,7 @@ public class CardPaymentConfirmService {
 
     private void validateConfirmation(
             CardPaymentConfirmCommand command,
-            TossPaymentGateway.TossPaymentConfirmation confirmation
+            TossPaymentConfirmation confirmation
     ) {
         if (!Objects.equals(confirmation.orderId(), command.orderId().toString())) {
             throw new InvalidCardPaymentRequestException("승인된 주문 ID가 요청 주문 ID와 일치하지 않습니다.");
@@ -212,7 +213,7 @@ public class CardPaymentConfirmService {
         return failureReason;
     }
 
-    private TossPaymentGateway.TossPaymentConfirmation confirmWithToss(
+    private TossPaymentConfirmation confirmWithToss(
             CardPaymentConfirmCommand command,
             List<CardTransaction> cardTransactions
     ) {

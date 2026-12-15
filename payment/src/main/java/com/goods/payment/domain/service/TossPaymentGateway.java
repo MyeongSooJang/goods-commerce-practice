@@ -1,7 +1,6 @@
 package com.goods.payment.domain.service;
 
 import com.goods.payment.domain.model.TossPayment;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -19,28 +18,4 @@ public interface TossPaymentGateway {
     );
 
     TossPayment findPayment(String paymentKey);
-
-    /**
-     * 승인 API 응답에서 application이 사용하는 최소 필드만 담는 결과 타입이다.
-     */
-    record TossPaymentConfirmation(
-            String paymentKey,
-            String orderId,
-            long approvedAmount,
-            LocalDateTime approvedAt,
-            String method,
-            String transferBankCode,
-            String cardCompany
-    ) {
-    }
-
-    /**
-     * 취소 API 응답에서 application이 사용하는 최소 필드만 담는 결과 타입이다.
-     */
-    record TossPaymentCancellation(
-            String paymentKey,
-            long canceledAmount,
-            LocalDateTime canceledAt
-    ) {
-    }
 }
