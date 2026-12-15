@@ -34,8 +34,12 @@ public record PaymentRefundCommand(
         return totalAmount;
     }
 
+    public boolean isZeroRefund() {
+        return calculateTotalRefundAmount() == 0;
+    }
+
     public void validateReasonFor(PaymentRefundMethod method) {
-        if (calculateTotalRefundAmount() == 0) {
+        if (isZeroRefund()) {
             return;
         }
         if (method.requiresReason() && (reason == null || reason.isBlank())) {

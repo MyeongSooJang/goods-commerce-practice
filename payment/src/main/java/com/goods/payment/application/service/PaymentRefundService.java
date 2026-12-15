@@ -181,13 +181,13 @@ public class PaymentRefundService {
         PaymentRefundMethod paymentMethod = cardPayments.resolveRefundMethod(items);
         command.validateReasonFor(paymentMethod);
 
-        if (totalRefundAmount == 0) {
+        if (command.isZeroRefund()) {
             PaymentRefund refund = saveProcessingRefund(refundId, command, paymentMethod, totalRefundAmount, requestedAt);
             paymentRefundItemRepository.saveAll(items);
             return succeedRefund(refund, items, command.items(), completionFlow);
         }
 
-        boolean cardCancellationRequired = paymentMethod != PaymentRefundMethod.WALLET;
+        boolean cardCancellationRequired = paymentMethod.requiresCardCancellation();
         OrderEscrows orderEscrows;
         try {
             orderEscrows = findRefundableEscrows(command.orderId(), command.buyerMemberId(), items);

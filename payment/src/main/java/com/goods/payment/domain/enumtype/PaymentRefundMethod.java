@@ -5,6 +5,10 @@ public enum PaymentRefundMethod {
     CARD;
 
     public boolean requiresReason() {
+        return requiresCardCancellation();
+    }
+
+    public boolean requiresCardCancellation() {
         return this == CARD;
     }
 }
