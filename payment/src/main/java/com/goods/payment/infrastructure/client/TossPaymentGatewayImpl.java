@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Base64;
+import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -90,14 +91,18 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
      * Toss 취소 API를 호출하고 마지막 cancel 항목을 기준으로 환불 결과를 구성한다.
      * 승인과 동일하게 외부 통신 및 응답 오류는 PaymentGatewayException으로 감싼다.
      */
-    public TossPaymentCancellation cancel(String paymentKey, String cancelReason, BigDecimal cancelAmount) {
+    public TossPaymentCancellation cancel(
+            String paymentKey,
+            String cancelReason,
+            BigDecimal cancelAmount,
+            UUID refundId
+    ) {
         validateConfiguration();
 
         try {
             TossCancelResponse response = restClient.post()
                     .uri("/v1/payments/{paymentKey}/cancel", paymentKey)
-                    // 멱등성 키
-                    .header("Idempotency-Key", paymentKey + "-cancel")
+                    .header("Idempotency-Key", "cancel-" + refundId)
                     .body(new TossCancelRequest(cancelReason, toTossCancelAmount(cancelAmount))) // 일부 취소하지 않을 경우 cancelAmount을 null로 보낼 수 있다.
                     .retrieve()
                     .body(TossCancelResponse.class);

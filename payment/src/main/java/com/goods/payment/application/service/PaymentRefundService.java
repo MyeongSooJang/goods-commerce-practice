@@ -541,7 +541,8 @@ public class PaymentRefundService {
         TossPaymentGateway.TossPaymentCancellation cancellation = tossPaymentGateway.cancel(
                 paymentKey,
                 paymentRefund.getRefundReason(),
-                cancellationAmount
+                cancellationAmount,
+                paymentRefund.getRefundId()
         );
 
         validateCardCancellationAmount(cancellationAmount, cancellation.canceledAmount());

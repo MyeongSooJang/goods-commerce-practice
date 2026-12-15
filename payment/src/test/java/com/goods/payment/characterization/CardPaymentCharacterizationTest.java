@@ -79,7 +79,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         orderValidatesAs(orderId, buyerId, List.of(canceled, kept));
         tossApproves(orderId, 50_000);
         confirmCard(orderId, buyerId, 50_000);
-        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), any()))
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), any(), any()))
                 .willReturn(new TossPaymentCancellation(PAYMENT_KEY, BigDecimal.valueOf(22_000), FIXED_AT));
 
         // when
@@ -98,7 +98,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
                 .andExpect(status().isOk());
 
         // then
-        verify(tossPaymentGateway).cancel(eq(PAYMENT_KEY), anyString(), eq(BigDecimal.valueOf(22_000)));
+        verify(tossPaymentGateway).cancel(eq(PAYMENT_KEY), anyString(), eq(BigDecimal.valueOf(22_000)), any());
         assertThat(balanceOf(buyerId)).isEqualTo(0);
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
         assertThat(escrowAmount(orderId, kept.orderItemId())).isEqualTo(28_000);
