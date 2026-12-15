@@ -17,6 +17,8 @@ import org.springframework.stereotype.Repository;
  */
 public class EscrowRepositoryImpl implements EscrowRepository {
 
+    private static final List<EscrowStatus> PENDING_STATUSES = List.of(EscrowStatus.HELD, EscrowStatus.PROCESSING);
+
     private final EscrowJpaRepository escrowJpaRepository;
 
     public EscrowRepositoryImpl(EscrowJpaRepository escrowJpaRepository) {
@@ -60,11 +62,11 @@ public class EscrowRepositoryImpl implements EscrowRepository {
 
     @Override
     public Page<Escrow> findPendingBySellerMemberId(UUID sellerMemberId, Pageable pageable) {
-        return escrowJpaRepository.findBySellerMemberIdAndEscrowStatus(sellerMemberId, EscrowStatus.HELD, pageable);
+        return escrowJpaRepository.findBySellerMemberIdAndEscrowStatusIn(sellerMemberId, PENDING_STATUSES, pageable);
     }
 
     @Override
     public boolean existsPendingBySellerMemberId(UUID sellerMemberId) {
-        return escrowJpaRepository.existsBySellerMemberIdAndEscrowStatus(sellerMemberId, EscrowStatus.HELD);
+        return escrowJpaRepository.existsBySellerMemberIdAndEscrowStatusIn(sellerMemberId, PENDING_STATUSES);
     }
 }

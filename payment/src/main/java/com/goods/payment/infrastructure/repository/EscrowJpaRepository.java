@@ -2,6 +2,7 @@ package com.goods.payment.infrastructure.repository;
 
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.enumtype.EscrowStatus;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import jakarta.persistence.LockModeType;
@@ -25,7 +26,7 @@ public interface EscrowJpaRepository extends JpaRepository<Escrow, UUID> {
 
     List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds);
 
-    Page<Escrow> findBySellerMemberIdAndEscrowStatus(UUID sellerMemberId, EscrowStatus escrowStatus, Pageable pageable);
+    Page<Escrow> findBySellerMemberIdAndEscrowStatusIn(UUID sellerMemberId, Collection<EscrowStatus> escrowStatuses, Pageable pageable);
 
-    boolean existsBySellerMemberIdAndEscrowStatus(UUID sellerMemberId, EscrowStatus escrowStatus);
+    boolean existsBySellerMemberIdAndEscrowStatusIn(UUID sellerMemberId, Collection<EscrowStatus> escrowStatuses);
 }
