@@ -267,6 +267,10 @@ public class CardTransaction {
         return cancelTransaction;
     }
 
+    public boolean isApproved() {
+        return transactionStatus == CardTransactionStatus.SUCCESS;
+    }
+
     public boolean isPending() {
         return transactionStatus == CardTransactionStatus.PENDING;
     }

@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -171,6 +172,69 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(escrowsOf(orderId)).isEmpty();
         assertThat(pgRecordStatusesOf(orderId)).containsExactly(200);
         verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any());
+    }
+
+    @Test
+    void 이미_승인된_주문을_다시_보내면_토스를_다시_호출하지_않고_기존_결과를_돌려준다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        tossApproves(orderId, 50_000);
+        confirmCard(orderId, buyerId, 50_000);
+
+        // when
+        confirmCard(orderId, buyerId, 50_000);
+
+        // then
+        verify(tossPaymentGateway, times(1)).confirm(anyString(), anyString(), anyLong());
+        verify(cardConfirmResultEventPublisher, times(1)).publishConfirmSucceeded(orderId);
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("SUCCESS");
+    }
+
+    @Test
+    void 결과를_모르는_채_대기인_주문을_다시_보내면_충돌로_거절하고_토스를_호출하지_않는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        given(tossPaymentGateway.confirm(anyString(), anyString(), anyLong()))
+                .willThrow(new PaymentGatewayException("시간 초과"));
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cardConfirmBody(orderId, 50_000)));
+
+        // when, then
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cardConfirmBody(orderId, 50_000)))
+                .andExpect(status().isConflict());
+        verify(tossPaymentGateway, times(1)).confirm(anyString(), anyString(), anyLong());
+        verify(cardConfirmResultEventPublisher, never()).publishConfirmFailed(any(), anyString());
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
+    @Test
+    void 토스가_거절해_실패한_주문은_다시_승인을_시도할_수_있다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        given(tossPaymentGateway.confirm(anyString(), anyString(), anyLong()))
+                .willThrow(new PaymentGatewayRejectedException(
+                        "승인 거절", 400, "{\"code\":\"REJECT_CARD_COMPANY\"}", new RuntimeException()));
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cardConfirmBody(orderId, 50_000)));
+        doReturn(new TossPaymentConfirmation(
+                PAYMENT_KEY, orderId.toString(), 50_000, FIXED_AT, "카드", null, "신한", "{}"))
+                .when(tossPaymentGateway).confirm(anyString(), anyString(), anyLong());
+
+        // when
+        confirmCard(orderId, buyerId, 50_000);
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactlyInAnyOrder("FAILED", "SUCCESS");
     }
 
     @Test

@@ -39,6 +39,11 @@ public class CardTransactionRepositoryImpl implements CardTransactionRepository 
     }
 
     @Override
+    public List<CardTransaction> findPaymentsByPgOrderId(String pgOrderId) {
+        return cardTransactionJpaRepository.findByPgOrderIdAndTransactionType(pgOrderId, CardTransactionType.PAYMENT);
+    }
+
+    @Override
     public List<CardTransaction> findSuccessfulPaymentsByOrderItemIds(List<UUID> orderItemIds) {
         return cardTransactionJpaRepository.findSuccessfulPaymentsByOrderItemIds(
                 orderItemIds,

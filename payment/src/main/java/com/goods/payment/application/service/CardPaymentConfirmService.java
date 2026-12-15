@@ -6,6 +6,7 @@ import com.goods.payment.application.dto.OrderPaymentValidationCommand;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
+import com.goods.payment.domain.entity.CardTransaction;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.PgPaymentRecord;
@@ -27,6 +28,7 @@ import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -53,7 +55,15 @@ public class CardPaymentConfirmService {
     private final TransactionTemplate transactionTemplate;
 
     public CardPaymentConfirmResult confirmCardPayment(CardPaymentConfirmCommand command) {
-        OrderPaymentValidationData validationData = validateRequest(command);
+        validateCommandOrPublishFailure(command);
+
+        List<CardTransaction> previousPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
+        Optional<CardPaymentGroup> approvedGroup = CardPaymentGroup.findApproved(previousPayments);
+        if (approvedGroup.isPresent()) {
+            return createRetryResult(command, approvedGroup.get());
+        }
+
+        OrderPaymentValidationData validationData = validateOrderPaymentOrPublishFailure(command);
 
         UUID groupId = transactionTemplate.execute(status -> savePendingPayment(command, validationData));
         TossPaymentConfirmation confirmation = confirmWithToss(command, groupId);
@@ -63,21 +73,46 @@ public class CardPaymentConfirmService {
         return result;
     }
 
-    private OrderPaymentValidationData validateRequest(CardPaymentConfirmCommand command) {
+    private void validateCommandOrPublishFailure(CardPaymentConfirmCommand command) {
         try {
             validateCommand(command);
-            return validateOrderPayment(command);
         } catch (RuntimeException exception) {
-            if (command != null && command.orderId() != null) {
-                cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
-            }
+            publishRequestFailed(command, exception);
             throw exception;
         }
     }
 
+    private OrderPaymentValidationData validateOrderPaymentOrPublishFailure(CardPaymentConfirmCommand command) {
+        try {
+            return validateOrderPayment(command);
+        } catch (RuntimeException exception) {
+            publishRequestFailed(command, exception);
+            throw exception;
+        }
+    }
+
+    private void publishRequestFailed(CardPaymentConfirmCommand command, RuntimeException exception) {
+        if (command != null && command.orderId() != null) {
+            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
+        }
+    }
+
+    private CardPaymentConfirmResult createRetryResult(CardPaymentConfirmCommand command, CardPaymentGroup approvedGroup) {
+        approvedGroup.validateRetryOf(command.buyerId(), command.amount());
+        return new CardPaymentConfirmResult(
+                approvedGroup.findGroupId(),
+                command.orderId(),
+                command.buyerId(),
+                approvedGroup.findApprovedAmount(),
+                CardTransactionStatus.SUCCESS,
+                approvedGroup.findApprovedAt());
+    }
+
     private UUID savePendingPayment(CardPaymentConfirmCommand command, OrderPaymentValidationData validationData) {
+        List<CardTransaction> previousPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
         CardPaymentGroup group = CardPaymentGroup.startPayment(
                 identifierGenerator,
+                previousPayments,
                 command.buyerId(),
                 command.orderId(),
                 command.paymentKey(),
