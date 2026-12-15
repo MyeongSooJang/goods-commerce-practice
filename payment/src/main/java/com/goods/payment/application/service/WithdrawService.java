@@ -48,10 +48,9 @@ public class WithdrawService {
                                                                  protectBankAccount(bankAccount),
                                                                  now);
 
-        WalletTransaction walletTransaction = wallet.withdraw(identifierGenerator.generateUuid(),
-                                                              withdrawRequest.getAmount(),
-                                                              withdrawRequest.getWithdrawRequestId(),
-                                                              now);
+        WalletTransaction walletTransaction = withdrawRequest.withdrawFrom(wallet,
+                                                                           identifierGenerator.generateUuid(),
+                                                                           now);
 
         saveWithdrawal(wallet, walletTransaction, withdrawRequest);
         return toWithdrawResult(withdrawRequest, wallet);
@@ -78,10 +77,9 @@ public class WithdrawService {
 
         withdrawRequest.fail(failureReason, now);
         Wallet wallet = findWalletForUpdate(withdrawRequest.getMemberId());
-        WalletTransaction refundTransaction = wallet.refundWithdrawal(identifierGenerator.generateUuid(),
-                                                                      withdrawRequest.getAmount(),
-                                                                      withdrawRequest.getWithdrawRequestId(),
-                                                                      now);
+        WalletTransaction refundTransaction = withdrawRequest.refundTo(wallet,
+                                                                       identifierGenerator.generateUuid(),
+                                                                       now);
 
         withdrawRequestRepository.save(withdrawRequest);
         walletRepository.save(wallet);

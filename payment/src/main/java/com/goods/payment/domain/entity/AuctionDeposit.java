@@ -1,6 +1,7 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.AuctionDepositStatus;
+import com.goods.payment.domain.model.Money;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -101,10 +102,24 @@ public class AuctionDeposit {
         );
     }
 
-    public void refund(UUID refundWalletTransactionId, LocalDateTime updatedAt) {
-        if (this.status != AuctionDepositStatus.HELD) {
-            throw new IllegalStateException("현재 HOLD 상태의 경매 예치금만 환불할 수 있습니다.");
+    public WalletTransaction refundTo(Wallet wallet,
+                                      UUID refundTransactionId,
+                                      LocalDateTime refundedAt)
+    {
+        validateHeld();
+        if (!wallet.isOwnedBy(bidderId)) {
+            throw new IllegalArgumentException("예치금을 건 입찰자의 지갑이 아닙니다.");
         }
+        WalletTransaction refundTransaction = wallet.returnAuctionDeposit(refundTransactionId,
+                                                                          new Money(depositAmount.longValueExact()),
+                                                                          auctionId,
+                                                                          refundedAt);
+        refund(refundTransaction.getId(), refundedAt);
+        return refundTransaction;
+    }
+
+    public void refund(UUID refundWalletTransactionId, LocalDateTime updatedAt) {
+        validateHeld();
         this.status = AuctionDepositStatus.REFUNDED;
         this.refundWalletTransactionId = Objects.requireNonNull(refundWalletTransactionId);
         this.updatedAt = Objects.requireNonNull(updatedAt);
@@ -112,6 +127,12 @@ public class AuctionDeposit {
 
     public boolean isHeld() {
         return this.status == AuctionDepositStatus.HELD;
+    }
+
+    private void validateHeld() {
+        if (!isHeld()) {
+            throw new IllegalStateException("현재 HOLD 상태의 경매 예치금만 환불할 수 있습니다.");
+        }
     }
 
     private static BigDecimal validatePositiveAmount(BigDecimal amount) {

@@ -90,7 +90,7 @@ public class PaymentRefundService {
         }
 
         PaymentRefundResult started = transactionTemplate.execute(status -> startRefund(command, completionFlow));
-        if (started.refundStatus() == PaymentRefundStatus.PROCESSING) {
+        if (started.isProcessing()) {
             return cancelCardAndCompleteRefund(started.refundId(), completionFlow);
         }
         return finishAfterCommit(started, completionFlow, command.items());
@@ -104,14 +104,12 @@ public class PaymentRefundService {
 
         List<PaymentRefundItem> items = paymentRefundItemRepository.findAllByRefundId(refundId);
         OrderCardPayments cardPayments = findOrderCardPayments(refund.getOrderId());
-        long cardRefundAmount = cardPayments.sumCardRefundAmount(items).amount();
 
         TossPayment tossPayment = tossPaymentGateway.findPayment(cardPayments.findPaymentKey());
-        long unrecordedCanceledAmount = tossPayment.findCanceledAmount() - cardPayments.sumCanceledAmount().amount();
-        if (cardRefundAmount > 0 && unrecordedCanceledAmount >= cardRefundAmount) {
+        if (cardPayments.isCanceledAtPgButUnrecorded(items, tossPayment)) {
             return transactionTemplate.execute(status -> completeCardRefund(
                     refundId,
-                    cardRefundAmount,
+                    cardPayments.sumCardRefundAmount(items).amount(),
                     tossPayment.findLastCanceledAt(),
                     CompletionFlow.RECOVERY
             ));
@@ -183,13 +181,13 @@ public class PaymentRefundService {
         PaymentRefundMethod paymentMethod = cardPayments.resolveRefundMethod(items);
         command.validateReasonFor(paymentMethod);
 
-        if (totalRefundAmount == 0) {
+        if (command.isZeroRefund()) {
             PaymentRefund refund = saveProcessingRefund(refundId, command, paymentMethod, totalRefundAmount, requestedAt);
             paymentRefundItemRepository.saveAll(items);
             return succeedRefund(refund, items, command.items(), completionFlow);
         }
 
-        boolean cardCancellationRequired = paymentMethod != PaymentRefundMethod.WALLET;
+        boolean cardCancellationRequired = paymentMethod.requiresCardCancellation();
         OrderEscrows orderEscrows;
         try {
             orderEscrows = findRefundableEscrows(command.orderId(), command.buyerMemberId(), items);
@@ -225,9 +223,7 @@ public class PaymentRefundService {
     ) {
         PaymentRefund refund = findRefund(refundId);
         escrowRepository.lockAllByOrderId(refund.getOrderId());
-        if (!refund.isProcessing()) {
-            throw new IllegalStateException("이미 처리가 끝난 환불입니다. refundId=" + refundId);
-        }
+        refund.validateProcessing();
 
         List<PaymentRefundItem> items = paymentRefundItemRepository.findAllByRefundId(refundId);
         List<PaymentRefundItemCommand> itemCommands = createRefundItemCommands(items);
@@ -317,7 +313,7 @@ public class PaymentRefundService {
             CompletionFlow completionFlow,
             List<PaymentRefundItemCommand> itemCommands
     ) {
-        if (completionFlow.notifiesOrderByApi() && result.refundStatus() == PaymentRefundStatus.SUCCEEDED) {
+        if (completionFlow.notifiesOrderByApi() && result.isSucceeded()) {
             notifyOrderCancellationCompletedByApi(result.orderId(), itemCommands);
         }
         return result;

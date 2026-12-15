@@ -91,7 +91,7 @@ public class CardPaymentConfirmService {
         }
 
         TossPayment tossPayment = tossPaymentGateway.findPayment(command.paymentKey());
-        if (!tossPayment.isApproved() && !tossPayment.isNeverApproved()) {
+        if (tossPayment.isUndetermined()) {
             log.warn("토스 결제 상태가 확정되지 않아 다음 주기에 다시 확인합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
             return;
         }
@@ -233,7 +233,7 @@ public class CardPaymentConfirmService {
                 identifierGenerator,
                 confirmation.approvedAt());
         escrowRepository.saveAll(heldEscrows.findEscrows());
-        saveOrderPaymentRecords(command, groupId, confirmation.approvedAt());
+        saveOrderPaymentRecords(command, group, confirmation.approvedAt());
 
         return new CardPaymentConfirmResult(
                 groupId,
@@ -264,13 +264,14 @@ public class CardPaymentConfirmService {
 
     private void saveOrderPaymentRecords(
             CardPaymentConfirmCommand command,
-            UUID cardTransactionGroupId,
+            CardPaymentGroup group,
             LocalDateTime paidAt) {
+        Money paidAmount = group.findApprovedAmount();
         OrderPayment orderPayment = OrderPayment.createSucceeded(
                 identifierGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerId(),
-                new Money(command.amount()),
+                paidAmount,
                 OrderPaymentMethod.CARD,
                 paidAt);
         OrderPayment savedOrderPayment = orderPaymentRepository.save(orderPayment);
@@ -278,8 +279,8 @@ public class CardPaymentConfirmService {
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
                 identifierGenerator.generateUuid(),
                 savedOrderPayment.getOrderPaymentId(),
-                new Money(command.amount()),
-                cardTransactionGroupId,
+                paidAmount,
+                group.findGroupId(),
                 paidAt);
         orderPaymentAllocationRepository.saveAll(List.of(cardAllocation));
     }

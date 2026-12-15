@@ -16,4 +16,12 @@ public record PaymentRefundResult(
         List<PaymentRefundItemResult> itemResults,
         LocalDateTime processedAt
 ) {
+
+    public boolean isProcessing() {
+        return refundStatus == PaymentRefundStatus.PROCESSING;
+    }
+
+    public boolean isSucceeded() {
+        return refundStatus == PaymentRefundStatus.SUCCEEDED;
+    }
 }

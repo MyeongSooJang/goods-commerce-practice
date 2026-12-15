@@ -168,6 +168,12 @@ public class PaymentRefund {
         return refundStatus == PaymentRefundStatus.PROCESSING;
     }
 
+    public void validateProcessing() {
+        if (!isProcessing()) {
+            throw new IllegalStateException("이미 처리가 끝난 환불입니다. refundId=" + refundId);
+        }
+    }
+
     public void markSucceeded(LocalDateTime completedAt, LocalDateTime updatedAt) {
         if (refundStatus != PaymentRefundStatus.REQUESTED && refundStatus != PaymentRefundStatus.PROCESSING) {
             throw new IllegalStateException("요청 또는 처리 중 상태의 환불만 성공으로 변경할 수 있습니다.");

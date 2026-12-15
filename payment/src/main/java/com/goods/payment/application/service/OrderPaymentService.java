@@ -11,7 +11,7 @@ import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.OrderEscrows;
-import com.goods.payment.domain.service.OrderPaymentValidationItemData;
+import com.goods.payment.domain.model.OrderPaymentLines;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -122,34 +122,7 @@ public class OrderPaymentService {
         if (command.buyerMemberId() == null) {
             throw new InvalidOrderPaymentRequestException("구매자 회원 ID는 필수입니다.");
         }
-        if (command.orderAmount() == null || command.orderAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
-            throw new InvalidOrderPaymentRequestException("주문 금액은 0보다 커야 합니다.");
-        }
-        if (command.paymentLines() == null || command.paymentLines().isEmpty()) {
-            throw new InvalidOrderPaymentRequestException("결제 라인은 비어 있을 수 없습니다.");
-        }
-
-        java.math.BigDecimal totalLineAmount = java.math.BigDecimal.ZERO;
-        for (OrderPaymentValidationItemData paymentLine : command.paymentLines()) {
-            if (paymentLine == null) {
-                throw new InvalidOrderPaymentRequestException("결제 라인에 비어 있는 항목이 포함될 수 없습니다.");
-            }
-            if (paymentLine.orderItemId() == null) {
-                throw new InvalidOrderPaymentRequestException("주문 항목 ID는 필수입니다.");
-            }
-            if (paymentLine.sellerId() == null) {
-                throw new InvalidOrderPaymentRequestException("판매자 회원 ID는 필수입니다.");
-            }
-            if (paymentLine.lineAmount() == null || paymentLine.lineAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
-                throw new InvalidOrderPaymentRequestException("주문 항목 금액은 0보다 커야 합니다.");
-            }
-            totalLineAmount = totalLineAmount.add(paymentLine.lineAmount());
-        }
-
-        // order 이벤트 총액과 orderItem별 집계 총액이 다르면 escrow 분해 기준이 깨진다.
-        if (totalLineAmount.compareTo(command.orderAmount()) != 0) {
-            throw new InvalidOrderPaymentRequestException("주문 항목 금액 합계와 주문 금액이 일치해야 합니다.");
-        }
+        new OrderPaymentLines(command.paymentLines()).validatePayableAmount(command.orderAmount());
     }
 
     private void saveOrderPaymentRecords(

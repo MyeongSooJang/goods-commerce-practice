@@ -1,5 +1,6 @@
 package com.goods.payment.application.dto;
 
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -32,4 +33,13 @@ public record OrderPaymentApiCommand(
         @NotEmpty(message = "주문 라인은 비어 있을 수 없습니다.")
         List<@Valid OrderPaymentApiLineCommand> orderLines
 ) {
+
+    public List<OrderPaymentValidationItemData> createPaymentLines() {
+        if (orderLines == null) {
+            return null;
+        }
+        return orderLines.stream()
+                .map(orderLine -> orderLine == null ? null : orderLine.createPaymentLine())
+                .toList();
+    }
 }

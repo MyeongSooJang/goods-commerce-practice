@@ -2,6 +2,7 @@ package com.goods.payment.infrastructure.messaging.kafka;
 
 import com.goods.common.event.contract.EventEnvelope;
 import com.goods.payment.application.dto.OrderPaymentFailureCode;
+import com.goods.payment.application.dto.SettlementPayoutCommand;
 import com.goods.payment.application.event.OutboxEventPendingTrigger;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.domain.entity.Escrow;
@@ -15,6 +16,9 @@ import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentRes
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentResultStatus;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderRefundResultMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderRefundResultStatus;
+import com.goods.payment.infrastructure.messaging.kafka.contract.PayoutFailureReason;
+import com.goods.payment.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
+import com.goods.payment.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultStatus;
 import com.goods.payment.infrastructure.messaging.kafka.contract.SettlementCandidateCreatedMessage;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -50,6 +54,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final IdentifierGenerator identifierGenerator;
+    private final SellerSettlementPayoutResultOutboxEventSaver payoutResultOutboxEventSaver;
 
     @Override
     @Transactional
@@ -153,6 +158,39 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
                         )
                 )
         );
+    }
+
+    @Override
+    @Transactional
+    public void announceSettlementPayoutSucceeded(SettlementPayoutCommand command, LocalDateTime processedAt) {
+        savePayoutResult(command, SellerSettlementPayoutResultStatus.SUCCESS, null, processedAt);
+    }
+
+    @Override
+    @Transactional
+    public void announceSettlementPayoutWalletNotFound(SettlementPayoutCommand command, LocalDateTime processedAt) {
+        savePayoutResult(command,
+                         SellerSettlementPayoutResultStatus.FAILED,
+                         PayoutFailureReason.WALLET_NOT_FOUND,
+                         processedAt);
+    }
+
+    private void savePayoutResult(
+            SettlementPayoutCommand command,
+            SellerSettlementPayoutResultStatus status,
+            PayoutFailureReason failureReason,
+            LocalDateTime processedAt
+    ) {
+        payoutResultOutboxEventSaver.save(new SellerSettlementPayoutResultMessage(
+                identifierGenerator.generateUuid(),
+                command.requestEventId(),
+                command.settlementId(),
+                command.sellerMemberId(),
+                BigDecimal.valueOf(command.payoutAmount()),
+                status,
+                failureReason,
+                processedAt
+        ));
     }
 
     private void saveOrderPaymentResult(OrderPaymentResultMessage event) {

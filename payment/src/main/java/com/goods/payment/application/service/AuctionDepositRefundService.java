@@ -4,13 +4,11 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
-import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -48,20 +46,16 @@ public class AuctionDepositRefundService {
         Wallet wallet = walletRepository.findByMemberIdForUpdate(deposit.getBidderId())
                 .orElseThrow(WalletNotFoundException::new);
 
-        BigDecimal refundAmount = deposit.getDepositAmount();
-        WalletTransaction refundTransaction = wallet.returnAuctionDeposit(
+        WalletTransaction refundTransaction = deposit.refundTo(
+                wallet,
                 identifierGenerator.generateUuid(),
-                new Money(refundAmount.longValueExact()),
-                deposit.getAuctionId(),
                 now
         );
         walletRepository.save(wallet);
         walletTransactionRepository.save(refundTransaction);
-
-        deposit.refund(refundTransaction.getId(), now);
         auctionDepositRepository.save(deposit);
 
         log.info("낙관락 실패 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",
-                bidId, deposit.getAuctionId(), deposit.getBidderId(), refundAmount);
+                bidId, deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount());
     }
 }
