@@ -1,7 +1,6 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.OrderPaymentApiCommand;
-import com.goods.payment.application.dto.OrderPaymentApiLineCommand;
 import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.application.dto.OrderPaymentCommand;
 import com.goods.payment.application.dto.OrderPaymentFailureCode;
@@ -9,13 +8,9 @@ import com.goods.payment.application.dto.OrderPaymentResult;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
-import com.goods.payment.domain.service.OrderPaymentValidationItemData;
+import com.goods.payment.domain.model.OrderPaymentLines;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import java.math.BigDecimal;
-import java.util.List;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -40,7 +35,7 @@ public class OrderPaymentApiService {
                     request.orderId(),
                     request.buyerId(),
                     toAmount(request.totalPrice()),
-                    toPaymentLines(request.orderLines())
+                    request.createPaymentLines()
             ));
             return successResponse(request, result);
         } catch (WalletNotFoundException e) {
@@ -98,51 +93,7 @@ public class OrderPaymentApiService {
         if (request.buyerId() == null) {
             throw new InvalidOrderPaymentRequestException("구매자 ID는 필수입니다.");
         }
-        if (request.totalPrice() == null || request.totalPrice().signum() <= 0) {
-            throw new InvalidOrderPaymentRequestException("총 결제 금액은 0보다 커야 합니다.");
-        }
-        if (request.orderLines() == null || request.orderLines().isEmpty()) {
-            throw new InvalidOrderPaymentRequestException("orderLines must not be empty.");
-        }
-
-        BigDecimal lineTotalAmount = BigDecimal.ZERO;
-        Set<UUID> seenOrderItemIds = new HashSet<>();
-        for (OrderPaymentApiLineCommand orderLine : request.orderLines()) {
-            if (orderLine == null) {
-                throw new InvalidOrderPaymentRequestException("orderLines must not contain null.");
-            }
-            if (orderLine.orderItemId() == null) {
-            throw new InvalidOrderPaymentRequestException("주문 항목 ID는 필수입니다.");
-            }
-            if (!seenOrderItemIds.add(orderLine.orderItemId())) {
-            throw new InvalidOrderPaymentRequestException("주문 라인의 주문 항목 ID는 중복될 수 없습니다.");
-            }
-            if (orderLine.sellerId() == null) {
-            throw new InvalidOrderPaymentRequestException("판매자 ID는 필수입니다.");
-            }
-            if (orderLine.quantity() == null || orderLine.quantity() <= 0) {
-            throw new InvalidOrderPaymentRequestException("수량은 0보다 커야 합니다.");
-            }
-            if (orderLine.lineTotalPrice() == null || orderLine.lineTotalPrice().signum() <= 0) {
-            throw new InvalidOrderPaymentRequestException("주문 항목 총액은 0보다 커야 합니다.");
-            }
-            lineTotalAmount = lineTotalAmount.add(orderLine.lineTotalPrice());
-        }
-
-        if (lineTotalAmount.compareTo(request.totalPrice()) != 0) {
-            throw new InvalidOrderPaymentRequestException("lineTotalPrice total must equal totalPrice.");
-        }
-    }
-
-    // orderLines를 orderItem 단위 결제 입력으로 정규화한다.
-    private List<OrderPaymentValidationItemData> toPaymentLines(List<OrderPaymentApiLineCommand> orderLines) {
-        return orderLines.stream()
-                .map(line -> new OrderPaymentValidationItemData(
-                        line.orderItemId(),
-                        line.sellerId(),
-                        line.lineTotalPrice()
-                ))
-                .toList();
+        new OrderPaymentLines(request.createPaymentLines()).validatePayableAmount(request.totalPrice());
     }
 
     // BigDecimal을 결제 금액으로 그대로 반환한다.

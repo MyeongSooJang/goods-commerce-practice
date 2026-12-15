@@ -1,5 +1,7 @@
 package com.goods.payment.application.dto;
 
+import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
+import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.math.BigDecimal;
@@ -28,4 +30,11 @@ public record OrderPaymentApiLineCommand(
         @Positive(message = "주문 항목 총액은 0보다 커야 합니다.")
         BigDecimal lineTotalPrice
 ) {
+
+    public OrderPaymentValidationItemData createPaymentLine() {
+        if (quantity == null || quantity <= 0) {
+            throw new InvalidOrderPaymentRequestException("수량은 0보다 커야 합니다.");
+        }
+        return new OrderPaymentValidationItemData(orderItemId, sellerId, lineTotalPrice);
+    }
 }
