@@ -90,7 +90,7 @@ public class PaymentRefundService {
         }
 
         PaymentRefundResult started = transactionTemplate.execute(status -> startRefund(command, completionFlow));
-        if (started.refundStatus() == PaymentRefundStatus.PROCESSING) {
+        if (started.isProcessing()) {
             return cancelCardAndCompleteRefund(started.refundId(), completionFlow);
         }
         return finishAfterCommit(started, completionFlow, command.items());
@@ -223,9 +223,7 @@ public class PaymentRefundService {
     ) {
         PaymentRefund refund = findRefund(refundId);
         escrowRepository.lockAllByOrderId(refund.getOrderId());
-        if (!refund.isProcessing()) {
-            throw new IllegalStateException("이미 처리가 끝난 환불입니다. refundId=" + refundId);
-        }
+        refund.validateProcessing();
 
         List<PaymentRefundItem> items = paymentRefundItemRepository.findAllByRefundId(refundId);
         List<PaymentRefundItemCommand> itemCommands = createRefundItemCommands(items);
@@ -315,7 +313,7 @@ public class PaymentRefundService {
             CompletionFlow completionFlow,
             List<PaymentRefundItemCommand> itemCommands
     ) {
-        if (completionFlow.notifiesOrderByApi() && result.refundStatus() == PaymentRefundStatus.SUCCEEDED) {
+        if (completionFlow.notifiesOrderByApi() && result.isSucceeded()) {
             notifyOrderCancellationCompletedByApi(result.orderId(), itemCommands);
         }
         return result;
