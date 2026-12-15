@@ -4,6 +4,7 @@ import com.goods.payment.domain.entity.CardTransaction;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.enumtype.CardTransactionType;
 import com.goods.payment.domain.repository.CardTransactionRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,6 +42,15 @@ public class CardTransactionRepositoryImpl implements CardTransactionRepository 
     @Override
     public List<CardTransaction> findPaymentsByPgOrderId(String pgOrderId) {
         return cardTransactionJpaRepository.findByPgOrderIdAndTransactionType(pgOrderId, CardTransactionType.PAYMENT);
+    }
+
+    @Override
+    public List<UUID> findPendingPaymentGroupIdsRequestedBefore(LocalDateTime requestedBefore) {
+        return cardTransactionJpaRepository.findGroupIdsByTypeAndStatusRequestedBefore(
+                CardTransactionType.PAYMENT,
+                CardTransactionStatus.PENDING,
+                requestedBefore
+        );
     }
 
     @Override

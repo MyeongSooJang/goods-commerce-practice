@@ -132,7 +132,6 @@ class OrderCardPaymentsTest {
         assertThat(cancelTransaction.getTransactionGroupId()).isEqualTo(groupId);
         assertThat(cancelTransaction.getTransactionStatus()).isEqualTo(CardTransactionStatus.SUCCESS);
         assertThat(cancelTransaction.getApprovedAmount()).isEqualTo(5_000);
-        assertThat(cancelTransaction.getRemainingAmount()).isEqualTo(10_000);
         assertThat(cancelTransaction.getCancelScope()).isEqualTo(CardTransactionCancelScope.PARTIAL);
     }
 
@@ -151,7 +150,6 @@ class OrderCardPaymentsTest {
         );
 
         assertThat(cancelTransactions.get(0).getCancelScope()).isEqualTo(CardTransactionCancelScope.FULL);
-        assertThat(cancelTransactions.get(0).getRemainingAmount()).isZero();
     }
 
     @Test
@@ -191,7 +189,7 @@ class OrderCardPaymentsTest {
     }
 
     private CardTransaction payment(UUID orderItemId, String paymentKey, long amount) {
-        CardTransaction payment = CardTransaction.pendingPayment(
+        CardTransaction payment = CardTransaction.create(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 orderItemId,
@@ -201,7 +199,7 @@ class OrderCardPaymentsTest {
                 amount,
                 NOW
         );
-        payment.approve(paymentKey, amount, amount, NOW);
+        payment.approve(paymentKey, amount, NOW);
         return payment;
     }
 
@@ -211,7 +209,6 @@ class OrderCardPaymentsTest {
                 UUID.randomUUID(),
                 CardTransactionCancelScope.PARTIAL,
                 amount,
-                0,
                 "단순 변심",
                 NOW
         );

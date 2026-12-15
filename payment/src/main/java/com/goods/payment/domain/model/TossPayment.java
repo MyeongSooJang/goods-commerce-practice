@@ -1,16 +1,51 @@
 package com.goods.payment.domain.model;
 
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 public record TossPayment(
         String paymentKey,
-        List<TossPaymentCancel> cancels
+        String status,
+        String orderId,
+        long totalAmount,
+        LocalDateTime approvedAt,
+        String method,
+        List<TossPaymentCancel> cancels,
+        String rawResponse
 ) {
+
+    private static final String DONE = "DONE";
+    private static final Set<String> NEVER_APPROVED = Set.of("ABORTED", "EXPIRED");
 
     public TossPayment {
         cancels = cancels == null ? List.of() : List.copyOf(cancels);
+    }
+
+    public boolean isApproved() {
+        return DONE.equals(status);
+    }
+
+    public boolean isNeverApproved() {
+        return NEVER_APPROVED.contains(status);
+    }
+
+    public TossPaymentConfirmation createConfirmation() {
+        if (!isApproved()) {
+            throw new IllegalStateException("승인 완료 상태가 아닌 토스 결제입니다. status=" + status);
+        }
+        return new TossPaymentConfirmation(
+                paymentKey,
+                orderId,
+                totalAmount,
+                approvedAt,
+                method,
+                null,
+                null,
+                rawResponse
+        );
     }
 
     public long findCanceledAmount() {

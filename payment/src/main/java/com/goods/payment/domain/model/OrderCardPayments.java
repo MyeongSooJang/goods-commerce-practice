@@ -75,7 +75,7 @@ public class OrderCardPayments {
             if (!payment.isBuyer(buyerMemberId)) {
                 throw new InvalidOrderPaymentRequestException("원본 카드 결제의 구매자 회원 ID가 요청과 일치하지 않습니다.");
             }
-            findRemainingAmountAfterCancel(payment, cardRefundItem);
+            validateRefundAmountWithinRemaining(payment, cardRefundItem);
         }
         findPaymentKey();
     }
@@ -112,19 +112,16 @@ public class OrderCardPayments {
                                             cancelTransactionGroupId,
                                             refund.findCardCancelScope(),
                                             cardRefundItem.getRefundAmount(),
-                                            findRemainingAmountAfterCancel(payment, cardRefundItem),
                                             refund.getRefundReason(),
                                             canceledAt);
     }
 
-    private long findRemainingAmountAfterCancel(CardTransaction payment,
-                                                PaymentRefundItem cardRefundItem)
+    private void validateRefundAmountWithinRemaining(CardTransaction payment,
+                                                     PaymentRefundItem cardRefundItem)
     {
-        long remainingAmount = findRemainingAmount(payment);
-        if (cardRefundItem.getRefundAmount() > remainingAmount) {
+        if (cardRefundItem.getRefundAmount() > findRemainingAmount(payment)) {
             throw new InvalidOrderPaymentRequestException("카드 환불 금액이 남은 결제 금액을 초과합니다. orderItemId=" + cardRefundItem.getOrderItemId());
         }
-        return remainingAmount - cardRefundItem.getRefundAmount();
     }
 
     private long findRemainingAmount(CardTransaction payment) {

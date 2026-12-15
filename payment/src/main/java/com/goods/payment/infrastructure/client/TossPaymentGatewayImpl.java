@@ -176,15 +176,16 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
         validateConfiguration();
 
         try {
-            TossPaymentResponse response = restClient.get()
+            String responseBody = restClient.get()
                     .uri("/v1/payments/{paymentKey}", paymentKey)
                     .retrieve()
-                    .body(TossPaymentResponse.class);
+                    .body(String.class);
 
-            if (response == null) {
+            if (responseBody == null || responseBody.isBlank()) {
                 throw new PaymentGatewayException("Toss payment lookup response is empty.");
             }
-            return response.createTossPayment();
+            TossPaymentResponse response = objectMapper.readValue(responseBody, TossPaymentResponse.class);
+            return response.createTossPayment(removeSecret(responseBody));
         } catch (RestClientResponseException e) {
             throw new PaymentGatewayException(
                     "Toss payment lookup failed. status=%s body=%s".formatted(e.getStatusCode(), e.getResponseBodyAsString()),

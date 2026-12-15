@@ -8,7 +8,6 @@ import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,7 +32,7 @@ public class CardPaymentGroup {
         return Optional.of(new CardPaymentGroup(approved));
     }
 
-    public static CardPaymentGroup startPayment(
+    public static CardPaymentGroup create(
             IdentifierGenerator identifierGenerator,
             List<CardTransaction> previousPayments,
             UUID buyerId,
@@ -45,7 +44,7 @@ public class CardPaymentGroup {
         validateStartable(previousPayments);
         UUID groupId = identifierGenerator.generateUuid();
         List<CardTransaction> pendingTransactions = orderItems.stream()
-                .map(orderItem -> CardTransaction.pendingPayment(
+                .map(orderItem -> CardTransaction.create(
                         identifierGenerator.generateUuid(),
                         groupId,
                         orderItem.orderItemId(),
@@ -76,6 +75,28 @@ public class CardPaymentGroup {
         }
     }
 
+    public boolean isPending() {
+        return transactions.stream().allMatch(CardTransaction::isPending);
+    }
+
+    public UUID findBuyerId() {
+        return transactions.get(0).getBuyerMemberId();
+    }
+
+    public UUID findOrderId() {
+        return UUID.fromString(transactions.get(0).getPgOrderId());
+    }
+
+    public String findPaymentKey() {
+        return transactions.get(0).getPgPaymentKey();
+    }
+
+    public long findRequestedAmount() {
+        return transactions.stream()
+                .mapToLong(CardTransaction::getRequestedAmount)
+                .sum();
+    }
+
     public long findApprovedAmount() {
         return transactions.stream()
                 .mapToLong(CardTransaction::findPaidAmount)
@@ -91,14 +112,13 @@ public class CardPaymentGroup {
             transaction.approve(
                     confirmation.paymentKey(),
                     transaction.getRequestedAmount(),
-                    0L,
                     confirmation.approvedAt());
         }
     }
 
-    public void fail(String failureReason, LocalDateTime failedAt) {
+    public void fail() {
         for (CardTransaction transaction : transactions) {
-            transaction.fail(null, Objects.requireNonNull(failureReason), failedAt);
+            transaction.fail();
         }
     }
 
