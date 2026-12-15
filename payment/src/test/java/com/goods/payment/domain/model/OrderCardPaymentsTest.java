@@ -89,7 +89,7 @@ class OrderCardPaymentsTest {
         CardTransaction payment = payment(cardItemId, "key", 22_000);
         OrderCardPayments cardPayments = cardPayments(List.of(payment), List.of(cancelOf(payment, 7_000), cancelOf(payment, 3_000)));
 
-        assertThat(cardPayments.sumCanceledAmount()).isEqualTo(10_000);
+        assertThat(cardPayments.sumCanceledAmount()).isEqualTo(new Money(10_000));
     }
 
     @Test
@@ -131,7 +131,7 @@ class OrderCardPaymentsTest {
         assertThat(cancelTransaction.getRelatedTransactionId()).isEqualTo(payment.getId());
         assertThat(cancelTransaction.getTransactionGroupId()).isEqualTo(groupId);
         assertThat(cancelTransaction.getTransactionStatus()).isEqualTo(CardTransactionStatus.SUCCESS);
-        assertThat(cancelTransaction.getApprovedAmount()).isEqualTo(5_000);
+        assertThat(cancelTransaction.getApprovedAmount()).isEqualTo(new Money(5_000));
         assertThat(cancelTransaction.getCancelScope()).isEqualTo(CardTransactionCancelScope.PARTIAL);
     }
 
@@ -196,10 +196,10 @@ class OrderCardPaymentsTest {
                 buyerMemberId,
                 "pg-order",
                 paymentKey,
-                amount,
+                new Money(amount),
                 NOW
         );
-        payment.approve(paymentKey, amount, NOW);
+        payment.approve(paymentKey, new Money(amount), NOW);
         return payment;
     }
 
@@ -208,14 +208,14 @@ class OrderCardPaymentsTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 CardTransactionCancelScope.PARTIAL,
-                amount,
+                new Money(amount),
                 "단순 변심",
                 NOW
         );
     }
 
     private PaymentRefundItem refundItem(UUID orderItemId, long amount) {
-        return PaymentRefundItem.createRequested(UUID.randomUUID(), UUID.randomUUID(), orderItemId, amount, NOW);
+        return PaymentRefundItem.createRequested(UUID.randomUUID(), UUID.randomUUID(), orderItemId, new Money(amount), NOW);
     }
 
     private PaymentRefund refund(PaymentRefundType refundType) {
@@ -226,7 +226,7 @@ class OrderCardPaymentsTest {
                 buyerMemberId,
                 refundType,
                 PaymentRefundMethod.CARD,
-                22_000,
+                new Money(22_000),
                 "단순 변심",
                 NOW
         );

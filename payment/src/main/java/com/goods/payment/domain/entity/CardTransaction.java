@@ -5,7 +5,10 @@ import com.goods.payment.domain.enumtype.CardTransactionCancelScope;
 import com.goods.payment.domain.enumtype.CardTransactionReferenceType;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.enumtype.CardTransactionType;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -62,11 +65,13 @@ public class CardTransaction {
     @Column(name = "cancel_scope", length = 30)
     private CardTransactionCancelScope cancelScope;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "requested_amount", nullable = false)
-    private long requestedAmount;
+    private Money requestedAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "approved_amount")
-    private Long approvedAmount;
+    private Money approvedAmount;
 
     @Column(name = "reason", length = 255)
     private String reason;
@@ -89,8 +94,8 @@ public class CardTransaction {
             CardTransactionType transactionType,
             CardTransactionStatus transactionStatus,
             CardTransactionCancelScope cancelScope,
-            long requestedAmount,
-            Long approvedAmount,
+            Money requestedAmount,
+            Money approvedAmount,
             String reason,
             LocalDateTime requestedAt,
             LocalDateTime approvedAt
@@ -106,7 +111,7 @@ public class CardTransaction {
         this.transactionType = Objects.requireNonNull(transactionType);
         this.transactionStatus = Objects.requireNonNull(transactionStatus);
         this.cancelScope = cancelScope;
-        this.requestedAmount = requestedAmount;
+        this.requestedAmount = Objects.requireNonNull(requestedAmount);
         this.approvedAmount = approvedAmount;
         this.reason = reason;
         this.requestedAt = Objects.requireNonNull(requestedAt);
@@ -120,7 +125,7 @@ public class CardTransaction {
             UUID buyerMemberId,
             String pgOrderId,
             String pgPaymentKey,
-            long requestedAmount,
+            Money requestedAmount,
             LocalDateTime requestedAt
     ) {
         return new CardTransaction(
@@ -152,7 +157,7 @@ public class CardTransaction {
             String pgOrderId,
             String pgPaymentKey,
             CardTransactionCancelScope cancelScope,
-            long cancelAmount,
+            Money cancelAmount,
             String reason,
             LocalDateTime requestedAt
     ) {
@@ -175,7 +180,7 @@ public class CardTransaction {
                 null
         );
     }
-    public void approve(String pgPaymentKey, long approvedAmount, LocalDateTime approvedAt) {
+    public void approve(String pgPaymentKey, Money approvedAmount, LocalDateTime approvedAt) {
         validatePending();
         this.pgPaymentKey = Objects.requireNonNull(pgPaymentKey);
         this.approvedAmount = approvedAmount;
@@ -188,8 +193,8 @@ public class CardTransaction {
         this.transactionStatus = CardTransactionStatus.FAILED;
     }
 
-    public long findPaidAmount() {
-        if (approvedAmount == null || approvedAmount <= 0) {
+    public Money findPaidAmount() {
+        if (approvedAmount == null || !approvedAmount.isPositive()) {
             throw new InvalidOrderPaymentRequestException("승인된 금액이 없는 카드 거래입니다. cardTransactionId=" + id);
         }
         return approvedAmount;
@@ -203,7 +208,7 @@ public class CardTransaction {
             UUID cancelTransactionId,
             UUID cancelTransactionGroupId,
             CardTransactionCancelScope cancelScope,
-            long cancelAmount,
+            Money cancelAmount,
             String cancelReason,
             LocalDateTime canceledAt
     ) {

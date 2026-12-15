@@ -184,7 +184,7 @@ class PaymentRefundServiceTest {
                 UUID.randomUUID(),
                 orderId,
                 buyerMemberId,
-                BigDecimal.valueOf(50_000),
+                new Money(50_000),
                 OrderPaymentMethod.WALLET,
                 now
         );

@@ -39,16 +39,16 @@ public class OrderCardPayments {
         throw new InvalidOrderPaymentRequestException("카드와 지갑이 섞인 환불은 지원하지 않습니다.");
     }
 
-    public long sumCardRefundAmount(List<PaymentRefundItem> refundItems) {
+    public Money sumCardRefundAmount(List<PaymentRefundItem> refundItems) {
         return findCardRefundItems(refundItems).stream()
-                .mapToLong(PaymentRefundItem::getRefundAmount)
-                .sum();
+                .map(PaymentRefundItem::getRefundAmount)
+                .reduce(Money.ZERO, Money::plus);
     }
 
-    public long sumCanceledAmount() {
+    public Money sumCanceledAmount() {
         return cancels.stream()
-                .mapToLong(CardTransaction::findPaidAmount)
-                .sum();
+                .map(CardTransaction::findPaidAmount)
+                .reduce(Money.ZERO, Money::plus);
     }
 
     public String findPaymentKey() {
@@ -88,7 +88,7 @@ public class OrderCardPayments {
                                         LocalDateTime canceledAt)
     {
         validateCancelable(refundItems, refund.getBuyerMemberId());
-        if (sumCardRefundAmount(refundItems) != canceledAmount) {
+        if (!sumCardRefundAmount(refundItems).equals(new Money(canceledAmount))) {
             throw new InvalidOrderPaymentRequestException("카드 취소 금액이 요청 금액과 일치하지 않습니다.");
         }
 
@@ -119,21 +119,21 @@ public class OrderCardPayments {
     private void validateRefundAmountWithinRemaining(CardTransaction payment,
                                                      PaymentRefundItem cardRefundItem)
     {
-        if (cardRefundItem.getRefundAmount() > findRemainingAmount(payment)) {
+        if (!findRemainingAmount(payment).isEnough(cardRefundItem.getRefundAmount())) {
             throw new InvalidOrderPaymentRequestException("카드 환불 금액이 남은 결제 금액을 초과합니다. orderItemId=" + cardRefundItem.getOrderItemId());
         }
     }
 
-    private long findRemainingAmount(CardTransaction payment) {
-        long canceledAmount = cancels.stream()
+    private Money findRemainingAmount(CardTransaction payment) {
+        Money canceledAmount = cancels.stream()
                 .filter(cancel -> payment.getId().equals(cancel.getRelatedTransactionId()))
-                .mapToLong(CardTransaction::findPaidAmount)
-                .sum();
-        long remainingAmount = payment.findPaidAmount() - canceledAmount;
-        if (remainingAmount < 0) {
+                .map(CardTransaction::findPaidAmount)
+                .reduce(Money.ZERO, Money::plus);
+        Money paidAmount = payment.findPaidAmount();
+        if (!paidAmount.isEnough(canceledAmount)) {
             throw new InvalidOrderPaymentRequestException("남은 카드 결제 금액이 올바르지 않습니다. orderItemId=" + payment.getReferenceId());
         }
-        return remainingAmount;
+        return paidAmount.minus(canceledAmount);
     }
 
     private List<PaymentRefundItem> findCardRefundItems(List<PaymentRefundItem> refundItems) {

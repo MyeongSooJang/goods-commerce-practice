@@ -50,7 +50,7 @@ class OrderEscrowsTest {
     }
 
     private PaymentRefundItem refundItem(UUID orderItemId, long amount) {
-        return PaymentRefundItem.createRequested(UUID.randomUUID(), UUID.randomUUID(), orderItemId, amount, NOW);
+        return PaymentRefundItem.createRequested(UUID.randomUUID(), UUID.randomUUID(), orderItemId, new Money(amount), NOW);
     }
 
     private Money money(long amount) {

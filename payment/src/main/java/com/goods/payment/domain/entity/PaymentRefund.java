@@ -4,7 +4,10 @@ import com.goods.payment.domain.enumtype.CardTransactionCancelScope;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -44,8 +47,9 @@ public class PaymentRefund {
     @Column(name = "payment_method", nullable = false, length = 30)
     private PaymentRefundMethod paymentMethod;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "total_refund_amount", nullable = false, updatable = false)
-    private long totalRefundAmount;
+    private Money totalRefundAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "refund_status", nullable = false, length = 30)
@@ -73,7 +77,7 @@ public class PaymentRefund {
             UUID buyerMemberId,
             PaymentRefundType refundType,
             PaymentRefundMethod paymentMethod,
-            long totalRefundAmount,
+            Money totalRefundAmount,
             PaymentRefundStatus refundStatus,
             String refundReason,
             LocalDateTime createdAt,
@@ -87,7 +91,7 @@ public class PaymentRefund {
         this.buyerMemberId = Objects.requireNonNull(buyerMemberId);
         this.refundType = Objects.requireNonNull(refundType);
         this.paymentMethod = Objects.requireNonNull(paymentMethod);
-        this.totalRefundAmount = validateNonNegativeAmount(totalRefundAmount);
+        this.totalRefundAmount = Objects.requireNonNull(totalRefundAmount);
         this.refundStatus = Objects.requireNonNull(refundStatus);
         this.refundReason = refundReason;
         this.createdAt = Objects.requireNonNull(createdAt);
@@ -103,7 +107,7 @@ public class PaymentRefund {
             UUID buyerMemberId,
             PaymentRefundType refundType,
             PaymentRefundMethod paymentMethod,
-            long totalRefundAmount,
+            Money totalRefundAmount,
             String refundReason,
             LocalDateTime requestedAt
     ) {
@@ -132,7 +136,7 @@ public class PaymentRefund {
             UUID buyerMemberId,
             PaymentRefundType refundType,
             PaymentRefundMethod paymentMethod,
-            long totalRefundAmount,
+            Money totalRefundAmount,
             String refundReason,
             LocalDateTime failedAt
     ) {
@@ -183,12 +187,4 @@ public class PaymentRefund {
         this.completedAt = null;
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
-
-    private long validateNonNegativeAmount(long amount) {
-        if (amount < 0) {
-            throw new IllegalArgumentException("환불 금액은 음수일 수 없습니다.");
-        }
-        return amount;
-    }
 }
-

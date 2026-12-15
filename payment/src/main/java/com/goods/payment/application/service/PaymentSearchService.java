@@ -153,7 +153,7 @@ public class PaymentSearchService {
         return new OrderPaymentDetailResult(
                 orderPayment.getOrderPaymentId(),
                 orderPayment.getOrderId(),
-                orderPayment.getTotalAmount(),
+                orderPayment.getTotalAmount().amount(),
                 orderPayment.getPaymentMethod(),
                 orderPayment.getPaymentStatus(),
                 orderPayment.getPaidAt()
