@@ -24,6 +24,7 @@ import lombok.NoArgsConstructor;
 /**
  * 주문 항목 하나의 판매자 몫을 구매확정까지 보관하는 escrow다.
  * 보관(HELD) 뒤에 구매확정으로 풀리거나(RELEASED) 남은 금액 전체가 환불된다(REFUNDED).
+ * 환불을 시작하면 처리 중(PROCESSING)이 되어 다른 환불이나 구매확정이 끼어들 수 없고, 환불이 실패하면 보관으로 돌아간다.
  */
 public class Escrow {
 
@@ -116,20 +117,48 @@ public class Escrow {
     }
 
     /**
-     * 남은 금액 전체를 환불하고 REFUNDED가 된다. 보관 상태에서만 가능하고, 일부만 환불할 수는 없다.
+     * 환불을 시작해 처리 중으로 바꾼다. 보관 상태에서만 가능하다.
+     */
+    public void startRefund() {
+        validateHeldStatus();
+        this.escrowStatus = EscrowStatus.PROCESSING;
+    }
+
+    /**
+     * 실패한 환불을 되돌려 보관 상태로 돌아간다. 처리 중인 에스크로만 가능하다.
+     */
+    public void cancelRefund() {
+        if (!isProcessing()) throw new IllegalStateException("환불 처리 중인 에스크로만 되돌릴 수 있습니다.");
+        this.escrowStatus = EscrowStatus.HELD;
+    }
+
+    /**
+     * 남은 금액 전체를 환불하고 REFUNDED가 된다. 보관 또는 처리 중인 상태에서만 가능하고, 일부만 환불할 수는 없다.
      */
     public void refund(Money refundAmount, LocalDateTime now) {
-        validateRefundable(refundAmount);
+        validateRefundCompletable(refundAmount);
         this.amount = Money.ZERO;
         this.escrowStatus = EscrowStatus.REFUNDED;
         this.refundedAt = Objects.requireNonNull(now);
     }
 
     /**
-     * 환불할 수 있는지 확인한다. 아무것도 바꾸지 않는다.
+     * 환불을 시작할 수 있는지 확인한다. 아무것도 바꾸지 않는다.
      */
     public void validateRefundable(Money refundAmount) {
         validateHeldStatus();
+        validateRefundAmount(refundAmount);
+    }
+
+    /**
+     * 환불을 끝낼 수 있는지 확인한다. 아무것도 바꾸지 않는다.
+     */
+    public void validateRefundCompletable(Money refundAmount) {
+        validateHeldOrProcessingStatus();
+        validateRefundAmount(refundAmount);
+    }
+
+    private void validateRefundAmount(Money refundAmount) {
         validatePositiveAmount(refundAmount);
         if (!amount.isEnough(refundAmount)) {
             throw new IllegalArgumentException("환불 금액이 에스크로 금액을 초과합니다.");
@@ -140,11 +169,17 @@ public class Escrow {
     }
 
     public boolean isHeld() { return escrowStatus == EscrowStatus.HELD; }
+    public boolean isProcessing() { return escrowStatus == EscrowStatus.PROCESSING; }
     public boolean isReleased() { return escrowStatus == EscrowStatus.RELEASED; }
     public boolean isRefunded() { return escrowStatus == EscrowStatus.REFUNDED; }
+    public boolean isRefundCompletable() { return isHeld() || isProcessing(); }
 
     private void validateHeldStatus() {
         if (!isHeld()) throw new IllegalStateException("보관 상태의 에스크로만 변경할 수 있습니다.");
+    }
+
+    private void validateHeldOrProcessingStatus() {
+        if (!isRefundCompletable()) throw new IllegalStateException("보관 또는 환불 처리 중인 에스크로만 환불할 수 있습니다.");
     }
 
     private static Money validatePositiveAmount(Money amount) {

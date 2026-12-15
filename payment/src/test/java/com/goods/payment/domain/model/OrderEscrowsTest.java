@@ -9,6 +9,7 @@ import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -214,5 +215,102 @@ class OrderEscrowsTest {
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
                 .hasMessage("주문 항목에 대한 보관 상태 에스크로를 찾을 수 없습니다. orderItemId=" + missingItemId);
         assertThat(existing.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+    }
+
+    @Test
+    void 환불을_시작하면_주문_항목의_에스크로를_처리_중으로_바꾸고_시작한_것을_돌려준다() {
+        UUID firstItemId = UUID.randomUUID();
+        Escrow first = heldEscrow(firstItemId, 22_000L);
+        Escrow second = heldEscrow(UUID.randomUUID(), 28_000L);
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(first, second));
+
+        List<Escrow> startedEscrows = orderEscrows.startRefund(orderId, Map.of(firstItemId, money(22_000L)));
+
+        assertThat(startedEscrows).containsExactly(first);
+        assertThat(first.getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+        assertThat(second.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+    }
+
+    @Test
+    void 이미_환불이_처리_중인_항목은_환불을_다시_시작할_수_없다() {
+        UUID orderItemId = UUID.randomUUID();
+        Escrow escrow = heldEscrow(orderItemId, 22_000L);
+        escrow.startRefund();
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(escrow));
+
+        assertThatThrownBy(() -> orderEscrows.startRefund(orderId, Map.of(orderItemId, money(22_000L))))
+                .isInstanceOf(InvalidOrderPaymentRequestException.class)
+                .hasMessageContaining("처리 중");
+    }
+
+    @Test
+    void 하나라도_환불을_시작할_수_없으면_다른_에스크로도_처리_중으로_바뀌지_않는다() {
+        UUID okItemId = UUID.randomUUID();
+        UUID processingItemId = UUID.randomUUID();
+        Escrow ok = heldEscrow(okItemId, 22_000L);
+        Escrow processing = heldEscrow(processingItemId, 28_000L);
+        processing.startRefund();
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(ok, processing));
+        Map<UUID, Money> refundAmounts = new LinkedHashMap<>();
+        refundAmounts.put(okItemId, money(22_000L));
+        refundAmounts.put(processingItemId, money(28_000L));
+
+        assertThatThrownBy(() -> orderEscrows.startRefund(orderId, refundAmounts))
+                .isInstanceOf(InvalidOrderPaymentRequestException.class);
+
+        assertThat(ok.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+    }
+
+    @Test
+    void 처리_중인_에스크로의_환불을_끝내면_REFUNDED가_된다() {
+        UUID orderItemId = UUID.randomUUID();
+        Escrow escrow = heldEscrow(orderItemId, 22_000L);
+        escrow.startRefund();
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(escrow));
+
+        List<Escrow> refundedEscrows = orderEscrows.refund(orderId, Map.of(orderItemId, money(22_000L)), NOW);
+
+        assertThat(refundedEscrows).containsExactly(escrow);
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
+    }
+
+    @Test
+    void 환불을_되돌리면_처리_중인_에스크로만_보관_상태로_돌아간다() {
+        Escrow processing = heldEscrow(UUID.randomUUID(), 22_000L);
+        processing.startRefund();
+        Escrow held = heldEscrow(UUID.randomUUID(), 28_000L);
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(processing, held));
+
+        List<Escrow> canceledEscrows = orderEscrows.cancelRefund();
+
+        assertThat(canceledEscrows).containsExactly(processing);
+        assertThat(processing.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(held.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+    }
+
+    @Test
+    void 환불이_처리_중인_에스크로가_있으면_구매확정으로_풀_수_없고_다른_에스크로도_바뀌지_않는다() {
+        Escrow held = heldEscrow(UUID.randomUUID(), 22_000L);
+        Escrow processing = heldEscrow(UUID.randomUUID(), 28_000L);
+        processing.startRefund();
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(held, processing));
+
+        assertThatThrownBy(() -> orderEscrows.release(NOW))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(held.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(processing.getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+    }
+
+    @Test
+    void 판매자_반품은_환불이_처리_중인_에스크로면_거절된다() {
+        UUID orderItemId = UUID.randomUUID();
+        Escrow escrow = heldEscrow(orderItemId, 22_000L);
+        escrow.startRefund();
+        OrderEscrows orderEscrows = new OrderEscrows(List.of(escrow));
+
+        assertThatThrownBy(() -> orderEscrows.findSellerRefundAmounts(orderId, sellerMemberId, List.of(orderItemId)))
+                .isInstanceOf(InvalidOrderPaymentRequestException.class)
+                .hasMessageContaining("처리 중");
     }
 }

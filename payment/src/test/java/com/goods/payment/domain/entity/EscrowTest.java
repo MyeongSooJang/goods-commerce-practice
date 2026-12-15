@@ -131,4 +131,70 @@ class EscrowTest {
         assertThatThrownBy(() -> escrow.refund(won(12_000L), LATER.plusDays(1)))
                 .isInstanceOf(IllegalStateException.class);
     }
+
+    @Test
+    void 환불을_시작하면_PROCESSING이_되고_금액은_그대로다() {
+        Escrow escrow = heldEscrow(12_000L);
+
+        escrow.startRefund();
+
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+        assertThat(escrow.getAmount()).isEqualTo(won(12_000L));
+    }
+
+    @Test
+    void 처리_중인_에스크로는_환불을_다시_시작할_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.startRefund();
+
+        assertThatThrownBy(escrow::startRefund)
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> escrow.validateRefundable(won(12_000L)))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 처리_중인_에스크로는_풀_수_없다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.startRefund();
+
+        assertThatThrownBy(() -> escrow.release(LATER))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+    }
+
+    @Test
+    void 처리_중인_에스크로는_환불을_끝내면_REFUNDED가_된다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.startRefund();
+
+        escrow.refund(won(12_000L), LATER);
+
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
+        assertThat(escrow.getAmount()).isEqualTo(Money.ZERO);
+        assertThat(escrow.getRefundedAt()).isEqualTo(LATER);
+    }
+
+    @Test
+    void 환불을_되돌리면_보관_상태로_돌아간다() {
+        Escrow escrow = heldEscrow(12_000L);
+        escrow.startRefund();
+
+        escrow.cancelRefund();
+
+        assertThat(escrow.getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(escrow.getAmount()).isEqualTo(won(12_000L));
+    }
+
+    @Test
+    void 처리_중이_아닌_에스크로는_환불을_되돌릴_수_없다() {
+        Escrow held = heldEscrow(12_000L);
+        Escrow refunded = heldEscrow(12_000L);
+        refunded.refund(won(12_000L), LATER);
+
+        assertThatThrownBy(held::cancelRefund)
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(refunded::cancelRefund)
+                .isInstanceOf(IllegalStateException.class);
+    }
 }
