@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.domain.enumtype.CardTransactionCancelScope;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
@@ -151,6 +152,12 @@ public class PaymentRefund {
                 null,
                 now
         );
+    }
+
+    public CardTransactionCancelScope findCardCancelScope() {
+        return refundType == PaymentRefundType.FULL
+                ? CardTransactionCancelScope.FULL
+                : CardTransactionCancelScope.PARTIAL;
     }
 
     public boolean isProcessing() {

@@ -11,7 +11,7 @@ public interface CardTransactionRepository {
 
     List<CardTransaction> saveAll(Iterable<CardTransaction> cardTransactions);
 
-    Optional<CardTransaction> findByCardTransactionId(UUID cardTransactionId);
+    Optional<CardTransaction> findById(UUID id);
 
     List<CardTransaction> findByTransactionGroupId(UUID transactionGroupId);
 
