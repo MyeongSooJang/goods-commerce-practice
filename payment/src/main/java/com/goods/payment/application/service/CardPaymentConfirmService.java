@@ -172,6 +172,7 @@ public class CardPaymentConfirmService {
                         orderItem.orderItemId(),
                         command.buyerId(),
                         command.orderId().toString(),
+                        command.paymentKey(),
                         orderItem.lineAmount().longValueExact(),
                         requestedAt
                 ))

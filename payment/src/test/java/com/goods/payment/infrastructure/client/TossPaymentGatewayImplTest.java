@@ -266,6 +266,49 @@ class TossPaymentGatewayImplTest {
                         exception -> assertThat(exception.hasResponse()).isFalse());
     }
 
+    @Test
+    @DisplayName("승인이 4xx로 거절되면 확정된 거절 예외를 던진다")
+    void 승인이_4xx로_거절되면_확정된_거절_예외를_던진다() {
+        // given
+        expectConfirmFailure(HttpStatus.BAD_REQUEST, "{\"code\":\"REJECT_CARD_COMPANY\"}");
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                .isInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("이미 처리된 결제 응답은 확정된 거절이 아니다")
+    void 이미_처리된_결제_응답은_확정된_거절이_아니다() {
+        // given
+        expectConfirmFailure(HttpStatus.BAD_REQUEST, "{\"code\":\"ALREADY_PROCESSED_PAYMENT\"}");
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                .isInstanceOf(PaymentGatewayException.class)
+                .isNotInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("승인 중 서버 오류나 429는 확정된 거절이 아니다")
+    void 승인_중_서버_오류나_429는_확정된_거절이_아니다() {
+        // given
+        expectConfirmFailure(HttpStatus.INTERNAL_SERVER_ERROR, "{}");
+        expectConfirmFailure(HttpStatus.TOO_MANY_REQUESTS, "{}");
+
+        // when & then
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                    .isInstanceOf(PaymentGatewayException.class)
+                    .isNotInstanceOf(PaymentGatewayRejectedException.class);
+        }
+    }
+
+    private void expectConfirmFailure(HttpStatus status, String body) {
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/confirm"))
+                .andRespond(withStatus(status).body(body).contentType(MediaType.APPLICATION_JSON));
+    }
+
     private void expectCancelFailure(HttpStatus status, String body) {
         tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY + "/cancel"))
                 .andRespond(withStatus(status).body(body).contentType(MediaType.APPLICATION_JSON));
