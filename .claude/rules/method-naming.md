@@ -15,6 +15,7 @@ paths:
 - 조회는 `find`(`search`/`fetch`/`get` 대신), 판단은 `is/has/can`, 변경은 의도를 드러내는 동사(`cancel`, `changeShippingInfo`)를 쓴다. `setX` 금지.
 - `advance`, `proceed`처럼 한 번 더 해석해야 하는 단어 대신 `change`, `start`, `move`를 쓴다. 같은 동작을 가리키는 동사는 한 단어로 통일한다.
 - 새 `of`/`from`을 만들지 않는다. 값만 담는 객체는 `new`를 쓰고, 변환·결합처럼 하는 일이 있으면 그 일을 이름에 쓴다 (`ProductResponse.attachImages(product, images)`). 엔티티의 `create(...)`는 예외다.
+- 객체를 만드는 정적 팩토리는 `create`로 짓는다. 무엇을 만드는지는 클래스 이름이 말하므로 `createPending`, `startPayment`, `pendingCancel`처럼 상태나 용도를 이름에 붙이지 않는다. 인자가 다른 생성은 `create` 오버로드로 구분한다 (`CardTransaction.create`, `PgPaymentRecord.create`). 만든 뒤 상태를 바꾸는 조합(`createApprovedCancel`)은 하는 일이 이름에 드러나므로 예외다.
 - 인자가 말해 주는 정보는 이름에 반복하지 않는다 (`changeStatusTo(next)` → `changeStatus(next)`). `To`/`By`는 인자 타입만으로 대상이 안 드러날 때만 붙인다.
 - 인자가 `UUID id`뿐이라 대상이 안 보이면 도메인 객체를 받거나 이름에 대상을 넣는다 (`validateSeller(sellerId)`).
 - `Summary`, `Info`, `Data`, `Manager`, `Helper` 같은 모호한 명사를 새 클래스·메서드 이름에 쓰지 않는다.
