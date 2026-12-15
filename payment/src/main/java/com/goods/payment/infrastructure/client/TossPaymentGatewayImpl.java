@@ -3,7 +3,11 @@ package com.goods.payment.infrastructure.client;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.model.TossPayment;
+import com.goods.payment.domain.service.TossPaymentCancellation;
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
+import com.goods.payment.infrastructure.client.dto.request.TossCancelRequest;
+import com.goods.payment.infrastructure.client.dto.request.TossConfirmRequest;
 import com.goods.payment.infrastructure.client.dto.response.TossPaymentCancelResponse;
 import com.goods.payment.infrastructure.client.dto.response.TossPaymentResponse;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
@@ -240,19 +244,6 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
 
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
-    }
-
-    private record TossConfirmRequest(
-            String paymentKey,
-            String orderId,
-            Long amount
-    ) {
-    }
-
-    private record TossCancelRequest(
-            String cancelReason,
-            Long cancelAmount
-    ) {
     }
 
     private boolean isDefiniteRejection(RestClientResponseException exception) {

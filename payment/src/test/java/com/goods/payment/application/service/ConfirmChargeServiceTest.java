@@ -1,6 +1,6 @@
 package com.goods.payment.application.service;
 
-import com.goods.payment.domain.service.TossPaymentGateway.TossPaymentConfirmation;
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;

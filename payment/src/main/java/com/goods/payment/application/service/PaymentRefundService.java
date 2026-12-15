@@ -1,5 +1,6 @@
 package com.goods.payment.application.service;
 
+import com.goods.payment.domain.service.TossPaymentCancellation;
 import com.goods.payment.application.dto.PaymentRefundCommand;
 import com.goods.payment.application.dto.PaymentRefundItemCommand;
 import com.goods.payment.application.dto.PaymentRefundItemResult;
@@ -141,7 +142,7 @@ public class PaymentRefundService {
         List<PaymentRefundItem> items = paymentRefundItemRepository.findAllByRefundId(refundId);
         List<PaymentRefundItemCommand> itemCommands = createRefundItemCommands(items);
 
-        TossPaymentGateway.TossPaymentCancellation cancellation;
+        TossPaymentCancellation cancellation;
         try {
             cancellation = cancelCardPayment(refund, items);
         } catch (PaymentGatewayRejectedException exception) {
@@ -560,7 +561,7 @@ public class PaymentRefundService {
                 .orElseThrow(() -> new InvalidOrderPaymentRequestException("주문 결제를 찾을 수 없습니다. orderId=" + orderId));
     }
 
-    private TossPaymentGateway.TossPaymentCancellation cancelCardPayment(
+    private TossPaymentCancellation cancelCardPayment(
             PaymentRefund refund,
             List<PaymentRefundItem> items
     ) {

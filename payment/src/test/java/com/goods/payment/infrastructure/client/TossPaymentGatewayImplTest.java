@@ -1,7 +1,7 @@
 package com.goods.payment.infrastructure.client;
 
-import com.goods.payment.domain.service.TossPaymentGateway.TossPaymentCancellation;
-import com.goods.payment.domain.service.TossPaymentGateway.TossPaymentConfirmation;
+import com.goods.payment.domain.service.TossPaymentCancellation;
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
