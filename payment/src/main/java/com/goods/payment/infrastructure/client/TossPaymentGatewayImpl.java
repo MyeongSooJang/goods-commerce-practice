@@ -2,7 +2,9 @@ package com.goods.payment.infrastructure.client;
 
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayAmountConversionException;
+import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.service.TossPaymentGateway;
+import com.goods.payment.infrastructure.client.dto.response.TossPaymentResponse;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -140,6 +142,35 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
     /**
      * 외부 API 호출 전 필수 설정값을 확인한다.
      */
+    @Override
+    public TossPayment findPayment(String paymentKey) {
+        validateConfiguration();
+
+        try {
+            TossPaymentResponse response = restClient.get()
+                    .uri("/v1/payments/{paymentKey}", paymentKey)
+                    .retrieve()
+                    .body(TossPaymentResponse.class);
+
+            if (response == null) {
+                throw new PaymentGatewayException("Toss payment lookup response is empty.");
+            }
+            return response.createTossPayment();
+        } catch (RestClientResponseException e) {
+            throw new PaymentGatewayException(
+                    "Toss payment lookup failed. status=%s body=%s".formatted(e.getStatusCode(), e.getResponseBodyAsString()),
+                    e
+            );
+        } catch (RestClientException e) {
+            throw new PaymentGatewayException("토스 결제 조회 API 호출에 실패했습니다.", e);
+        } catch (RuntimeException e) {
+            if (e instanceof PaymentGatewayException) {
+                throw e;
+            }
+            throw new PaymentGatewayException("토스 결제 조회 응답 처리에 실패했습니다.", e);
+        }
+    }
+
     private void validateConfiguration() {
         if (isBlank(properties.baseUrl())) {
             throw new PaymentGatewayException("토스 결제 base-url 설정은 필수입니다.");

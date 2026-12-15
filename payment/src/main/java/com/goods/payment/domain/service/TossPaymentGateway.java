@@ -1,5 +1,6 @@
 package com.goods.payment.domain.service;
 
+import com.goods.payment.domain.model.TossPayment;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -17,6 +18,8 @@ public interface TossPaymentGateway {
             BigDecimal cancelAmount,
             UUID refundId
     );
+
+    TossPayment findPayment(String paymentKey);
 
     /**
      * 승인 API 응답에서 application이 사용하는 최소 필드만 담는 결과 타입이다.

@@ -1,15 +1,24 @@
 package com.goods.payment.infrastructure.client;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
+import com.goods.payment.common.exception.PaymentGatewayException;
+import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
@@ -65,6 +74,65 @@ class TossPaymentGatewayImplTest {
 
         // then
         tossServer.verify();
+    }
+
+    @Test
+    @DisplayName("결제 조회는 정상 취소(DONE)된 금액만 합산한다")
+    void 결제_조회는_정상_취소된_금액만_합산한다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        {
+                          "paymentKey": "payment-key",
+                          "status": "PARTIAL_CANCELED",
+                          "cancels": [
+                            {"cancelAmount": 22000, "canceledAt": "2026-01-01T12:00:00+09:00", "transactionKey": "t1", "cancelStatus": "DONE"},
+                            {"cancelAmount": 5000, "canceledAt": "2026-01-02T12:00:00+09:00", "transactionKey": "t2", "cancelStatus": "DONE"},
+                            {"cancelAmount": 9000, "canceledAt": "2026-01-03T12:00:00+09:00", "transactionKey": "t3", "cancelStatus": "ABORTED"}
+                          ]
+                        }
+                        """, MediaType.APPLICATION_JSON));
+
+        // when
+        TossPayment payment = tossPaymentGateway.findPayment(PAYMENT_KEY);
+
+        // then
+        assertThat(payment.cancels()).hasSize(3);
+        assertThat(payment.findCanceledAmount()).isEqualTo(27_000L);
+        assertThat(payment.cancels().get(0).transactionKey()).isEqualTo("t1");
+        assertThat(payment.cancels().get(0).canceledAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 12, 0));
+    }
+
+    @Test
+    @DisplayName("취소된 적 없는 결제는 취소 금액이 0이다")
+    void 취소된_적_없는_결제는_취소_금액이_0이다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY))
+                .andRespond(withSuccess("""
+                        {"paymentKey": "payment-key", "status": "DONE", "cancels": null}
+                        """, MediaType.APPLICATION_JSON));
+
+        // when
+        TossPayment payment = tossPaymentGateway.findPayment(PAYMENT_KEY);
+
+        // then
+        assertThat(payment.cancels()).isEmpty();
+        assertThat(payment.findCanceledAmount()).isZero();
+    }
+
+    @Test
+    @DisplayName("결제 조회에 실패하면 PaymentGatewayException으로 감싼다")
+    void 결제_조회에_실패하면_게이트웨이_예외로_감싼다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY))
+                .andRespond(withStatus(HttpStatus.NOT_FOUND)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body("{\"code\": \"NOT_FOUND_PAYMENT\"}"));
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.findPayment(PAYMENT_KEY))
+                .isInstanceOf(PaymentGatewayException.class);
     }
 
     private void expectCancelWithIdempotencyKey(String idempotencyKey) {
