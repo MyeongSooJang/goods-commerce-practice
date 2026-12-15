@@ -95,7 +95,7 @@ public class PaymentRefund {
         this.failedAt = failedAt;
     }
 
-    public static PaymentRefund createRequested(
+    public static PaymentRefund createProcessing(
             UUID refundId,
             UUID orderCancelRequestId,
             UUID orderId,
@@ -115,7 +115,7 @@ public class PaymentRefund {
                 refundType,
                 paymentMethod,
                 totalRefundAmount,
-                PaymentRefundStatus.REQUESTED,
+                PaymentRefundStatus.PROCESSING,
                 refundReason,
                 now,
                 now,
@@ -124,12 +124,37 @@ public class PaymentRefund {
         );
     }
 
-    public void markProcessing(LocalDateTime updatedAt) {
-        if (refundStatus != PaymentRefundStatus.REQUESTED) {
-            throw new IllegalStateException("요청 상태의 환불만 처리 중으로 변경할 수 있습니다.");
-        }
-        this.refundStatus = PaymentRefundStatus.PROCESSING;
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+    public static PaymentRefund createFailed(
+            UUID refundId,
+            UUID orderCancelRequestId,
+            UUID orderId,
+            UUID buyerMemberId,
+            PaymentRefundType refundType,
+            PaymentRefundMethod paymentMethod,
+            long totalRefundAmount,
+            String refundReason,
+            LocalDateTime failedAt
+    ) {
+        LocalDateTime now = Objects.requireNonNull(failedAt);
+        return new PaymentRefund(
+                refundId,
+                orderCancelRequestId,
+                orderId,
+                buyerMemberId,
+                refundType,
+                paymentMethod,
+                totalRefundAmount,
+                PaymentRefundStatus.FAILED,
+                refundReason,
+                now,
+                now,
+                null,
+                now
+        );
+    }
+
+    public boolean isProcessing() {
+        return refundStatus == PaymentRefundStatus.PROCESSING;
     }
 
     public void markSucceeded(LocalDateTime completedAt, LocalDateTime updatedAt) {

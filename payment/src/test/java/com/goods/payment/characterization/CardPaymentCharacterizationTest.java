@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -23,6 +24,11 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import com.goods.payment.common.exception.PaymentGatewayRejectedException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.http.MediaType;
 
 class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
@@ -103,6 +109,158 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(balanceOf(buyerId)).isEqualTo(0);
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
         assertThat(escrowAmount(orderId, kept.orderItemId())).isEqualTo(28_000);
+    }
+
+    @Test
+    void 카드_취소_호출은_트랜잭션_밖에서_일어나고_그_동안_에스크로는_처리_중이다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(0);
+        UUID orderId = UUID.randomUUID();
+        PaymentLineFixture canceled = line(22_000);
+        PaymentLineFixture kept = line(28_000);
+        paidByCard(orderId, buyerId, canceled, kept);
+        AtomicBoolean transactionActive = new AtomicBoolean(true);
+        AtomicReference<EscrowStatus> escrowStatusDuringCall = new AtomicReference<>();
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any())).willAnswer(invocation -> {
+            transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+            escrowStatusDuringCall.set(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus());
+            return new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT);
+        });
+
+        // when
+        cancel(orderId, buyerId, canceled, 22_000);
+
+        // then
+        assertThat(transactionActive).isFalse();
+        assertThat(escrowStatusDuringCall.get()).isEqualTo(EscrowStatus.PROCESSING);
+        assertThat(refundStatusOf(orderId)).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void 토스가_취소를_거절하면_환불은_실패하고_에스크로는_보관으로_돌아온다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(0);
+        UUID orderId = UUID.randomUUID();
+        PaymentLineFixture canceled = line(22_000);
+        paidByCard(orderId, buyerId, canceled, line(28_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willThrow(new PaymentGatewayRejectedException("거절", new RuntimeException()));
+
+        // when
+        cancel(orderId, buyerId, canceled, 22_000);
+
+        // then
+        assertThat(refundStatusOf(orderId)).isEqualTo("FAILED");
+        assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+    }
+
+    @Test
+    void 토스_취소_결과를_알_수_없으면_환불과_에스크로는_처리_중으로_남는다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(0);
+        UUID orderId = UUID.randomUUID();
+        PaymentLineFixture canceled = line(22_000);
+        paidByCard(orderId, buyerId, canceled, line(28_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willThrow(new PaymentGatewayException("시간 초과"));
+
+        // when
+        cancel(orderId, buyerId, canceled, 22_000);
+
+        // then
+        assertThat(refundStatusOf(orderId)).isEqualTo("PROCESSING");
+        assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+    }
+
+    @Test
+    void 카드를_취소한_뒤_완료_처리가_실패하면_환불과_에스크로는_처리_중으로_남는다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(0);
+        UUID orderId = UUID.randomUUID();
+        PaymentLineFixture canceled = line(22_000);
+        paidByCard(orderId, buyerId, canceled, line(28_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 10_000L, FIXED_AT));
+
+        // when
+        cancel(orderId, buyerId, canceled, 22_000);
+
+        // then
+        assertThat(refundStatusOf(orderId)).isEqualTo("PROCESSING");
+        assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+        assertThat(balanceOf(buyerId)).isEqualTo(0);
+    }
+
+    @Test
+    void 환불이_처리_중인_항목을_다시_취소하면_예외로_거절된다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(0);
+        UUID orderId = UUID.randomUUID();
+        PaymentLineFixture canceled = line(22_000);
+        paidByCard(orderId, buyerId, canceled, line(28_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willThrow(new PaymentGatewayException("시간 초과"));
+        cancel(orderId, buyerId, canceled, 22_000);
+
+        // when, then
+        mockMvc.perform(cancelRequest(orderId, buyerId, UUID.randomUUID(), canceled, 22_000))
+                .andExpect(status().is4xxClientError());
+        verify(tossPaymentGateway, times(1)).cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any());
+    }
+
+    @Test
+    void 같은_요청을_다시_보내면_카드를_다시_취소하지_않고_기존_결과를_돌려준다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(0);
+        UUID orderId = UUID.randomUUID();
+        PaymentLineFixture canceled = line(22_000);
+        paidByCard(orderId, buyerId, canceled, line(28_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT));
+        UUID requestId = UUID.randomUUID();
+        mockMvc.perform(cancelRequest(orderId, buyerId, requestId, canceled, 22_000)).andExpect(status().isOk());
+
+        // when
+        mockMvc.perform(cancelRequest(orderId, buyerId, requestId, canceled, 22_000)).andExpect(status().isOk());
+
+        // then
+        verify(tossPaymentGateway, times(1)).cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any());
+    }
+
+    private void paidByCard(UUID orderId, UUID buyerId, PaymentLineFixture first, PaymentLineFixture second) throws Exception {
+        orderValidatesAs(orderId, buyerId, List.of(first, second));
+        tossApproves(orderId, first.amount() + second.amount());
+        confirmCard(orderId, buyerId, first.amount() + second.amount());
+    }
+
+    private void cancel(UUID orderId, UUID buyerId, PaymentLineFixture line, long amount) throws Exception {
+        mockMvc.perform(cancelRequest(orderId, buyerId, UUID.randomUUID(), line, amount));
+    }
+
+    private MockHttpServletRequestBuilder cancelRequest(
+            UUID orderId,
+            UUID buyerId,
+            UUID requestId,
+            PaymentLineFixture line,
+            long amount
+    ) {
+        return post("/api/payments/cancellations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "orderId": "%s",
+                          "buyerMemberId": "%s",
+                          "orderCancelRequestId": "%s",
+                          "refundType": "PARTIAL",
+                          "reason": "단순 변심",
+                          "items": [{"orderItemId": "%s", "refundAmount": %d}]
+                        }
+                        """.formatted(orderId, buyerId, requestId, line.orderItemId(), amount));
+    }
+
+    private String refundStatusOf(UUID orderId) {
+        return jdbcTemplate.queryForObject(
+                "select refund_status from payment.payment_refund where order_id = ?", String.class, orderId);
     }
 
     private void orderValidatesAs(UUID orderId, UUID buyerId, List<PaymentLineFixture> lines) {

@@ -2,6 +2,7 @@ package com.goods.payment.domain.model;
 
 import com.goods.payment.common.exception.EscrowNotFoundException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
+import com.goods.payment.common.exception.RefundInProgressException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import java.time.LocalDateTime;
@@ -72,7 +73,7 @@ public class OrderEscrows {
                 throw new InvalidOrderPaymentRequestException("해당 주문 항목에 대한 판매자 권한이 없습니다. orderItemId=" + orderItemId);
             }
             if (escrow.isProcessing()) {
-                throw new InvalidOrderPaymentRequestException("이미 환불이 처리 중인 주문 항목입니다. orderItemId=" + orderItemId);
+                throw new RefundInProgressException("이미 환불이 처리 중인 주문 항목입니다. orderItemId=" + orderItemId);
             }
             if (!escrow.isHeld()) {
                 throw new InvalidOrderPaymentRequestException("판매자 환불은 구매 확정 전 상태에서만 가능합니다.");
@@ -133,7 +134,7 @@ public class OrderEscrows {
                     .filter(Escrow::isProcessing)
                     .isPresent();
             if (processing) {
-                throw new InvalidOrderPaymentRequestException("이미 환불이 처리 중인 주문 항목입니다. orderItemId=" + orderItemId);
+                throw new RefundInProgressException("이미 환불이 처리 중인 주문 항목입니다. orderItemId=" + orderItemId);
             }
         }
         validateRefund(orderId, refundAmountByOrderItemId, Escrow::isHeld, Escrow::validateRefundable);
