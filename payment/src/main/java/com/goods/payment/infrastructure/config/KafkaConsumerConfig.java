@@ -5,6 +5,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.infrastructure.messaging.kafka.KafkaConsumerGroups;
 import com.goods.payment.infrastructure.messaging.kafka.KafkaTopics;
 import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
+import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.common.messaging.kafka.KafkaConsumerProps;
 import com.goods.payment.infrastructure.messaging.kafka.contract.MemberCreatedMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPurchaseConfirmedMessage;
@@ -87,11 +88,16 @@ public class KafkaConsumerConfig {
     @Bean
     public ConcurrentKafkaListenerContainerFactory<String, OrderPurchaseConfirmedMessage>
         orderPurchaseConfirmedKafkaListenerContainerFactory(
-            ConsumerFactory<String, OrderPurchaseConfirmedMessage> orderPurchaseConfirmedConsumerFactory
+            ConsumerFactory<String, OrderPurchaseConfirmedMessage> orderPurchaseConfirmedConsumerFactory,
+            KafkaTemplate<String, String> kafkaTemplate
     ) {
         ConcurrentKafkaListenerContainerFactory<String, OrderPurchaseConfirmedMessage> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(orderPurchaseConfirmedConsumerFactory);
+        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
+                kafkaTemplate,
+                KafkaTopics.ORDER_PURCHASE_CONFIRMED_DLQ,
+                InvalidOrderPaymentRequestException.class));
         return factory;
     }
 

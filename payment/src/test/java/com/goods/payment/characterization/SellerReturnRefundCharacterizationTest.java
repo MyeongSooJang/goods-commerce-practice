@@ -14,7 +14,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class SellerReturnRefundCharacterizationTest extends PaymentCharacterizationTest {
 
     @Test
-    void 판매자가_반품을_확인하면_항목_금액에서_왕복_배송비_6000원을_뺀_금액이_구매자_지갑으로_돌아온다() throws Exception {
+    void 판매자가_반품을_확인하면_항목_금액_전체가_구매자_지갑으로_돌아오고_에스크로는_환불_상태가_된다() throws Exception {
         // given
         UUID buyerId = memberWithBalance(30_000);
         UUID sellerId = UUID.randomUUID();
@@ -26,7 +26,8 @@ class SellerReturnRefundCharacterizationTest extends PaymentCharacterizationTest
         confirmReturn(orderId, sellerId, returned.orderItemId());
 
         // then
-        assertThat(balanceOf(buyerId)).isEqualTo(24_000);
+        assertThat(balanceOf(buyerId)).isEqualTo(30_000);
+        assertThat(escrowOf(orderId, returned.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
     }
 
     @Test

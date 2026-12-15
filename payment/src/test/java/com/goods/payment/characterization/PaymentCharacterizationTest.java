@@ -112,7 +112,7 @@ abstract class PaymentCharacterizationTest {
 
     protected Escrow escrowOf(UUID orderId, UUID orderItemId) {
         return escrowsOf(orderId).stream()
-                .filter(escrow -> escrow.getReferenceId().equals(orderItemId))
+                .filter(escrow -> escrow.getOrderItemId().equals(orderItemId))
                 .findFirst()
                 .orElseThrow();
     }
@@ -122,7 +122,7 @@ abstract class PaymentCharacterizationTest {
     }
 
     protected long escrowAmount(UUID orderId, UUID orderItemId) {
-        return escrowOf(orderId, orderItemId).getAmount().longValueExact();
+        return escrowOf(orderId, orderItemId).getAmount().amount();
     }
 
     protected int outboxCount(String eventType, String aggregateId) {

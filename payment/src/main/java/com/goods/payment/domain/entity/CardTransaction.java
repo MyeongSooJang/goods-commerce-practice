@@ -10,7 +10,6 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -63,13 +62,13 @@ public class CardTransaction {
     private CardTransactionCancelScope cancelScope;
 
     @Column(name = "requested_amount", nullable = false)
-    private BigDecimal requestedAmount;
+    private long requestedAmount;
 
     @Column(name = "approved_amount")
-    private BigDecimal approvedAmount;
+    private Long approvedAmount;
 
     @Column(name = "remaining_amount")
-    private BigDecimal remainingAmount;
+    private Long remainingAmount;
 
     @Column(name = "reason", length = 255)
     private String reason;
@@ -104,9 +103,9 @@ public class CardTransaction {
             CardTransactionType transactionType,
             CardTransactionStatus transactionStatus,
             CardTransactionCancelScope cancelScope,
-            BigDecimal requestedAmount,
-            BigDecimal approvedAmount,
-            BigDecimal remainingAmount,
+            long requestedAmount,
+            Long approvedAmount,
+            Long remainingAmount,
             String reason,
             String failureCode,
             String failureReason,
@@ -126,7 +125,7 @@ public class CardTransaction {
         this.transactionType = Objects.requireNonNull(transactionType);
         this.transactionStatus = Objects.requireNonNull(transactionStatus);
         this.cancelScope = cancelScope;
-        this.requestedAmount = Objects.requireNonNull(requestedAmount);
+        this.requestedAmount = requestedAmount;
         this.approvedAmount = approvedAmount;
         this.remainingAmount = remainingAmount;
         this.reason = reason;
@@ -144,7 +143,7 @@ public class CardTransaction {
             UUID referenceId,
             UUID buyerMemberId,
             String pgOrderId,
-            BigDecimal requestedAmount,
+            long requestedAmount,
             LocalDateTime requestedAt
     ) {
         return new CardTransaction(
@@ -181,7 +180,7 @@ public class CardTransaction {
             String pgOrderId,
             String pgPaymentKey,
             CardTransactionCancelScope cancelScope,
-            BigDecimal cancelAmount,
+            long cancelAmount,
             String reason,
             LocalDateTime requestedAt
     ) {
@@ -209,11 +208,11 @@ public class CardTransaction {
                 requestedAt
         );
     }
-    public void approve(String pgPaymentKey, BigDecimal approvedAmount, BigDecimal remainingAmount, LocalDateTime approvedAt) {
+    public void approve(String pgPaymentKey, long approvedAmount, long remainingAmount, LocalDateTime approvedAt) {
         validatePending();
         this.pgPaymentKey = Objects.requireNonNull(pgPaymentKey);
-        this.approvedAmount = Objects.requireNonNull(approvedAmount);
-        this.remainingAmount = Objects.requireNonNull(remainingAmount);
+        this.approvedAmount = approvedAmount;
+        this.remainingAmount = remainingAmount;
         this.approvedAt = Objects.requireNonNull(approvedAt);
         this.failedAt = null;
         this.failureCode = null;

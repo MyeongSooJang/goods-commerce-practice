@@ -31,6 +31,16 @@ public class KafkaTopicConfig {
     }
 
     @Bean
+    public NewTopic orderPurchaseConfirmedDlqTopic(
+            @Value("${kafka.topic.order-purchase-confirmed-dlq.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.ORDER_PURCHASE_CONFIRMED_DLQ)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
     public NewTopic auctionBidFeeChargeRequestedDlqTopic(
             @Value("${kafka.topic.auction-bid-fee-charge-requested-dlq.partitions:8}") int partitions
     ) {

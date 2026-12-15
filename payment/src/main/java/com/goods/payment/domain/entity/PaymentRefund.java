@@ -10,7 +10,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -45,7 +44,7 @@ public class PaymentRefund {
     private PaymentRefundMethod paymentMethod;
 
     @Column(name = "total_refund_amount", nullable = false, updatable = false)
-    private BigDecimal totalRefundAmount;
+    private long totalRefundAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "refund_status", nullable = false, length = 30)
@@ -73,7 +72,7 @@ public class PaymentRefund {
             UUID buyerMemberId,
             PaymentRefundType refundType,
             PaymentRefundMethod paymentMethod,
-            BigDecimal totalRefundAmount,
+            long totalRefundAmount,
             PaymentRefundStatus refundStatus,
             String refundReason,
             LocalDateTime createdAt,
@@ -96,14 +95,14 @@ public class PaymentRefund {
         this.failedAt = failedAt;
     }
 
-    public static PaymentRefund createRequested(
+    public static PaymentRefund createProcessing(
             UUID refundId,
             UUID orderCancelRequestId,
             UUID orderId,
             UUID buyerMemberId,
             PaymentRefundType refundType,
             PaymentRefundMethod paymentMethod,
-            BigDecimal totalRefundAmount,
+            long totalRefundAmount,
             String refundReason,
             LocalDateTime requestedAt
     ) {
@@ -116,7 +115,7 @@ public class PaymentRefund {
                 refundType,
                 paymentMethod,
                 totalRefundAmount,
-                PaymentRefundStatus.REQUESTED,
+                PaymentRefundStatus.PROCESSING,
                 refundReason,
                 now,
                 now,
@@ -125,12 +124,37 @@ public class PaymentRefund {
         );
     }
 
-    public void markProcessing(LocalDateTime updatedAt) {
-        if (refundStatus != PaymentRefundStatus.REQUESTED) {
-            throw new IllegalStateException("요청 상태의 환불만 처리 중으로 변경할 수 있습니다.");
-        }
-        this.refundStatus = PaymentRefundStatus.PROCESSING;
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+    public static PaymentRefund createFailed(
+            UUID refundId,
+            UUID orderCancelRequestId,
+            UUID orderId,
+            UUID buyerMemberId,
+            PaymentRefundType refundType,
+            PaymentRefundMethod paymentMethod,
+            long totalRefundAmount,
+            String refundReason,
+            LocalDateTime failedAt
+    ) {
+        LocalDateTime now = Objects.requireNonNull(failedAt);
+        return new PaymentRefund(
+                refundId,
+                orderCancelRequestId,
+                orderId,
+                buyerMemberId,
+                refundType,
+                paymentMethod,
+                totalRefundAmount,
+                PaymentRefundStatus.FAILED,
+                refundReason,
+                now,
+                now,
+                null,
+                now
+        );
+    }
+
+    public boolean isProcessing() {
+        return refundStatus == PaymentRefundStatus.PROCESSING;
     }
 
     public void markSucceeded(LocalDateTime completedAt, LocalDateTime updatedAt) {
@@ -153,9 +177,8 @@ public class PaymentRefund {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    private BigDecimal validateNonNegativeAmount(BigDecimal amount) {
-        Objects.requireNonNull(amount);
-        if (amount.compareTo(BigDecimal.ZERO) < 0) {
+    private long validateNonNegativeAmount(long amount) {
+        if (amount < 0) {
             throw new IllegalArgumentException("환불 금액은 음수일 수 없습니다.");
         }
         return amount;

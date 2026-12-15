@@ -6,11 +6,11 @@ import com.goods.payment.application.dto.OrderPaymentValidationCommand;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.entity.CardTransaction;
-import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
-import com.goods.payment.domain.enumtype.EscrowReferenceType;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -71,18 +71,19 @@ public class CardPaymentConfirmService {
                 cardTransaction.approve(
                         confirmation.paymentKey(),
                         cardTransaction.getRequestedAmount(),
-                        java.math.BigDecimal.ZERO,
+                        0L,
                         confirmation.approvedAt()
                 );
             }
 
             cardTransactionRepository.saveAll(cardTransactions);
-            List<Escrow> heldEscrows = createHeldEscrows(
-                    command,
+            OrderEscrows heldEscrows = OrderEscrows.hold(
+                    command.orderId(),
                     validationData.orderItems(),
+                    identifierGenerator,
                     confirmation.approvedAt()
             );
-            escrowRepository.saveAll(heldEscrows);
+            escrowRepository.saveAll(heldEscrows.findEscrows());
             saveOrderPaymentRecords(command, transactionGroupId, confirmation.approvedAt());
             cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
 
@@ -115,7 +116,7 @@ public class CardPaymentConfirmService {
         if (command.paymentKey() == null || command.paymentKey().isBlank()) {
             throw new InvalidCardPaymentRequestException("paymentKey는 필수입니다.");
         }
-        if (command.amount() == null || command.amount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+        if (command.amount() <= 0) {
             throw new InvalidCardPaymentRequestException("결제 금액은 0보다 커야 합니다.");
         }
 
@@ -123,7 +124,7 @@ public class CardPaymentConfirmService {
 
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
         OrderPaymentValidationData validationData = orderPaymentValidationService.validateOrderPayment(
-                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), command.amount())
+                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), java.math.BigDecimal.valueOf(command.amount()))
         );
         if (validationData == null || validationData.orderItems() == null || validationData.orderItems().isEmpty()) {
             throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 주문 항목이 없습니다.");
@@ -131,7 +132,7 @@ public class CardPaymentConfirmService {
 
         java.math.BigDecimal orderItemsTotalAmount = getOrderItemsTotalAmount(validationData);
 
-        if (orderItemsTotalAmount.compareTo(command.amount()) != 0) {
+        if (orderItemsTotalAmount.compareTo(java.math.BigDecimal.valueOf(command.amount())) != 0) {
             throw new InvalidCardPaymentRequestException("주문 항목 합계와 요청 결제 금액이 일치하지 않습니다.");
         }
         return validationData;
@@ -170,27 +171,8 @@ public class CardPaymentConfirmService {
                         orderItem.orderItemId(),
                         command.buyerId(),
                         command.orderId().toString(),
-                        orderItem.lineAmount(),
+                        orderItem.lineAmount().longValueExact(),
                         requestedAt
-                ))
-                .toList();
-    }
-
-    private List<Escrow> createHeldEscrows(
-            CardPaymentConfirmCommand command,
-            List<OrderPaymentValidationItemData> orderItems,
-            LocalDateTime createdAt
-    ) {
-        return orderItems.stream()
-                .map(orderItem -> Escrow.createHeld(
-                        identifierGenerator.generateUuid(),
-                        command.orderId(),
-                        orderItem.orderItemId(),
-                        EscrowReferenceType.ORDER_ITEM,
-                        command.buyerId(),
-                        orderItem.sellerId(),
-                        orderItem.lineAmount(),
-                        createdAt
                 ))
                 .toList();
     }
@@ -202,9 +184,7 @@ public class CardPaymentConfirmService {
         if (!Objects.equals(confirmation.orderId(), command.orderId().toString())) {
             throw new InvalidCardPaymentRequestException("승인된 주문 ID가 요청 주문 ID와 일치하지 않습니다.");
         }
-        if (confirmation.approvedAmount() == null
-                || command.amount() == null
-                || confirmation.approvedAmount().compareTo(command.amount()) != 0) {
+        if (confirmation.approvedAmount() != command.amount()) {
             throw new InvalidCardPaymentRequestException("승인된 결제 금액이 요청 금액과 일치하지 않습니다.");
         }
         if (!isAllowedPgMethod(confirmation.method())) {
@@ -271,7 +251,7 @@ public class CardPaymentConfirmService {
                 identifierGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerId(),
-                command.amount(),
+                java.math.BigDecimal.valueOf(command.amount()),
                 OrderPaymentMethod.CARD,
                 paidAt
         );
@@ -280,7 +260,7 @@ public class CardPaymentConfirmService {
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
                 identifierGenerator.generateUuid(),
                 savedOrderPayment.getOrderPaymentId(),
-                command.amount(),
+                java.math.BigDecimal.valueOf(command.amount()),
                 cardTransactionGroupId,
                 paidAt
         );

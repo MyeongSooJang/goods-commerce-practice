@@ -14,10 +14,15 @@ paths:
 - 잠금을 거는 조회는 이름 끝에 `ForUpdate`를 붙여 호출부에서 잠금이 보이게 한다 (`findByMemberIdForUpdate`). "있는지"만 묻는 조회는 `exists...`로 짓는다.
 - 조회는 `find`(`search`/`fetch`/`get` 대신), 판단은 `is/has/can`, 변경은 의도를 드러내는 동사(`cancel`, `changeShippingInfo`)를 쓴다. `setX` 금지.
 - `advance`, `proceed`처럼 한 번 더 해석해야 하는 단어 대신 `change`, `start`, `move`를 쓴다. 같은 동작을 가리키는 동사는 한 단어로 통일한다.
-- 새 `of`/`from`을 만들지 않는다. 값만 담는 객체는 `new`를 쓰고, 변환·결합처럼 하는 일이 있으면 그 일을 이름에 쓴다 (`ProductResponse.attachImages(product, images)`). 엔티티의 `create(...)`는 예외다. 기존 `of`/`from`은 범위 밖이면 고치지 않고 보고만 한다.
+- 새 `of`/`from`을 만들지 않는다. 값만 담는 객체는 `new`를 쓰고, 변환·결합처럼 하는 일이 있으면 그 일을 이름에 쓴다 (`ProductResponse.attachImages(product, images)`). 엔티티의 `create(...)`는 예외다.
 - 인자가 말해 주는 정보는 이름에 반복하지 않는다 (`changeStatusTo(next)` → `changeStatus(next)`). `To`/`By`는 인자 타입만으로 대상이 안 드러날 때만 붙인다.
 - 인자가 `UUID id`뿐이라 대상이 안 보이면 도메인 객체를 받거나 이름에 대상을 넣는다 (`validateSeller(sellerId)`).
 - `Summary`, `Info`, `Data`, `Manager`, `Helper` 같은 모호한 명사를 새 클래스·메서드 이름에 쓰지 않는다.
+
+## 수정하는 메서드의 이름
+
+- 이번 변경에서 **본문이나 시그니처를 고치는 기존 메서드**의 이름이 위 규칙에 어긋나면(동사로 시작하지 않는 `toX`, `of`/`from` 등) 이름도 같이 바꾼다. 요청 범위 안의 작업으로 본다. 호출부는 컴파일 오류로 찾아 함께 바꾼다.
+- 이번 변경에서 건드리지 않는 메서드는 이름이 어긋나 있어도 고치지 않고, 보고에 "범위 밖"으로만 적는다.
 
 ## 호출부
 

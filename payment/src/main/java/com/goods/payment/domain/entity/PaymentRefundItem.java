@@ -8,7 +8,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
-import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -32,7 +31,7 @@ public class PaymentRefundItem {
     private UUID orderItemId;
 
     @Column(name = "refund_amount", nullable = false, updatable = false)
-    private BigDecimal refundAmount;
+    private long refundAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -51,7 +50,7 @@ public class PaymentRefundItem {
             UUID refundItemId,
             UUID refundId,
             UUID orderItemId,
-            BigDecimal refundAmount,
+            long refundAmount,
             PaymentRefundItemStatus status,
             String failureReason,
             LocalDateTime createdAt,
@@ -71,7 +70,7 @@ public class PaymentRefundItem {
             UUID refundItemId,
             UUID refundId,
             UUID orderItemId,
-            BigDecimal refundAmount,
+            long refundAmount,
             LocalDateTime requestedAt
     ) {
         LocalDateTime now = Objects.requireNonNull(requestedAt);
@@ -108,9 +107,8 @@ public class PaymentRefundItem {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    private static BigDecimal validateNonNegativeAmount(BigDecimal amount) {
-        Objects.requireNonNull(amount);
-        if (amount.compareTo(BigDecimal.ZERO) < 0) {
+    private static long validateNonNegativeAmount(long amount) {
+        if (amount < 0) {
             throw new IllegalArgumentException("환불 금액은 음수일 수 없습니다.");
         }
         return amount;

@@ -70,7 +70,7 @@ public class ConfirmChargeService {
             confirmation = tossPaymentGateway.confirm(
                     command.paymentKey(),
                     command.pgOrderId(),
-                    command.amount()
+                    command.amount().longValueExact()
             );
             validateConfirmation(command, confirmation);
         } catch (PaymentGatewayException e) {
@@ -85,13 +85,13 @@ public class ConfirmChargeService {
                 .orElseThrow(WalletNotFoundException::new);
         // 승인 결과 db에 반영
         charge.approve(
-                confirmation.approvedAmount(),
+                BigDecimal.valueOf(confirmation.approvedAmount()),
                 confirmation.paymentKey(),
                 confirmation.approvedAt(),
                 resolveTossBankCode(confirmation)
         );
 
-        Money approvedAmount = new Money(confirmation.approvedAmount().longValueExact());
+        Money approvedAmount = new Money(confirmation.approvedAmount());
         WalletTransaction walletTransaction = wallet.charge(
                 identifierGenerator.generateUuid(),
                 approvedAmount,
@@ -137,8 +137,7 @@ public class ConfirmChargeService {
         if (!Objects.equals(confirmation.orderId(), command.pgOrderId())) {
             throw new ChargeConfirmationMismatchException("Toss 승인 응답의 orderId가 충전 요청과 일치하지 않습니다.");
         }
-        if (confirmation.approvedAmount() == null
-                || confirmation.approvedAmount().compareTo(command.amount()) != 0) {
+        if (command.amount().compareTo(BigDecimal.valueOf(confirmation.approvedAmount())) != 0) {
             throw new ChargeConfirmationMismatchException("Toss 승인 금액이 충전 요청 금액과 일치하지 않습니다.");
         }
     }

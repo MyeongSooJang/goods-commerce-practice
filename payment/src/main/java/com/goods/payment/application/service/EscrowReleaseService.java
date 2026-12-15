@@ -2,19 +2,13 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.EscrowReleaseCommand;
 import com.goods.payment.application.dto.EscrowReleaseResult;
-import com.goods.payment.common.exception.EscrowNotFoundException;
-import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
-import com.goods.payment.domain.entity.EscrowTransaction;
-import com.goods.payment.domain.enumtype.EscrowStatus;
+import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.application.port.PaymentEventPort;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,8 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class EscrowReleaseService {
 
     private final EscrowRepository escrowRepository;
-    private final EscrowTransactionRepository escrowTransactionRepository;
-    private final IdentifierGenerator identifierGenerator;
     private final PaymentEventPort paymentEventPort;
     private final TimeProvider timeProvider;
 
@@ -39,108 +31,26 @@ public class EscrowReleaseService {
      * 이미 RELEASED 상태면 기존 결과를 그대로 반환해 멱등하게 처리한다.
      */
     public EscrowReleaseResult releaseEscrow(EscrowReleaseCommand command) {
-        validateCommand(command);
-
         // orderItem 단위 escrow로 전환되어도 구매확정 단위는 orderId + sellerMemberId를 유지한다.
-        List<Escrow> sellerEscrows = escrowRepository.findAllByOrderIdAndSellerMemberId(
+        OrderEscrows sellerEscrows = new OrderEscrows(escrowRepository.findAllByOrderIdAndSellerMemberId(
                 command.orderId(),
                 command.sellerMemberId()
-        );
-        if (sellerEscrows.isEmpty()) {
-            throw new EscrowNotFoundException();
-        }
+        ));
 
         LocalDateTime now = timeProvider.now();
-        java.math.BigDecimal releasedAmount = java.math.BigDecimal.ZERO;
-        boolean releasedAny = false;
+        List<Escrow> releasedEscrows = sellerEscrows.release(now);
+        escrowRepository.saveAll(releasedEscrows);
 
-        for (Escrow escrow : sellerEscrows) {
-            if (escrow.isReleased()) {
-                releasedAmount = releasedAmount.add(escrow.getAmount());
-                continue;
-            }
-            if (escrow.isRefunded()) {
-                continue;
-            }
-            if (!escrow.isHeld()) {
-                throw new IllegalStateException("Escrow is not releasable.");
-            }
-
-            java.math.BigDecimal beforeAmount = escrow.getAmount();
-            escrow.release(now, now);
-            escrowRepository.save(escrow);
-            recordReleaseEscrowTransaction(escrow, beforeAmount, escrow.getAmount(), now);
-            releasedAny = true;
-            releasedAmount = releasedAmount.add(escrow.getAmount());
-
-            // settlement는 escrow 단위 원천 항목을 적재하므로, 해제된 escrow별로 후보를 발행한다.
-            paymentEventPort.announceSettlementCandidateCreated(escrow, command.confirmationType(), now);
-        }
-
-        if (!releasedAny) {
-            return existingResult(command.orderId(), releasedAmount);
+        // settlement는 escrow 단위 원천 항목을 적재하므로, 해제된 escrow별로 후보를 발행한다.
+        for (Escrow releasedEscrow : releasedEscrows) {
+            paymentEventPort.announceSettlementCandidateCreated(releasedEscrow, command.confirmationType(), now);
         }
 
         return new EscrowReleaseResult(
                 command.orderId(),
-                releasedAmount,
-                releasedAmount.compareTo(java.math.BigDecimal.ZERO) > 0 ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
+                sellerEscrows.findReleasedAmount().amount(),
+                sellerEscrows.findReleaseStatus(),
                 now
         );
-    }
-
-    /**
-     * 이미 해제된 escrow의 결과를 현재 응답 형식으로 재구성한다.
-     */
-    private EscrowReleaseResult existingResult(UUID orderId, java.math.BigDecimal releasedAmount) {
-        return new EscrowReleaseResult(
-                orderId,
-                releasedAmount,
-                releasedAmount.compareTo(java.math.BigDecimal.ZERO) > 0 ? EscrowStatus.RELEASED : EscrowStatus.REFUNDED,
-                timeProvider.now()
-        );
-    }
-
-    /**
-     * escrow 해제 계약의 최소 필수 입력만 검증한다.
-     */
-    private void validateCommand(EscrowReleaseCommand command) {
-        if (command == null) {
-            throw new InvalidOrderPaymentRequestException("에스크로 정산 요청은 필수입니다.");
-        }
-        if (command.orderId() == null) {
-            throw new InvalidOrderPaymentRequestException("주문 ID는 필수입니다.");
-        }
-        if (command.sellerMemberId() == null) {
-            throw new InvalidOrderPaymentRequestException("판매자 회원 ID는 필수입니다.");
-        }
-        if (command.confirmationType() == null) {
-            throw new InvalidOrderPaymentRequestException("구매 확정 유형은 필수입니다.");
-        }
-    }
-
-    private void recordReleaseEscrowTransaction(
-            Escrow escrow,
-            java.math.BigDecimal beforeAmount,
-            java.math.BigDecimal afterAmount,
-            LocalDateTime occurredAt
-    ) {
-        EscrowTransaction transaction = EscrowTransaction.release(
-                identifierGenerator.generateUuid(),
-                escrow.getEscrowId(),
-                escrow.getOrderId(),
-                escrow.isOrderItemReference() ? escrow.getReferenceId() : null,
-                escrow.getSellerMemberId(),
-                escrow.getBuyerMemberId(),
-                beforeAmount,
-                beforeAmount,
-                afterAmount,
-                null,
-                "ESCROW_RELEASE",
-                "escrow release",
-                occurredAt,
-                occurredAt
-        );
-        escrowTransactionRepository.save(transaction);
     }
 }

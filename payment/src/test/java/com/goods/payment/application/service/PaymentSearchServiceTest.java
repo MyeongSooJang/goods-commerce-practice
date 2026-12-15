@@ -24,7 +24,6 @@ import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
-import com.goods.payment.domain.repository.EscrowTransactionRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import java.math.BigDecimal;
@@ -59,8 +58,6 @@ class PaymentSearchServiceTest {
     @Mock
     private EscrowRepository escrowRepository;
 
-    @Mock
-    private EscrowTransactionRepository escrowTransactionRepository;
 
     @InjectMocks
     private PaymentSearchService paymentSearchService;
@@ -175,17 +172,12 @@ class PaymentSearchServiceTest {
     @Test
     @DisplayName("판매자 미입금 건은 HELD escrow 목록을 반환한다")
     void findAllPendingSellerIncomes_success_returnsHeldEscrows() {
-        Escrow escrow = Escrow.create(
+        Escrow escrow = Escrow.hold(
                 escrowId,
                 orderId,
                 UUID.randomUUID(),
                 memberId,
-                amount(8_000L),
-                EscrowStatus.HELD,
-                null,
-                null,
-                now.plusDays(7),
-                now,
+                new Money(8_000L),
                 now
         );
         given(escrowRepository.findPendingBySellerMemberId(any(), any())).willReturn(

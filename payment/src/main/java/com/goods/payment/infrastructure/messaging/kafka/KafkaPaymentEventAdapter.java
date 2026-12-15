@@ -146,7 +146,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
                                 escrow.getOrderId(),
                                 escrow.getEscrowId(),
                                 escrow.getSellerMemberId(),
-                                escrow.getAmount(),
+                                BigDecimal.valueOf(escrow.getAmount().amount()),
                                 escrow.getReleasedAt().atZone(KOREA_ZONE_ID).toInstant(),
                                 confirmationType,
                                 occurredAt.atZone(KOREA_ZONE_ID).toInstant()

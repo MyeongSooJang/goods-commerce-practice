@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.enumtype.OrderPaymentStatus;
 import jakarta.persistence.Column;
@@ -96,8 +97,8 @@ public class OrderPayment {
         );
     }
 
-    public void markRefundStatusByTotalRefundedAmount(BigDecimal totalRefundedAmount, LocalDateTime updatedAt) {
-        BigDecimal validatedRefundedAmount = validateNonNegativeAmount(totalRefundedAmount);
+    public void markRefundStatusByTotalRefundedAmount(long totalRefundedAmount, LocalDateTime updatedAt) {
+        BigDecimal validatedRefundedAmount = validateNonNegativeAmount(BigDecimal.valueOf(totalRefundedAmount));
         if (validatedRefundedAmount.compareTo(totalAmount) > 0) {
             throw new IllegalArgumentException("총 환불 금액이 총 결제 금액을 초과합니다.");
         }
@@ -110,6 +111,15 @@ public class OrderPayment {
             this.paymentStatus = OrderPaymentStatus.REFUNDED;
         }
         this.updatedAt = Objects.requireNonNull(updatedAt);
+    }
+
+    /**
+     * 요청한 구매자가 이 주문을 결제한 구매자인지 확인한다.
+     */
+    public void validateBuyer(UUID requestedBuyerMemberId) {
+        if (!Objects.equals(buyerMemberId, requestedBuyerMemberId)) {
+            throw new InvalidOrderPaymentRequestException("에스크로의 구매자 회원 ID가 요청과 일치하지 않습니다.");
+        }
     }
 
     private static BigDecimal validatePositiveAmount(BigDecimal amount) {

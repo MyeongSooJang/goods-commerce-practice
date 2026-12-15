@@ -45,9 +45,9 @@ grep으로 후보를 찾고, 걸린 줄을 열어 확인한다.
 - 도메인은 application DTO를 import하지 않는다. 필요하면 도메인용 record를 따로 두고 Service가 변환한다.
 - 옮길 때 **예외 종류·메시지와 실행 위치를 유지한다.** 예외 메시지가 DB에 저장되거나(실패 사유), `try` 안팎으로 옮겨지면 응답이 400에서 실패 기록으로 바뀔 수 있다.
 - **예외 타입을 바꾸면 그 예외를 `catch`하는 곳을 모두 찾는다** (`grep -rn "catch (IllegalArgumentException"`). 다른 Service가 그 예외로 결과 코드를 정하고 있을 수 있다.
-- 메서드가 길면 한 가지 일씩 private 메서드로 나눈다: 조회(`find...ForUpdate`), 외부 변환(`protect...`), 저장 묶음(`save...`), 결과 변환(`to...Result`). 의미 있는 이름의 지역 변수는 인라인하지 않는다.
-- 조회 결과를 다른 Service에 넘기는 일이 반복되면(`toXxxResult` 두 벌) result record에 도메인 객체를 받는 생성자를 둔다.
-- 범위 밖에서 본 문제는 고치지 않고 보고만 한다.
+- 메서드가 길면 한 가지 일씩 private 메서드로 나눈다: 조회(`find...ForUpdate`), 외부 변환(`protect...`), 저장 묶음(`save...`), 결과 변환(`create...Result`). 의미 있는 이름의 지역 변수는 인라인하지 않는다.
+- 조회 결과를 다른 Service에 넘기는 일이 반복되면(`createXxxResult` 두 벌) result record에 도메인 객체를 받는 생성자를 둔다.
+- 수정하는 메서드의 이름이 `method-naming.md`에 어긋나면 이름도 같이 고친다. 그 밖의 범위 밖 문제는 고치지 않고 보고만 한다.
 
 ## 5. 검증한다
 

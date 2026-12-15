@@ -1,7 +1,6 @@
 package com.goods.payment.application.dto;
 
-import com.goods.payment.domain.enumtype.EscrowTransactionType;
-import java.math.BigDecimal;
+import com.goods.payment.domain.enumtype.EscrowEventType;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -11,15 +10,11 @@ public record EscrowTransactionItemResult(
         UUID orderId,
         UUID orderItemId,
         UUID sellerMemberId,
-        UUID buyerMemberId,
-        EscrowTransactionType transactionType,
-        BigDecimal amount,
-        BigDecimal beforeAmount,
-        BigDecimal afterAmount,
-        UUID referenceId,
-        String referenceType,
+        EscrowEventType transactionType,
+        long amount,
+        long beforeAmount,
+        long afterAmount,
         String description,
-        LocalDateTime occurredAt,
-        LocalDateTime createdAt
+        LocalDateTime occurredAt
 ) {
 }

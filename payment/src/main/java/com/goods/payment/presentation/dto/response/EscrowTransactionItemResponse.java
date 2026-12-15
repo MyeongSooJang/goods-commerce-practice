@@ -1,8 +1,7 @@
 package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.EscrowTransactionItemResult;
-import com.goods.payment.domain.enumtype.EscrowTransactionType;
-import java.math.BigDecimal;
+import com.goods.payment.domain.enumtype.EscrowEventType;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -12,16 +11,12 @@ public record EscrowTransactionItemResponse(
         UUID orderId,
         UUID orderItemId,
         UUID sellerMemberId,
-        UUID buyerMemberId,
-        EscrowTransactionType transactionType,
-        BigDecimal amount,
-        BigDecimal beforeAmount,
-        BigDecimal afterAmount,
-        UUID referenceId,
-        String referenceType,
+        EscrowEventType transactionType,
+        long amount,
+        long beforeAmount,
+        long afterAmount,
         String description,
-        LocalDateTime occurredAt,
-        LocalDateTime createdAt
+        LocalDateTime occurredAt
 ) {
     public static EscrowTransactionItemResponse from(EscrowTransactionItemResult result) {
         return new EscrowTransactionItemResponse(
@@ -30,16 +25,12 @@ public record EscrowTransactionItemResponse(
                 result.orderId(),
                 result.orderItemId(),
                 result.sellerMemberId(),
-                result.buyerMemberId(),
                 result.transactionType(),
                 result.amount(),
                 result.beforeAmount(),
                 result.afterAmount(),
-                result.referenceId(),
-                result.referenceType(),
                 result.description(),
-                result.occurredAt(),
-                result.createdAt()
+                result.occurredAt()
         );
     }
 }
