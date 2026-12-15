@@ -34,6 +34,7 @@ import org.springframework.web.client.RestClientResponseException;
 public class TossPaymentGatewayImpl implements TossPaymentGateway {
 
     private static final String ALREADY_CANCELED_PAYMENT_CODE = "ALREADY_CANCELED_PAYMENT";
+    private static final String ALREADY_PROCESSED_PAYMENT_CODE = "ALREADY_PROCESSED_PAYMENT";
 
     private final RestClient restClient;
     private final TossPaymentsProperties properties;
@@ -92,13 +93,14 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
                     removeSecret(response)
             );
         } catch (RestClientResponseException e) {
-            throw new PaymentGatewayException(
-                    "토스 결제 승인 호출에 실패했습니다. status=%s body=%s"
-                            .formatted(e.getStatusCode(), e.getResponseBodyAsString()),
-                    e.getStatusCode().value(),
-                    toJson(e.getResponseBodyAsString()),
-                    e
-            );
+            String message = "토스 결제 승인 호출에 실패했습니다. status=%s body=%s"
+                    .formatted(e.getStatusCode(), e.getResponseBodyAsString());
+            int httpStatus = e.getStatusCode().value();
+            String failureBody = toJson(e.getResponseBodyAsString());
+            if (isDefiniteRejection(e, ALREADY_PROCESSED_PAYMENT_CODE)) {
+                throw new PaymentGatewayRejectedException(message, httpStatus, failureBody, e);
+            }
+            throw new PaymentGatewayException(message, httpStatus, failureBody, e);
         } catch (RestClientException e) {
             throw new PaymentGatewayException("토스 결제 승인 API 호출에 실패했습니다.", e);
         } catch (RuntimeException e) {
@@ -152,7 +154,7 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
             String message = "Toss cancel failed. status=%s body=%s".formatted(e.getStatusCode(), e.getResponseBodyAsString());
             int httpStatus = e.getStatusCode().value();
             String failureBody = toJson(e.getResponseBodyAsString());
-            if (isDefiniteRejection(e)) {
+            if (isDefiniteRejection(e, ALREADY_CANCELED_PAYMENT_CODE)) {
                 throw new PaymentGatewayRejectedException(message, httpStatus, failureBody, e);
             }
             throw new PaymentGatewayException(message, httpStatus, failureBody, e);
@@ -246,12 +248,12 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
         return value == null || value.isBlank();
     }
 
-    private boolean isDefiniteRejection(RestClientResponseException exception) {
+    private boolean isDefiniteRejection(RestClientResponseException exception, String alreadyProcessedCode) {
         int status = exception.getStatusCode().value();
         if (status == 408 || status == 409 || status == 429) {
             return false;
         }
-        if (exception.getResponseBodyAsString().contains(ALREADY_CANCELED_PAYMENT_CODE)) {
+        if (exception.getResponseBodyAsString().contains(alreadyProcessedCode)) {
             return false;
         }
         return exception.getStatusCode().is4xxClientError();

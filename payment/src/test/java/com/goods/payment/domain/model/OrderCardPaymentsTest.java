@@ -197,6 +197,7 @@ class OrderCardPaymentsTest {
                 orderItemId,
                 buyerMemberId,
                 "pg-order",
+                paymentKey,
                 amount,
                 NOW
         );

@@ -144,6 +144,7 @@ public class CardTransaction {
             UUID referenceId,
             UUID buyerMemberId,
             String pgOrderId,
+            String pgPaymentKey,
             long requestedAmount,
             LocalDateTime requestedAt
     ) {
@@ -155,7 +156,7 @@ public class CardTransaction {
                 CardTransactionReferenceType.ORDER_ITEM,
                 buyerMemberId,
                 pgOrderId,
-                null,
+                Objects.requireNonNull(pgPaymentKey),
                 CardTransactionType.PAYMENT,
                 CardTransactionStatus.PENDING,
                 null,
@@ -264,6 +265,10 @@ public class CardTransaction {
         );
         cancelTransaction.approve(Objects.requireNonNull(pgPaymentKey), cancelAmount, remainingAmount, canceledAt);
         return cancelTransaction;
+    }
+
+    public boolean isApproved() {
+        return transactionStatus == CardTransactionStatus.SUCCESS;
     }
 
     public boolean isPending() {

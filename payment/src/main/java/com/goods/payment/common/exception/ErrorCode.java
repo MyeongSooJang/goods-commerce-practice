@@ -32,6 +32,7 @@ public enum ErrorCode {
 
     INSUFFICIENT_WALLET_BALANCE(HttpStatus.CONFLICT, "예치금 잔액이 부족합니다."),
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),
+    CARD_PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT, "같은 주문의 카드 결제가 이미 진행 중이거나 승인되었습니다."),
     PAYMENT_GATEWAY_ERROR(HttpStatus.BAD_GATEWAY, "결제 게이트웨이 처리 중 오류가 발생했습니다.");
 
     private final HttpStatus httpStatus;

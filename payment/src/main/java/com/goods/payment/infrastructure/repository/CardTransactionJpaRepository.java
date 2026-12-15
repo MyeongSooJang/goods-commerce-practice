@@ -13,6 +13,8 @@ public interface CardTransactionJpaRepository extends JpaRepository<CardTransact
 
     List<CardTransaction> findByTransactionGroupId(UUID transactionGroupId);
 
+    List<CardTransaction> findByPgOrderIdAndTransactionType(String pgOrderId, CardTransactionType transactionType);
+
     @Query("""
             select cardTransaction
             from CardTransaction cardTransaction
