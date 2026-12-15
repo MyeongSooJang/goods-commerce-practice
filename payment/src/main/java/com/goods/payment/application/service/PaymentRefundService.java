@@ -25,6 +25,7 @@ import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.OrderEscrows;
+import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -96,6 +97,51 @@ public class PaymentRefundService {
             return cancelCardAndCompleteRefund(started.result().refundId(), completionFlow);
         }
         return finishAfterCommit(started, command.items());
+    }
+
+    public PaymentRefundResult recoverProcessingRefund(UUID refundId) {
+        PaymentRefund refund = findRefund(refundId);
+        if (!refund.isProcessing()) {
+            return findRefundResult(refundId);
+        }
+
+        List<PaymentRefundItemCommand> itemCommands = createRefundItemCommands(
+                paymentRefundItemRepository.findAllByRefundId(refundId)
+        );
+        List<CardTransaction> orderCardPayments = findOrderCardPayments(refund.getOrderId());
+        Map<UUID, CardTransaction> originalPaymentMap = mapOriginalPaymentsByOrderItemId(orderCardPayments);
+        long cardRefundAmount = calculateTotalRefundAmount(findCardRefundItems(itemCommands, originalPaymentMap));
+
+        TossPayment tossPayment = tossPaymentGateway.findPayment(resolveCardPaymentKey(orderCardPayments));
+        long unrecordedCanceledAmount = tossPayment.findCanceledAmount() - sumRecordedCancelAmount(orderCardPayments);
+        if (cardRefundAmount > 0 && unrecordedCanceledAmount >= cardRefundAmount) {
+            RefundStepResult completed = transactionTemplate.execute(status -> completeCardRefund(
+                    refundId,
+                    cardRefundAmount,
+                    tossPayment.findLastCanceledAt(),
+                    CompletionFlow.RECOVERY
+            ));
+            return completed.result();
+        }
+        return transactionTemplate.execute(
+                status -> failProcessingRefund(refundId, "Toss에서 카드 취소가 확인되지 않았습니다.")
+        );
+    }
+
+    private List<CardTransaction> findOrderCardPayments(UUID orderId) {
+        List<UUID> orderItemIds = escrowRepository.findAllByOrderId(orderId).stream()
+                .map(Escrow::getOrderItemId)
+                .toList();
+        return cardTransactionRepository.findSuccessfulPaymentsByOrderItemIds(orderItemIds);
+    }
+
+    private long sumRecordedCancelAmount(List<CardTransaction> originalPayments) {
+        List<UUID> originalTransactionIds = originalPayments.stream()
+                .map(CardTransaction::getCardTransactionId)
+                .toList();
+        return cardTransactionRepository.findSuccessfulCancelsByRelatedTransactionIds(originalTransactionIds).stream()
+                .mapToLong(this::resolveApprovedAmount)
+                .sum();
     }
 
     private PaymentRefundResult cancelCardAndCompleteRefund(UUID refundId, CompletionFlow completionFlow) {
@@ -924,7 +970,8 @@ public class PaymentRefundService {
 
     private enum CompletionFlow {
         CANCELLATION_API,
-        SELLER_REFUND_KAFKA
+        SELLER_REFUND_KAFKA,
+        RECOVERY
     }
 
     private String resolveFailureReason(String failureReason) {

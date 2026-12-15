@@ -1,5 +1,7 @@
 package com.goods.payment.domain.model;
 
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 
 public record TossPayment(
@@ -16,5 +18,13 @@ public record TossPayment(
                 .filter(TossPaymentCancel::isDone)
                 .mapToLong(TossPaymentCancel::cancelAmount)
                 .sum();
+    }
+
+    public LocalDateTime findLastCanceledAt() {
+        return cancels.stream()
+                .filter(TossPaymentCancel::isDone)
+                .map(TossPaymentCancel::canceledAt)
+                .max(Comparator.naturalOrder())
+                .orElseThrow(() -> new IllegalStateException("완료된 카드 취소가 없습니다."));
     }
 }

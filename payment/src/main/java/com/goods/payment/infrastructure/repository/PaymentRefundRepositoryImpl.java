@@ -3,6 +3,7 @@ package com.goods.payment.infrastructure.repository;
 import com.goods.payment.domain.entity.PaymentRefund;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.repository.PaymentRefundRepository;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,6 +36,17 @@ public class PaymentRefundRepositoryImpl implements PaymentRefundRepository {
     @Override
     public Optional<PaymentRefund> findLatestByOrderId(UUID orderId) {
         return paymentRefundJpaRepository.findFirstByOrderIdOrderByCreatedAtDesc(orderId);
+    }
+
+    @Override
+    public List<PaymentRefund> findAllByRefundStatusAndUpdatedAtBefore(
+            PaymentRefundStatus refundStatus,
+            LocalDateTime updatedBefore
+    ) {
+        return paymentRefundJpaRepository.findAllByRefundStatusAndUpdatedAtBeforeOrderByCreatedAtAsc(
+                refundStatus,
+                updatedBefore
+        );
     }
 
     @Override
