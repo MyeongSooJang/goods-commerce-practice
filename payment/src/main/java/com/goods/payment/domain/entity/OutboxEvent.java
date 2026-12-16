@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "outbox_events", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class OutboxEvent {
+public class OutboxEvent extends AssignedIdEntity {
 
     private static final int MAX_RETRY_COUNT = 5;
 

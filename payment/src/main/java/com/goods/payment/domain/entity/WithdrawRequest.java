@@ -23,7 +23,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "withdraw_request", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class WithdrawRequest {
+public class WithdrawRequest extends AssignedIdEntity {
 
     @Id
     @Column(name = "withdraw_request_id", nullable = false, updatable = false)

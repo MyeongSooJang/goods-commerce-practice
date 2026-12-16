@@ -23,7 +23,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "order_payment", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class OrderPayment {
+public class OrderPayment extends AssignedIdEntity {
 
     @Id
     @Column(name = "order_payment_id", nullable = false, updatable = false)

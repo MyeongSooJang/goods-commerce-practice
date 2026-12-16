@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "auction_deposit", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class AuctionDeposit {
+public class AuctionDeposit extends AssignedIdEntity {
 
     @Id
     @Column(name = "auction_deposit_id", nullable = false, updatable = false)

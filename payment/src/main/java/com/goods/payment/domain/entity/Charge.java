@@ -23,7 +23,7 @@ import lombok.NoArgsConstructor;
  * 충전 요청과 확인 결과를 표현하는 charge aggregate다.
  * 요청 생성 이후 PENDING, SUCCESS, FAILED, CANCELLED 상태 전이를 스스로 보장한다.
  */
-public class Charge {
+public class Charge extends AssignedIdEntity {
 
     @Id
     @Column(name = "charge_id", nullable = false, updatable = false)

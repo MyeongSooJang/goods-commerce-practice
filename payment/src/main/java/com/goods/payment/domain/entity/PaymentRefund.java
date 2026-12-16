@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "payment_refund", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PaymentRefund {
+public class PaymentRefund extends AssignedIdEntity {
 
     @Id
     @Column(name = "refund_id", nullable = false, updatable = false)
