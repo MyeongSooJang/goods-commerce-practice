@@ -15,7 +15,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.domain.model.Money;
@@ -38,7 +38,7 @@ public class ConfirmChargeService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final TossPaymentGateway tossPaymentGateway;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     /**
@@ -49,7 +49,7 @@ public class ConfirmChargeService {
         validateCommand(command);
 
         // 충전 내역을 조회하여 PENDING 상태인지, PG 승인 정보와 일치하는지 검증한다.
-        Charge charge = chargeRepository.findByChargeId(command.chargeId())
+        Charge charge = chargeRepository.findById(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
 
         if (!charge.isPending()) {
@@ -94,9 +94,9 @@ public class ConfirmChargeService {
 
         Money approvedAmount = new Money(confirmation.approvedAmount());
         WalletTransaction walletTransaction = wallet.charge(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 approvedAmount,
-                charge.getChargeId(),
+                charge.getId(),
                 confirmation.approvedAt()
         );
 
@@ -105,7 +105,7 @@ public class ConfirmChargeService {
         walletTransactionRepository.save(walletTransaction);
 
         return new ChargeConfirmResult(
-                charge.getChargeId(),
+                charge.getId(),
                 charge.getChargeStatus(),
                 charge.getApprovedAmount(),
                 BigDecimal.valueOf(wallet.getBalance().amount()),

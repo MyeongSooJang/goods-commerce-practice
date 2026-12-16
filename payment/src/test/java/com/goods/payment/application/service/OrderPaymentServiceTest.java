@@ -21,7 +21,7 @@ import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
@@ -59,7 +59,7 @@ class OrderPaymentServiceTest {
     private OrderPaymentAllocationRepository orderPaymentAllocationRepository;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
+    private IdGenerator idGenerator;
 
     @Mock
     private TimeProvider timeProvider;
@@ -106,7 +106,7 @@ class OrderPaymentServiceTest {
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
             given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
-            given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID(), escrowId);
+            given(idGenerator.generateUuid()).willReturn(UUID.randomUUID(), escrowId);
             given(walletRepository.save(any(Wallet.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletTransactionRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
             given(escrowRepository.saveAll(any())).willAnswer(invocation -> invocation.getArgument(0));
@@ -144,7 +144,7 @@ class OrderPaymentServiceTest {
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
             given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
-            given(identifierGenerator.generateUuid())
+            given(idGenerator.generateUuid())
                     .willReturn(UUID.randomUUID(), escrowId, secondEscrowId);
             given(walletRepository.save(any(Wallet.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletTransactionRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));

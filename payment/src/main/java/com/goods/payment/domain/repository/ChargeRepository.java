@@ -8,11 +8,11 @@ import org.springframework.data.domain.Pageable;
 
 public interface ChargeRepository {
 
-    Optional<Charge> findByChargeId(UUID chargeId);
+    Optional<Charge> findById(UUID chargeId);
 
     Optional<Charge> findByPgOrderId(String pgOrderId);
 
-    Optional<Charge> findByChargeIdAndMemberId(UUID chargeId, UUID memberId);
+    Optional<Charge> findByIdAndMemberId(UUID chargeId, UUID memberId);
 
     Page<Charge> findByMemberId(UUID memberId, Pageable pageable);
 

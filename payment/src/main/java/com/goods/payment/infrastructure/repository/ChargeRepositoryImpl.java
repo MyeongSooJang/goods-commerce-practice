@@ -21,7 +21,7 @@ public class ChargeRepositoryImpl implements ChargeRepository {
     }
 
     @Override
-    public Optional<Charge> findByChargeId(UUID chargeId) {
+    public Optional<Charge> findById(UUID chargeId) {
         return chargeJpaRepository.findById(chargeId);
     }
 
@@ -31,8 +31,8 @@ public class ChargeRepositoryImpl implements ChargeRepository {
     }
 
     @Override
-    public Optional<Charge> findByChargeIdAndMemberId(UUID chargeId, UUID memberId) {
-        return chargeJpaRepository.findByChargeIdAndMemberId(chargeId, memberId);
+    public Optional<Charge> findByIdAndMemberId(UUID chargeId, UUID memberId) {
+        return chargeJpaRepository.findByIdAndMemberId(chargeId, memberId);
     }
 
     @Override

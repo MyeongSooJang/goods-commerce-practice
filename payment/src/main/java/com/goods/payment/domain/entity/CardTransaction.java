@@ -25,7 +25,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "card_transaction", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class CardTransaction {
+public class CardTransaction extends AssignedIdEntity {
 
     @Id
     @Column(name = "card_transaction_id", nullable = false, updatable = false)

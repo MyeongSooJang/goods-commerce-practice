@@ -32,7 +32,7 @@ import com.goods.payment.domain.repository.PaymentRefundItemRepository;
 import com.goods.payment.domain.repository.PaymentRefundRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
@@ -60,7 +60,7 @@ public class PaymentRefundService {
     private final CardTransactionRepository cardTransactionRepository;
     private final EscrowRepository escrowRepository;
     private final TossPaymentGateway tossPaymentGateway;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderRefundNotificationGateway orderRefundNotificationGateway;
@@ -86,7 +86,7 @@ public class PaymentRefundService {
 
         PaymentRefund existingRefund = findExistingRefundByRequestId(command.orderCancelRequestId());
         if (existingRefund != null) {
-            return findRefundResult(existingRefund.getRefundId());
+            return findRefundResult(existingRefund.getId());
         }
 
         PaymentRefundResult started = transactionTemplate.execute(status -> startRefund(command, completionFlow));
@@ -175,7 +175,7 @@ public class PaymentRefundService {
         LocalDateTime requestedAt = timeProvider.now();
         long totalRefundAmount = command.calculateTotalRefundAmount();
 
-        UUID refundId = identifierGenerator.generateUuid();
+        UUID refundId = idGenerator.generateUuid();
         List<PaymentRefundItem> items = createRequestedRefundItems(refundId, command.items(), requestedAt);
         OrderCardPayments cardPayments = findCardPayments(findOrderItemIds(items));
         PaymentRefundMethod paymentMethod = cardPayments.resolveRefundMethod(items);
@@ -325,7 +325,7 @@ public class PaymentRefundService {
     }
 
     private PaymentRefund findRefund(UUID refundId) {
-        return paymentRefundRepository.findByRefundId(refundId)
+        return paymentRefundRepository.findById(refundId)
                 .orElseThrow(() -> new InvalidOrderPaymentRequestException("환불을 찾을 수 없습니다. refundId=" + refundId));
     }
 
@@ -388,7 +388,7 @@ public class PaymentRefundService {
     ) {
         return itemCommands.stream()
                 .map(item -> PaymentRefundItem.createRequested(
-                        identifierGenerator.generateUuid(),
+                        idGenerator.generateUuid(),
                         refundId,
                         item.orderItemId(),
                         new Money(item.refundAmount()),
@@ -406,17 +406,17 @@ public class PaymentRefundService {
                 .orElseThrow(WalletNotFoundException::new);
 
         WalletTransaction refundTransaction = buyerWallet.receiveRefund(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 new Money(refundAmount),
-                paymentRefund.getRefundId(),
+                paymentRefund.getId(),
                 refundedAt
         );
         walletRepository.save(buyerWallet);
         walletTransactionRepository.save(refundTransaction);
 
         return PaymentRefundAllocation.walletAllocation(
-                identifierGenerator.generateUuid(),
-                paymentRefund.getRefundId(),
+                idGenerator.generateUuid(),
+                paymentRefund.getId(),
                 new Money(refundAmount),
                 refundTransaction.getId(),
                 refundedAt
@@ -466,7 +466,7 @@ public class PaymentRefundService {
                 cardPayments.findPaymentKey(),
                 refund.getRefundReason(),
                 cardPayments.sumCardRefundAmount(items).amount(),
-                refund.getRefundId()
+                refund.getId()
         );
     }
 
@@ -479,20 +479,20 @@ public class PaymentRefundService {
     ) {
         OrderCardPayments cardPayments = findCardPayments(findOrderItemIds(items));
 
-        UUID cancelTransactionGroupId = identifierGenerator.generateUuid();
+        UUID cancelTransactionGroupId = idGenerator.generateUuid();
         List<CardTransaction> cancelTransactions = cardPayments.cancel(
                 refund,
                 items,
                 canceledAmount,
                 cancelTransactionGroupId,
-                identifierGenerator,
+                idGenerator,
                 canceledAt
         );
         cardTransactionRepository.saveAll(cancelTransactions);
 
         return List.of(PaymentRefundAllocation.cardAllocation(
-                identifierGenerator.generateUuid(),
-                refund.getRefundId(),
+                idGenerator.generateUuid(),
+                refund.getId(),
                 cardPayments.sumCardRefundAmount(items),
                 cancelTransactionGroupId,
                 refundedAt
@@ -575,7 +575,7 @@ public class PaymentRefundService {
                 : paymentRefund.getCompletedAt();
 
         return new PaymentRefundResult(
-                paymentRefund.getRefundId(),
+                paymentRefund.getId(),
                 paymentRefund.getOrderId(),
                 paymentRefund.getOrderCancelRequestId(),
                 paymentRefund.getRefundStatus(),

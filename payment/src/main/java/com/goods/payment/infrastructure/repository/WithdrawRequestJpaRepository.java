@@ -19,6 +19,6 @@ public interface WithdrawRequestJpaRepository extends JpaRepository<WithdrawRequ
     boolean existsByMemberIdAndStatus(UUID memberId, WithdrawStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select withdrawRequest from WithdrawRequest withdrawRequest where withdrawRequest.withdrawRequestId = :withdrawRequestId")
+    @Query("select withdrawRequest from WithdrawRequest withdrawRequest where withdrawRequest.id = :withdrawRequestId")
     Optional<WithdrawRequest> findByIdForUpdate(@Param("withdrawRequestId") UUID withdrawRequestId);
 }

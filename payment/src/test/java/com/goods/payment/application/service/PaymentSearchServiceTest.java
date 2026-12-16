@@ -134,7 +134,7 @@ class PaymentSearchServiceTest {
     void findChargeDetail_success_returnsChargeDetail() {
         Charge charge = Charge.create(chargeId, memberId, walletId, amount(10_000L), "CHARGE-1", now);
         charge.approve(amount(10_000L), "payment-key", now.plusMinutes(1), "92");
-        given(chargeRepository.findByChargeIdAndMemberId(chargeId, memberId)).willReturn(Optional.of(charge));
+        given(chargeRepository.findByIdAndMemberId(chargeId, memberId)).willReturn(Optional.of(charge));
 
         ChargeDetailResult result = paymentSearchService.findChargeDetail(memberId, chargeId);
 
@@ -146,7 +146,7 @@ class PaymentSearchServiceTest {
     @Test
     @DisplayName("본인 charge가 아니면 ChargeNotFoundException이 발생한다")
     void findChargeDetail_notOwned_throwsException() {
-        given(chargeRepository.findByChargeIdAndMemberId(chargeId, memberId)).willReturn(Optional.empty());
+        given(chargeRepository.findByIdAndMemberId(chargeId, memberId)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> paymentSearchService.findChargeDetail(memberId, chargeId))
                 .isInstanceOf(ChargeNotFoundException.class);

@@ -21,11 +21,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "payment_refund_allocation", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PaymentRefundAllocation {
+public class PaymentRefundAllocation extends AssignedIdEntity {
 
     @Id
     @Column(name = "refund_allocation_id", nullable = false, updatable = false)
-    private UUID refundAllocationId;
+    private UUID id;
 
     @Column(name = "refund_id", nullable = false, updatable = false)
     private UUID refundId;
@@ -48,7 +48,7 @@ public class PaymentRefundAllocation {
     private LocalDateTime createdAt;
 
     private PaymentRefundAllocation(
-            UUID refundAllocationId,
+            UUID id,
             UUID refundId,
             PaymentAllocationMethod method,
             Money amount,
@@ -56,7 +56,7 @@ public class PaymentRefundAllocation {
             UUID walletRefundTransactionId,
             LocalDateTime createdAt
     ) {
-        this.refundAllocationId = Objects.requireNonNull(refundAllocationId);
+        this.id = Objects.requireNonNull(id);
         this.refundId = Objects.requireNonNull(refundId);
         this.method = Objects.requireNonNull(method);
         this.amount = validatePositiveAmount(amount);
@@ -66,14 +66,14 @@ public class PaymentRefundAllocation {
     }
 
     public static PaymentRefundAllocation walletAllocation(
-            UUID refundAllocationId,
+            UUID id,
             UUID refundId,
             Money amount,
             UUID walletRefundTransactionId,
             LocalDateTime createdAt
     ) {
         return new PaymentRefundAllocation(
-                refundAllocationId,
+                id,
                 refundId,
                 PaymentAllocationMethod.WALLET,
                 amount,
@@ -84,14 +84,14 @@ public class PaymentRefundAllocation {
     }
 
     public static PaymentRefundAllocation cardAllocation(
-            UUID refundAllocationId,
+            UUID id,
             UUID refundId,
             Money amount,
             UUID cardCancelTransactionGroupId,
             LocalDateTime createdAt
     ) {
         return new PaymentRefundAllocation(
-                refundAllocationId,
+                id,
                 refundId,
                 PaymentAllocationMethod.CARD,
                 amount,

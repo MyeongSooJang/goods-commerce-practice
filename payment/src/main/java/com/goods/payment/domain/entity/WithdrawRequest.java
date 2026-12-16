@@ -23,11 +23,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "withdraw_request", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class WithdrawRequest {
+public class WithdrawRequest extends AssignedIdEntity {
 
     @Id
     @Column(name = "withdraw_request_id", nullable = false, updatable = false)
-    private UUID withdrawRequestId;
+    private UUID id;
 
     @Column(name = "member_id", nullable = false, updatable = false)
     private UUID memberId;
@@ -76,7 +76,7 @@ public class WithdrawRequest {
     private LocalDateTime updatedAt;
 
     private WithdrawRequest(
-            UUID withdrawRequestId,
+            UUID id,
             UUID memberId,
             UUID walletId,
             Money amount,
@@ -92,7 +92,7 @@ public class WithdrawRequest {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        this.withdrawRequestId = Objects.requireNonNull(withdrawRequestId);
+        this.id = Objects.requireNonNull(id);
         this.memberId = Objects.requireNonNull(memberId);
         this.walletId = Objects.requireNonNull(walletId);
         this.amount = Objects.requireNonNull(amount);
@@ -109,7 +109,7 @@ public class WithdrawRequest {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    public static WithdrawRequest create(UUID withdrawRequestId,
+    public static WithdrawRequest create(UUID id,
                                          UUID memberId,
                                          UUID walletId,
                                          Money amount,
@@ -119,7 +119,7 @@ public class WithdrawRequest {
         WithdrawPolicy.validateAmount(amount);
         Money fee = WithdrawPolicy.calculateFee();
         Money actualAmount = amount.minus(fee);
-        return new WithdrawRequest(withdrawRequestId,
+        return new WithdrawRequest(id,
                                    memberId,
                                    walletId,
                                    amount,
@@ -141,7 +141,7 @@ public class WithdrawRequest {
                                           LocalDateTime withdrawnAt)
     {
         validateWallet(wallet);
-        return wallet.withdraw(transactionId, amount, withdrawRequestId, withdrawnAt);
+        return wallet.withdraw(transactionId, amount, id, withdrawnAt);
     }
 
     public WalletTransaction refundTo(Wallet wallet,
@@ -150,7 +150,7 @@ public class WithdrawRequest {
     {
         validateStatus(WithdrawStatus.FAILED);
         validateWallet(wallet);
-        return wallet.refundWithdrawal(transactionId, amount, withdrawRequestId, refundedAt);
+        return wallet.refundWithdrawal(transactionId, amount, id, refundedAt);
     }
 
     public void complete(LocalDateTime processedAt) {

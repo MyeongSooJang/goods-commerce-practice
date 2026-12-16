@@ -21,11 +21,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "order_payment_allocation", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class OrderPaymentAllocation {
+public class OrderPaymentAllocation extends AssignedIdEntity {
 
     @Id
     @Column(name = "allocation_id", nullable = false, updatable = false)
-    private UUID allocationId;
+    private UUID id;
 
     @Column(name = "order_payment_id", nullable = false, updatable = false)
     private UUID orderPaymentId;
@@ -48,7 +48,7 @@ public class OrderPaymentAllocation {
     private LocalDateTime createdAt;
 
     private OrderPaymentAllocation(
-            UUID allocationId,
+            UUID id,
             UUID orderPaymentId,
             OrderPaymentMethod method,
             Money amount,
@@ -56,7 +56,7 @@ public class OrderPaymentAllocation {
             UUID walletTransactionId,
             LocalDateTime createdAt
     ) {
-        this.allocationId = Objects.requireNonNull(allocationId);
+        this.id = Objects.requireNonNull(id);
         this.orderPaymentId = Objects.requireNonNull(orderPaymentId);
         this.method = Objects.requireNonNull(method);
         this.amount = validatePositiveAmount(amount);
@@ -66,14 +66,14 @@ public class OrderPaymentAllocation {
     }
 
     public static OrderPaymentAllocation walletAllocation(
-            UUID allocationId,
+            UUID id,
             UUID orderPaymentId,
             Money amount,
             UUID walletTransactionId,
             LocalDateTime createdAt
     ) {
         return new OrderPaymentAllocation(
-                allocationId,
+                id,
                 orderPaymentId,
                 OrderPaymentMethod.WALLET,
                 amount,
@@ -84,14 +84,14 @@ public class OrderPaymentAllocation {
     }
 
     public static OrderPaymentAllocation cardAllocation(
-            UUID allocationId,
+            UUID id,
             UUID orderPaymentId,
             Money amount,
             UUID cardTransactionGroupId,
             LocalDateTime createdAt
     ) {
         return new OrderPaymentAllocation(
-                allocationId,
+                id,
                 orderPaymentId,
                 OrderPaymentMethod.CARD,
                 amount,

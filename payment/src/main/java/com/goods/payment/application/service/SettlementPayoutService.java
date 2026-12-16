@@ -8,7 +8,7 @@ import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +25,7 @@ public class SettlementPayoutService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final PaymentEventPort paymentEventPort;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     public void payout(SettlementPayoutCommand command) {
@@ -37,7 +37,7 @@ public class SettlementPayoutService {
             }
             Wallet sellerWallet = walletRepository.findByMemberId(command.sellerMemberId())
                     .orElseThrow(WalletNotFoundException::new);
-            WalletTransaction settlementTransaction = sellerWallet.receiveSettlement(identifierGenerator.generateUuid(),
+            WalletTransaction settlementTransaction = sellerWallet.receiveSettlement(idGenerator.generateUuid(),
                                                                                     new Money(command.payoutAmount()),
                                                                                     command.settlementId(),
                                                                                     command.settlementType(),

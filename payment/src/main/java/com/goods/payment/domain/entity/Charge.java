@@ -23,11 +23,11 @@ import lombok.NoArgsConstructor;
  * 충전 요청과 확인 결과를 표현하는 charge aggregate다.
  * 요청 생성 이후 PENDING, SUCCESS, FAILED, CANCELLED 상태 전이를 스스로 보장한다.
  */
-public class Charge {
+public class Charge extends AssignedIdEntity {
 
     @Id
     @Column(name = "charge_id", nullable = false, updatable = false)
-    private UUID chargeId;
+    private UUID id;
 
     @Column(name = "member_id", nullable = false)
     private UUID memberId;
@@ -70,7 +70,7 @@ public class Charge {
      * 전체 필드 생성자 (테스트나 필수 상황에서 사용)
      */
     private Charge(
-            UUID chargeId,
+            UUID id,
             UUID memberId,
             UUID walletId,
             BigDecimal requestedAmount,
@@ -84,7 +84,7 @@ public class Charge {
             LocalDateTime failedAt,
             String failureReason
     ) {
-        this.chargeId = Objects.requireNonNull(chargeId);
+        this.id = Objects.requireNonNull(id);
         this.memberId = Objects.requireNonNull(memberId);
         this.walletId = walletId;
         this.requestedAmount = Objects.requireNonNull(requestedAmount);
@@ -100,7 +100,7 @@ public class Charge {
     }
 
     public static Charge create(
-            UUID chargeId,
+            UUID id,
             UUID memberId,
             UUID walletId,
             BigDecimal requestedAmount,
@@ -108,7 +108,7 @@ public class Charge {
             LocalDateTime requestedAt
     ) {
         return new Charge(
-                chargeId,
+                id,
                 memberId,
                 walletId,
                 requestedAmount,

@@ -23,7 +23,7 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "pg_payment_record", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PgPaymentRecord {
+public class PgPaymentRecord extends AssignedIdEntity {
 
     private static final int SUCCESS_HTTP_STATUS = 200;
 

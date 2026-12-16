@@ -17,7 +17,7 @@ public record WithdrawListItemResult(
 ) {
 
     public WithdrawListItemResult(WithdrawRequest withdrawRequest) {
-        this(withdrawRequest.getWithdrawRequestId(),
+        this(withdrawRequest.getId(),
              withdrawRequest.getAmount().amount(),
              withdrawRequest.getFee().amount(),
              withdrawRequest.getActualAmount().amount(),

@@ -1,7 +1,7 @@
 package com.goods.payment.infrastructure.messaging.kafka;
 
 import com.goods.payment.application.dto.CreateWalletCommand;
-import com.goods.payment.application.service.WalletCreationService;
+import com.goods.payment.application.service.WalletCreateService;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.infrastructure.messaging.kafka.contract.MemberSignedUpPayload;
 import com.goods.common.event.contract.EventEnvelope;
@@ -24,11 +24,11 @@ public class MemberCreatedEventConsumer {
             new TypeReference<>() {
             };
 
-    private final WalletCreationService walletCreationService;
+    private final WalletCreateService walletCreateService;
     private final ObjectMapper objectMapper;
 
-    public MemberCreatedEventConsumer(WalletCreationService walletCreationService, ObjectMapper objectMapper) {
-        this.walletCreationService = walletCreationService;
+    public MemberCreatedEventConsumer(WalletCreateService walletCreateService, ObjectMapper objectMapper) {
+        this.walletCreateService = walletCreateService;
         this.objectMapper = objectMapper;
     }
 
@@ -46,7 +46,7 @@ public class MemberCreatedEventConsumer {
             validateEvent(event);
 
             MemberSignedUpPayload payload = event.payload();
-            walletCreationService.createWallet(new CreateWalletCommand(
+            walletCreateService.createWallet(new CreateWalletCommand(
                     payload.memberId(),
                     toKoreaLocalDateTime(event.occurredAt())
             ));

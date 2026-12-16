@@ -11,7 +11,7 @@ public interface PaymentRefundRepository {
 
     PaymentRefund save(PaymentRefund paymentRefund);
 
-    Optional<PaymentRefund> findByRefundId(UUID refundId);
+    Optional<PaymentRefund> findById(UUID refundId);
 
     Optional<PaymentRefund> findByOrderCancelRequestId(UUID orderCancelRequestId);
 

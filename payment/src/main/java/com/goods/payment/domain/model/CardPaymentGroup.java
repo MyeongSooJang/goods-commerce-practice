@@ -3,7 +3,7 @@ package com.goods.payment.domain.model;
 import com.goods.payment.common.exception.CardPaymentInProgressException;
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
 import com.goods.payment.domain.entity.CardTransaction;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import java.time.LocalDateTime;
@@ -33,7 +33,7 @@ public class CardPaymentGroup {
     }
 
     public static CardPaymentGroup create(
-            IdentifierGenerator identifierGenerator,
+            IdGenerator idGenerator,
             List<CardTransaction> previousPayments,
             UUID buyerId,
             UUID orderId,
@@ -42,10 +42,10 @@ public class CardPaymentGroup {
             LocalDateTime requestedAt)
     {
         validateStartable(previousPayments);
-        UUID groupId = identifierGenerator.generateUuid();
+        UUID groupId = idGenerator.generateUuid();
         List<CardTransaction> pendingTransactions = orderItems.stream()
                 .map(orderItem -> CardTransaction.create(
-                        identifierGenerator.generateUuid(),
+                        idGenerator.generateUuid(),
                         groupId,
                         orderItem.orderItemId(),
                         buyerId,

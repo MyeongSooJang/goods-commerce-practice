@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "wallet_transaction", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class WalletTransaction {
+public class WalletTransaction extends AssignedIdEntity {
 
     @Id
     @Column(name = "transaction_id", nullable = false, updatable = false)

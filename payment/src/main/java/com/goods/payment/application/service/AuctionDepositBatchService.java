@@ -11,7 +11,7 @@ import com.goods.payment.domain.model.AuctionDepositLedger.OpeningRefund;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -36,14 +36,14 @@ public class AuctionDepositBatchService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final AuctionDepositRepository auctionDepositRepository;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     public List<BidFeeOutcome> processBatch(List<AuctionDepositCommand> commands) {
         LocalDateTime now = timeProvider.now();
         List<AuctionDeposit> openingDeposits = lockOpeningHeldDeposits(commands);
         Map<UUID, Wallet> wallets = lockWallets(commands, openingDeposits);
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(wallets.values(), openingDeposits, identifierGenerator);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(wallets.values(), openingDeposits, idGenerator);
 
         List<BidFeeOutcome> outcomes = commands.stream()
                 .map(command -> ledger.place(command.bidId(), command.auctionId(),
@@ -90,7 +90,7 @@ public class AuctionDepositBatchService {
             WalletTransaction holdTransaction = hold.holdTransaction();
             walletTransactionRepository.save(holdTransaction);
             auctionDepositRepository.save(AuctionDeposit.hold(
-                    identifierGenerator.generateUuid(), hold.bidId(), hold.auctionId(), hold.bidderId(),
+                    idGenerator.generateUuid(), hold.bidId(), hold.auctionId(), hold.bidderId(),
                     hold.amount(), holdTransaction.getId(), now));
         }
     }

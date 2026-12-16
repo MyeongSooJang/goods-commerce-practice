@@ -85,11 +85,11 @@ public class PaymentSearchService {
      * 회원의 단건 charge 상세를 조회한다.
      */
     public ChargeDetailResult findChargeDetail(UUID memberId, UUID chargeId) {
-        Charge charge = chargeRepository.findByChargeIdAndMemberId(chargeId, memberId)
+        Charge charge = chargeRepository.findByIdAndMemberId(chargeId, memberId)
                 .orElseThrow(ChargeNotFoundException::new);
 
         return new ChargeDetailResult(
-                charge.getChargeId(),
+                charge.getId(),
                 charge.getMemberId(),
                 charge.getWalletId(),
                 charge.getRequestedAmount(),
@@ -151,7 +151,7 @@ public class PaymentSearchService {
                 .orElseThrow(OrderPaymentNotFoundException::new);
 
         return new OrderPaymentDetailResult(
-                orderPayment.getOrderPaymentId(),
+                orderPayment.getId(),
                 orderPayment.getOrderId(),
                 orderPayment.getTotalAmount().amount(),
                 orderPayment.getPaymentMethod(),
@@ -187,7 +187,7 @@ public class PaymentSearchService {
 
     private ChargeListItemResult toChargeListItemResult(Charge charge) {
         return new ChargeListItemResult(
-                charge.getChargeId(),
+                charge.getId(),
                 charge.getRequestedAmount(),
                 charge.getApprovedAmount(),
                 charge.getChargeStatus(),
@@ -213,7 +213,7 @@ public class PaymentSearchService {
 
     private PendingSellerIncomeItemResult toPendingSellerIncomeItemResult(Escrow escrow) {
         return new PendingSellerIncomeItemResult(
-                escrow.getEscrowId(),
+                escrow.getId(),
                 escrow.getOrderId(),
                 escrow.getAmount().amount(),
                 escrow.getEscrowStatus(),

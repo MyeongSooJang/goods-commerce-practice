@@ -24,7 +24,7 @@ public class PaymentRefundRepositoryImpl implements PaymentRefundRepository {
     }
 
     @Override
-    public Optional<PaymentRefund> findByRefundId(UUID refundId) {
+    public Optional<PaymentRefund> findById(UUID refundId) {
         return paymentRefundJpaRepository.findById(refundId);
     }
 

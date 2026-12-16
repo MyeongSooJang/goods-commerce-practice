@@ -18,7 +18,7 @@ import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,7 +41,7 @@ public class OrderPaymentService {
     private final EscrowRepository escrowRepository;
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     /**
@@ -64,7 +64,7 @@ public class OrderPaymentService {
         LocalDateTime now = timeProvider.now();
         Money orderAmount = new Money(command.orderAmount().longValueExact());
         WalletTransaction purchaseTransaction = buyerWallet.payOrder(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 orderAmount,
                 command.orderId(),
                 now
@@ -74,7 +74,7 @@ public class OrderPaymentService {
         OrderEscrows heldEscrows = OrderEscrows.hold(
                 command.orderId(),
                 command.paymentLines(),
-                identifierGenerator,
+                idGenerator,
                 now
         );
 
@@ -131,7 +131,7 @@ public class OrderPaymentService {
             LocalDateTime paidAt
     ) {
         OrderPayment orderPayment = OrderPayment.createSucceeded(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerMemberId(),
                 new Money(command.orderAmount().longValueExact()),
@@ -141,8 +141,8 @@ public class OrderPaymentService {
         OrderPayment savedOrderPayment = orderPaymentRepository.save(orderPayment);
 
         OrderPaymentAllocation walletAllocation = OrderPaymentAllocation.walletAllocation(
-                identifierGenerator.generateUuid(),
-                savedOrderPayment.getOrderPaymentId(),
+                idGenerator.generateUuid(),
+                savedOrderPayment.getId(),
                 new Money(command.orderAmount().longValueExact()),
                 walletTransactionId,
                 paidAt

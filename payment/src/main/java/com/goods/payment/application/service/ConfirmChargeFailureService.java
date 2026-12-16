@@ -37,7 +37,7 @@ public class ConfirmChargeFailureService {
         }
 
         return new ChargeConfirmFailureResult(
-                charge.getChargeId(),
+                charge.getId(),
                 charge.getChargeStatus(),
                 charge.getPgOrderId(),
                 charge.getFailureReason(),

@@ -36,9 +36,9 @@ public class PaymentRefundRecoveryScheduler {
 
     private void recover(PaymentRefund stuckRefund) {
         try {
-            paymentRefundService.recoverProcessingRefund(stuckRefund.getRefundId());
+            paymentRefundService.recoverProcessingRefund(stuckRefund.getId());
         } catch (RuntimeException exception) {
-            log.error("멈춘 환불 복구에 실패했습니다. 다음 주기에 다시 시도합니다. refundId={}", stuckRefund.getRefundId(), exception);
+            log.error("멈춘 환불 복구에 실패했습니다. 다음 주기에 다시 시도합니다. refundId={}", stuckRefund.getId(), exception);
         }
     }
 }

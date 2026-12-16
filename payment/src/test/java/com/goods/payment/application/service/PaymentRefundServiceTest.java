@@ -26,7 +26,7 @@ import com.goods.payment.domain.repository.PaymentRefundItemRepository;
 import com.goods.payment.domain.repository.PaymentRefundRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
@@ -76,7 +76,7 @@ class PaymentRefundServiceTest {
     private TossPaymentGateway tossPaymentGateway;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
+    private IdGenerator idGenerator;
 
     @Mock
     private TimeProvider timeProvider;
@@ -109,7 +109,7 @@ class PaymentRefundServiceTest {
         now = LocalDateTime.of(2026, 1, 1, 12, 0);
 
         given(timeProvider.now()).willReturn(now);
-        given(identifierGenerator.generateUuid()).willAnswer(invocation -> UUID.randomUUID());
+        given(idGenerator.generateUuid()).willAnswer(invocation -> UUID.randomUUID());
         given(paymentRefundRepository.findByOrderCancelRequestId(any())).willReturn(Optional.empty());
         given(paymentRefundRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
         given(paymentRefundItemRepository.saveAll(any())).willAnswer(invocation -> invocation.getArgument(0));

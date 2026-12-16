@@ -10,7 +10,7 @@ public interface AuctionDepositRepository {
 
     void flush();
 
-    Optional<AuctionDeposit> findByAuctionDepositId(UUID auctionDepositId);
+    Optional<AuctionDeposit> findById(UUID auctionDepositId);
 
     Optional<AuctionDeposit> findHeldByAuctionId(UUID auctionId);
 

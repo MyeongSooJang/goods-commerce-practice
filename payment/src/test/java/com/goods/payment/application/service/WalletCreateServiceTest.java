@@ -13,7 +13,7 @@ import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.repository.WalletRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -28,16 +28,16 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("WalletCreationService 테스트")
-class WalletCreationServiceTest {
+class WalletCreateServiceTest {
 
     @Mock
     private WalletRepository walletRepository;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
+    private IdGenerator idGenerator;
 
     @InjectMocks
-    private WalletCreationService walletCreationService;
+    private WalletCreateService walletCreateService;
 
     private BigDecimal amount(long value) {
         return BigDecimal.valueOf(value);
@@ -53,7 +53,7 @@ class WalletCreationServiceTest {
 
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(existingWallet));
 
-        CreateWalletResult result = walletCreationService.createWallet(new CreateWalletCommand(memberId, now));
+        CreateWalletResult result = walletCreateService.createWallet(new CreateWalletCommand(memberId, now));
 
         assertThat(result.walletId()).isEqualTo(walletId);
         assertThat(result.memberId()).isEqualTo(memberId);
@@ -71,10 +71,10 @@ class WalletCreationServiceTest {
         Wallet createdWallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
 
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.empty());
-        given(identifierGenerator.generateUuid()).willReturn(walletId);
+        given(idGenerator.generateUuid()).willReturn(walletId);
         given(walletRepository.save(any(Wallet.class))).willReturn(createdWallet);
 
-        CreateWalletResult result = walletCreationService.createWallet(new CreateWalletCommand(memberId, now));
+        CreateWalletResult result = walletCreateService.createWallet(new CreateWalletCommand(memberId, now));
 
         assertThat(result.walletId()).isEqualTo(walletId);
         assertThat(result.memberId()).isEqualTo(memberId);
@@ -94,10 +94,10 @@ class WalletCreationServiceTest {
         given(walletRepository.findByMemberId(memberId))
                 .willReturn(Optional.empty())
                 .willReturn(Optional.of(existingWallet));
-        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
         given(walletRepository.save(any(Wallet.class))).willThrow(new DataIntegrityViolationException("duplicate"));
 
-        CreateWalletResult result = walletCreationService.createWallet(new CreateWalletCommand(memberId, now));
+        CreateWalletResult result = walletCreateService.createWallet(new CreateWalletCommand(memberId, now));
 
         assertThat(result.walletId()).isEqualTo(walletId);
         assertThat(result.created()).isFalse();
@@ -108,7 +108,7 @@ class WalletCreationServiceTest {
     void createWallet_nullMemberId_throwsException() {
         LocalDateTime now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
 
-        assertThatThrownBy(() -> walletCreationService.createWallet(new CreateWalletCommand(null, now)))
+        assertThatThrownBy(() -> walletCreateService.createWallet(new CreateWalletCommand(null, now)))
                 .isInstanceOf(InvalidChargeRequestException.class);
     }
 }

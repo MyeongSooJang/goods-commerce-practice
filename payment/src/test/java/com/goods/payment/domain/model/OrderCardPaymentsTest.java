@@ -11,6 +11,7 @@ import com.goods.payment.domain.enumtype.CardTransactionCancelScope;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
+import com.goods.payment.domain.service.IdGenerator;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -122,7 +123,7 @@ class OrderCardPaymentsTest {
                 List.of(refundItem(cardItemId, 5_000)),
                 5_000,
                 groupId,
-                UUID::randomUUID,
+                new IdGenerator(),
                 NOW
         );
 
@@ -145,7 +146,7 @@ class OrderCardPaymentsTest {
                 List.of(refundItem(cardItemId, 22_000)),
                 22_000,
                 UUID.randomUUID(),
-                UUID::randomUUID,
+                new IdGenerator(),
                 NOW
         );
 
@@ -161,7 +162,7 @@ class OrderCardPaymentsTest {
                 List.of(refundItem(cardItemId, 22_000)),
                 10_000,
                 UUID.randomUUID(),
-                UUID::randomUUID,
+                new IdGenerator(),
                 NOW
         ))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)
@@ -177,7 +178,7 @@ class OrderCardPaymentsTest {
                 List.of(refundItem(cardItemId, 22_000), refundItem(walletItemId, 5_000)),
                 22_000,
                 UUID.randomUUID(),
-                UUID::randomUUID,
+                new IdGenerator(),
                 NOW
         ))
                 .isInstanceOf(InvalidOrderPaymentRequestException.class)

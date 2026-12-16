@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willReturn;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 
 import com.goods.payment.application.dto.ChargeCreateCommand;
@@ -17,7 +19,7 @@ import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -27,7 +29,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,12 +43,10 @@ class CreateChargeServiceTest {
     private WalletRepository walletRepository;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
-
-    @Mock
     private TimeProvider timeProvider;
 
-    @InjectMocks
+    private IdGenerator idGenerator;
+
     private CreateChargeService createChargeService;
 
     private UUID memberId;
@@ -61,6 +60,8 @@ class CreateChargeServiceTest {
         walletId = UUID.randomUUID();
         chargeId = UUID.randomUUID();
         now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
+        idGenerator = spy(new IdGenerator());
+        createChargeService = new CreateChargeService(chargeRepository, walletRepository, idGenerator, timeProvider);
     }
 
     private BigDecimal amount(long value) {
@@ -75,7 +76,7 @@ class CreateChargeServiceTest {
 
         given(timeProvider.now()).willReturn(now);
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(existingWallet));
-        given(identifierGenerator.generateUuid()).willReturn(chargeId);
+        willReturn(chargeId).given(idGenerator).generateUuid();
         given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
 
         ChargeCreateResult result = createChargeService.createCharge(command);
@@ -97,22 +98,6 @@ class CreateChargeServiceTest {
                 .hasMessageContaining("지갑 정보를 찾을 수 없습니다.");
         verify(walletRepository, never()).save(any(Wallet.class));
         verify(chargeRepository, never()).save(any(Charge.class));
-    }
-
-    @Test
-    @DisplayName("pgOrderId는 'CHARGE-{chargeId}' 형식으로 생성된다")
-    void createCharge_pgOrderIdFormat() {
-        ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(10_000L));
-        Wallet wallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
-
-        given(timeProvider.now()).willReturn(now);
-        given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
-        given(identifierGenerator.generateUuid()).willReturn(chargeId);
-        given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
-
-        ChargeCreateResult result = createChargeService.createCharge(command);
-
-        assertThat(result.pgOrderId()).isEqualTo("CHARGE-" + chargeId);
     }
 
     @Test

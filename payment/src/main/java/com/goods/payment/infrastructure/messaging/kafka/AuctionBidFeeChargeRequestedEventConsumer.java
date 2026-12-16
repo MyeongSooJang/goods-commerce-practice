@@ -8,7 +8,7 @@ import com.goods.payment.common.exception.AuctionBidFeeEventValidationException;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeChargeFailedMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeChargeRequestMessage;
@@ -52,7 +52,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
     private final TransactionTemplate transactionTemplate;
     private final AuctionBidFeeChargeResultOutboxEventSaver resultOutboxEventSaver;
     private final ObjectMapper objectMapper;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     public AuctionBidFeeChargeRequestedEventConsumer(
@@ -61,7 +61,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
             TransactionTemplate transactionTemplate,
             AuctionBidFeeChargeResultOutboxEventSaver resultOutboxEventSaver,
             ObjectMapper objectMapper,
-            IdentifierGenerator identifierGenerator,
+            IdGenerator idGenerator,
             TimeProvider timeProvider
     ) {
         this.auctionDepositService = auctionDepositService;
@@ -69,7 +69,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
         this.transactionTemplate = transactionTemplate;
         this.resultOutboxEventSaver = resultOutboxEventSaver;
         this.objectMapper = objectMapper;
-        this.identifierGenerator = identifierGenerator;
+        this.idGenerator = idGenerator;
         this.timeProvider = timeProvider;
     }
 
@@ -292,12 +292,12 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
     }
 
     private BidFeeChargeSucceededMessage succeededMessage(UUID bidId, UUID auctionId) {
-        return new BidFeeChargeSucceededMessage(identifierGenerator.generateUuid(), bidId, auctionId, nowAsInstant());
+        return new BidFeeChargeSucceededMessage(idGenerator.generateUuid(), bidId, auctionId, nowAsInstant());
     }
 
     private BidFeeChargeFailedMessage failedMessage(BidFeeChargeRequestMessage event, String errorCode, String errorMessage) {
         return new BidFeeChargeFailedMessage(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 event.bidId(),
                 event.auctionId(),
                 errorCode,

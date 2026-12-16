@@ -10,7 +10,7 @@ import com.goods.payment.domain.entity.OutboxEvent;
 import com.goods.payment.domain.entity.PaymentRefund;
 import com.goods.payment.domain.enumtype.ConfirmationType;
 import com.goods.payment.domain.repository.OutboxRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentFailureReason;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentResultMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.OrderPaymentResultStatus;
@@ -53,7 +53,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher applicationEventPublisher;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final SellerSettlementPayoutResultOutboxEventSaver payoutResultOutboxEventSaver;
 
     @Override
@@ -93,8 +93,8 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
     @Transactional
     public void announceOrderRefundSucceeded(PaymentRefund paymentRefund, List<UUID> orderItemIds) {
         OrderRefundResultMessage event = new OrderRefundResultMessage(
-                identifierGenerator.generateUuid(),
-                paymentRefund.getRefundId(),
+                idGenerator.generateUuid(),
+                paymentRefund.getId(),
                 paymentRefund.getOrderId(),
                 orderItemIds,
                 OrderRefundResultStatus.SUCCESS,
@@ -129,12 +129,12 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
             ConfirmationType confirmationType,
             LocalDateTime occurredAt
     ) {
-        UUID eventId = identifierGenerator.generateUuid();
+        UUID eventId = idGenerator.generateUuid();
         String traceId = eventId.toString();
         saveOutbox(
                 "SettlementCandidateCreatedMessage",
                 "escrowId",
-                escrow.getEscrowId(),
+                escrow.getId(),
                 KafkaTopics.SETTLEMENT_CANDIDATE_CREATED,
                 SETTLEMENT_CANDIDATE_CREATED_EVENT_TYPE,
                 traceId,
@@ -142,14 +142,14 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
                         eventId,
                         SETTLEMENT_CANDIDATE_CREATED_EVENT_TYPE,
                         PAYMENT_SOURCE,
-                        escrow.getEscrowId(),
+                        escrow.getId(),
                         escrow.getSellerMemberId(),
                         occurredAt.atZone(KOREA_ZONE_ID).toInstant(),
                         traceId,
                         new SettlementCandidateCreatedMessage(
                                 eventId,
                                 escrow.getOrderId(),
-                                escrow.getEscrowId(),
+                                escrow.getId(),
                                 escrow.getSellerMemberId(),
                                 BigDecimal.valueOf(escrow.getAmount().amount()),
                                 escrow.getReleasedAt().atZone(KOREA_ZONE_ID).toInstant(),
@@ -182,7 +182,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
             LocalDateTime processedAt
     ) {
         payoutResultOutboxEventSaver.save(new SellerSettlementPayoutResultMessage(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 command.requestEventId(),
                 command.settlementId(),
                 command.sellerMemberId(),

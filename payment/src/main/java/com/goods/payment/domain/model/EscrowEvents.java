@@ -37,7 +37,7 @@ public class EscrowEvents {
         Money heldAmount = escrow.getOriginalAmount();
         return new EscrowEvent(
                 createEventId(escrow, EscrowEventType.HOLD),
-                escrow.getEscrowId(),
+                escrow.getId(),
                 escrow.getOrderId(),
                 escrow.getOrderItemId(),
                 escrow.getSellerMemberId(),
@@ -55,7 +55,7 @@ public class EscrowEvents {
         Money remainingAmount = escrow.getAmount();
         return new EscrowEvent(
                 createEventId(escrow, EscrowEventType.REFUND),
-                escrow.getEscrowId(),
+                escrow.getId(),
                 escrow.getOrderId(),
                 escrow.getOrderItemId(),
                 escrow.getSellerMemberId(),
@@ -72,7 +72,7 @@ public class EscrowEvents {
         Money releasedAmount = escrow.getAmount();
         return new EscrowEvent(
                 createEventId(escrow, EscrowEventType.RELEASE),
-                escrow.getEscrowId(),
+                escrow.getId(),
                 escrow.getOrderId(),
                 escrow.getOrderItemId(),
                 escrow.getSellerMemberId(),
@@ -89,6 +89,6 @@ public class EscrowEvents {
      * 사건은 저장된 ID가 없으므로 에스크로 ID와 종류로 항상 같은 ID를 만든다.
      */
     private UUID createEventId(Escrow escrow, EscrowEventType eventType) {
-        return UUID.nameUUIDFromBytes((escrow.getEscrowId() + ":" + eventType).getBytes(StandardCharsets.UTF_8));
+        return UUID.nameUUIDFromBytes((escrow.getId() + ":" + eventType).getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -26,11 +26,11 @@ import lombok.NoArgsConstructor;
  * 보관(HELD) 뒤에 구매확정으로 풀리거나(RELEASED) 남은 금액 전체가 환불된다(REFUNDED).
  * 환불을 시작하면 처리 중(PROCESSING)이 되어 다른 환불이나 구매확정이 끼어들 수 없고, 환불이 실패하면 보관으로 돌아간다.
  */
-public class Escrow {
+public class Escrow extends AssignedIdEntity {
 
     @Id
     @Column(name = "escrow_id", nullable = false, updatable = false)
-    private UUID escrowId;
+    private UUID id;
 
     @Column(name = "order_id", nullable = false)
     private UUID orderId;
@@ -69,14 +69,14 @@ public class Escrow {
     private LocalDateTime createdAt;
 
     private Escrow(
-            UUID escrowId,
+            UUID id,
             UUID orderId,
             UUID orderItemId,
             UUID sellerMemberId,
             Money amount,
             LocalDateTime createdAt
     ) {
-        this.escrowId = Objects.requireNonNull(escrowId);
+        this.id = Objects.requireNonNull(id);
         this.orderId = Objects.requireNonNull(orderId);
         this.orderItemId = Objects.requireNonNull(orderItemId);
         this.sellerMemberId = Objects.requireNonNull(sellerMemberId);
@@ -90,7 +90,7 @@ public class Escrow {
      * 주문 항목 하나의 판매자 몫을 보관 상태로 만든다.
      */
     public static Escrow hold(
-            UUID escrowId,
+            UUID id,
             UUID orderId,
             UUID orderItemId,
             UUID sellerMemberId,
@@ -98,7 +98,7 @@ public class Escrow {
             LocalDateTime now
     ) {
         return new Escrow(
-                escrowId,
+                id,
                 orderId,
                 orderItemId,
                 sellerMemberId,

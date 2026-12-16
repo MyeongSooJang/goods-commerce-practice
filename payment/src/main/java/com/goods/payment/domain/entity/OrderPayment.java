@@ -23,11 +23,11 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "order_payment", schema = "payment")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class OrderPayment {
+public class OrderPayment extends AssignedIdEntity {
 
     @Id
     @Column(name = "order_payment_id", nullable = false, updatable = false)
-    private UUID orderPaymentId;
+    private UUID id;
 
     @Column(name = "order_id", nullable = false, updatable = false, unique = true)
     private UUID orderId;
@@ -57,7 +57,7 @@ public class OrderPayment {
     private LocalDateTime updatedAt;
 
     private OrderPayment(
-            UUID orderPaymentId,
+            UUID id,
             UUID orderId,
             UUID buyerMemberId,
             Money totalAmount,
@@ -67,7 +67,7 @@ public class OrderPayment {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        this.orderPaymentId = Objects.requireNonNull(orderPaymentId);
+        this.id = Objects.requireNonNull(id);
         this.orderId = Objects.requireNonNull(orderId);
         this.buyerMemberId = Objects.requireNonNull(buyerMemberId);
         this.totalAmount = validatePositiveAmount(totalAmount);
@@ -79,7 +79,7 @@ public class OrderPayment {
     }
 
     public static OrderPayment createSucceeded(
-            UUID orderPaymentId,
+            UUID id,
             UUID orderId,
             UUID buyerMemberId,
             Money totalAmount,
@@ -88,7 +88,7 @@ public class OrderPayment {
     ) {
         LocalDateTime now = Objects.requireNonNull(paidAt);
         return new OrderPayment(
-                orderPaymentId,
+                id,
                 orderId,
                 buyerMemberId,
                 totalAmount,
