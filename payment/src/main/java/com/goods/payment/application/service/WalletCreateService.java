@@ -24,6 +24,7 @@ public class WalletCreateService {
      * memberId 기준 wallet 존재 여부를 먼저 확인한 뒤 없을 때만 생성한다.
      * 중복 생성 경쟁이 발생해도 기존 wallet을 다시 조회해 멱등하게 응답한다.
      */
+    @Transactional
     public CreateWalletResult createWallet(CreateWalletCommand command) {
         validateCommand(command);
 
