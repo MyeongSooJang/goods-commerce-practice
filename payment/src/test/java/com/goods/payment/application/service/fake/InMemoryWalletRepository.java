@@ -32,6 +32,11 @@ public class InMemoryWalletRepository implements WalletRepository {
         return wallet;
     }
 
+    @Override
+    public void createIfAbsent(Wallet wallet) {
+        byMemberId.putIfAbsent(wallet.getMemberId(), wallet);
+    }
+
     public Map<UUID, Wallet> all() {
         return byMemberId;
     }

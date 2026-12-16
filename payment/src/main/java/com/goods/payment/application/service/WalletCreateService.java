@@ -1,7 +1,7 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CreateWalletCommand;
-import com.goods.payment.application.dto.CreateWalletResult;
+import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.IdGenerator;
@@ -18,23 +18,14 @@ public class WalletCreateService {
     private final IdGenerator idGenerator;
 
     @Transactional
-    public CreateWalletResult createWallet(CreateWalletCommand command) {
+    public Wallet findOrCreateWallet(CreateWalletCommand command) {
         return walletRepository.findByMemberId(command.memberId())
-                .map(wallet -> createResult(wallet, false))
-                .orElseGet(() -> createNewWallet(command));
+                .orElseGet(() -> createWallet(command));
     }
 
-    private CreateWalletResult createNewWallet(CreateWalletCommand command) {
-        Wallet wallet = Wallet.create(idGenerator.generateUuid(), command.memberId(), command.createdAt());
-        return createResult(walletRepository.save(wallet), true);
-    }
-
-    private CreateWalletResult createResult(Wallet wallet, boolean created) {
-        return new CreateWalletResult(
-                wallet.getId(),
-                wallet.getMemberId(),
-                wallet.getBalance(),
-                created
-        );
+    private Wallet createWallet(CreateWalletCommand command) {
+        walletRepository.createIfAbsent(Wallet.create(idGenerator.generateUuid(), command.memberId(), command.createdAt()));
+        return walletRepository.findByMemberId(command.memberId())
+                .orElseThrow(WalletNotFoundException::new);
     }
 }

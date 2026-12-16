@@ -43,7 +43,7 @@ public class MemberCreatedEventConsumer {
         validateEvent(event);
 
         MemberSignedUpPayload payload = event.payload();
-        walletCreateService.createWallet(new CreateWalletCommand(
+        walletCreateService.findOrCreateWallet(new CreateWalletCommand(
                 payload.memberId(),
                 toKoreaLocalDateTime(event.occurredAt())
         ));

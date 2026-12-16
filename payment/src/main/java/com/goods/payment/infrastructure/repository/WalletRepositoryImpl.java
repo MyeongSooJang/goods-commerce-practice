@@ -37,4 +37,14 @@ public class WalletRepositoryImpl implements WalletRepository {
     public Wallet save(Wallet wallet) {
         return walletJpaRepository.save(wallet);
     }
+
+    @Override
+    public void createIfAbsent(Wallet wallet) {
+        walletJpaRepository.createIfAbsent(
+                wallet.getId(),
+                wallet.getMemberId(),
+                wallet.getBalance().amount(),
+                wallet.getCreatedAt()
+        );
+    }
 }
