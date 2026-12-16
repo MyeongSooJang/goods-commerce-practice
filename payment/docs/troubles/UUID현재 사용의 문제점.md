@@ -18,7 +18,7 @@ Wallet wallet = Wallet.create(identifierGenerator.generateUuid(), command.member
 walletRepository.save(wallet);
 ```
 
-- 엔티티 13개(`Wallet`, `Charge`, `Escrow`, `OrderPayment`, `WalletTransaction` 등)에는 모두 `@Id`만 붙어 있다.
+- 엔티티 14개(`Wallet`, `Charge`, `Escrow`, `OrderPayment`, `WalletTransaction` 등)에는 모두 `@Id`만 붙어 있다.
 - `@GeneratedValue`, `@Version`, `Persistable`을 쓴 엔티티는 하나도 없다.
 
 ## 2. 문제: 새 엔티티를 저장할 때 SELECT가 한 번 더 나간다 (확인됨)
@@ -130,8 +130,8 @@ public abstract class AssignedIdEntity implements Persistable<UUID> {
 ```
 - ID를 서비스가 만드는 지금 구조를 그대로 둔다. 저장 전에 ID가 필요한 곳(예시 1, 2)을 고치지 않아도 된다.
 - 스키마 변경이 없다.
-- 공통 부모(`@MappedSuperclass`) 하나에 두면 엔티티 13개가 상속만 하면 된다.
-- `Persistable`은 `getId()`를 요구한다. 엔티티마다 ID getter 이름이 달라서(`getId()`, `getChargeId()`, `getRefundId()` 등) 엔티티별로 `getId()`를 맞춰야 한다.
+- 공통 부모(`@MappedSuperclass`) 하나에 두면 엔티티 14개가 상속만 하면 된다.
+- `Persistable`은 `getId()`를 요구한다. 엔티티마다 ID getter 이름이 달라서(`getId()`, `getChargeId()`, `getRefundId()` 등) 엔티티별로 `getId()`를 맞춰야 한다. 이 프로젝트에서는 ID 필드를 모두 `id`로 통일해서 이 부분을 해결했다.
 
 ### 방법 2. `@Version`을 추가한다
 
@@ -143,7 +143,7 @@ private Long version;
 ```
 
 - 엔티티를 거의 고치지 않아도 되고, 낙관적 락도 같이 얻는다.
-- 테이블 13개에 `version` 컬럼을 추가하는 Flyway 마이그레이션이 필요하다.
+- 테이블 14개에 `version` 컬럼을 추가하는 Flyway 마이그레이션이 필요하다.
 - 낙관적 락이 새로 걸리기 때문에, 지금 비관적 락(`for update`)으로 동시성을 다루는 곳과 어떻게 맞물리는지 따로 확인해야 한다. 동시 수정 시 `OptimisticLockException`이 새로 생길 수 있다.
 
 ### 방법 3. `@GeneratedValue`로 ID 생성을 JPA에 맡긴다
@@ -192,11 +192,25 @@ private UUID id;
 - 플래그를 `@PostLoad`, `@PostPersist`에서 `false`로 돌리는 이유는, 읽어 온 객체를 수정해서 다시 `save()`할 때 `persist`로 가지 않게 하려는 것이다.
 - 같은 ID가 이미 있는 경우는 SELECT로 알아내는 게 아니라, INSERT 때 PK 제약 위반으로 막힌다. 중복 방지는 원래 DB 제약의 몫이었다.
 
-### 적용 후 확인할 것
+### 적용 내용
 
-아직 적용하기 전이라, 고친 뒤에 아래를 확인해야 한다.
+1. 엔티티마다 달랐던 ID 필드 이름을 `id`로 통일했다. (`chargeId`, `escrowId`, `refundId` 등 9개 → `id`) 이렇게 하면 Lombok `@Getter`가 `getId()`를 만들어 줘서 `Persistable`이 요구하는 `getId()`를 따로 구현하지 않아도 된다. DB 컬럼명(`charge_id` 등)은 `@Column` 그대로라 스키마는 바뀌지 않는다.
+2. `Persistable<UUID>`를 구현한 `AssignedIdEntity`(`@MappedSuperclass`)를 만들고, 엔티티 14개가 상속하게 했다.
 
-- 같은 요청(`POST /api/payments/charge`)을 보냈을 때 `select ... from payment.charge`가 사라지고 `insert`만 남는지 본다.
-- 지갑 조회(`payment.wallet`)처럼 업무상 필요한 SELECT는 그대로 남아 있어야 한다.
-- 새로 만든 객체뿐 아니라 읽어 온 엔티티를 수정해서 저장하는 흐름(예: 출금 후 지갑 `update`)이 기존처럼 동작하는지 본다.
-- 기존 테스트가 모두 통과하는지 본다.
+### 적용 결과
+
+적용 전과 같은 요청을 다시 보내고 `show-sql`로 확인했다.
+
+| 요청 | 적용 전 | 적용 후 |
+|---|---|---|
+| `POST /charge` | `select wallet` → `select charge` → `insert charge` | `select wallet` → `insert charge` |
+| `POST /withdrawals` | `select wallet` → `select wallet_transaction` → `select withdraw_request` → `insert wallet_transaction` → `insert withdraw_request` → `update wallet` (6개) | `select wallet` → `insert wallet_transaction` → `insert withdraw_request` → `update wallet` (4개) |
+| 출금 완료 처리(`complete`) | 확인하지 않음 | `select withdraw_request ... for no key update` → `update withdraw_request` |
+
+- 새로 만든 엔티티를 저장할 때 나가던 확인용 SELECT가 사라지고 `insert`만 남았다.
+- 지갑 조회(`payment.wallet`)처럼 업무상 필요한 SELECT는 그대로 남았다.
+- 읽어 온 엔티티를 수정해서 저장하는 흐름(출금 후 지갑 `update`, 출금 완료 처리)도 기존처럼 `select` 후 `update`만 나갔다.
+- 바꾼 JPQL(`withdrawRequest.id`)이 실제 요청(출금 완료 처리)에서 정상 동작했다.
+- payment 모듈 테스트 281개가 모두 통과했다.
+
+직접 SQL로 확인한 엔티티는 `Charge`, `WalletTransaction`, `WithdrawRequest`다. 나머지 엔티티는 같은 부모를 상속해서 같은 효과일 것으로 보지만 SQL로 확인하지는 못했다.
