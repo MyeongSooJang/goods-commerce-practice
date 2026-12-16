@@ -8,6 +8,7 @@ import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
+import com.goods.payment.domain.service.IdGenerator;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,7 +38,7 @@ class AuctionDepositLedgerTest {
     void place_consecutiveBids_onlyLastStaysHeld() {
         Wallet walletA = wallet(bidderA, 10_000);
         Wallet walletB = wallet(bidderB, 10_000);
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA, walletB), List.of(), UUID::randomUUID);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA, walletB), List.of(), new IdGenerator());
 
         ledger.place(UUID.randomUUID(), auctionId, bidderA, won(1_000), NOW);
         UUID lastBidId = UUID.randomUUID();
@@ -54,7 +55,7 @@ class AuctionDepositLedgerTest {
     @DisplayName("잔액이 모자라면 실패로 응답하고 아무것도 바꾸지 않는다")
     void place_insufficientBalance_failsWithoutChange() {
         Wallet walletA = wallet(bidderA, 500);
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA), List.of(), UUID::randomUUID);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA), List.of(), new IdGenerator());
 
         BidFeeOutcome outcome = ledger.place(UUID.randomUUID(), auctionId, bidderA, won(1_000), NOW);
 
@@ -67,7 +68,7 @@ class AuctionDepositLedgerTest {
     @Test
     @DisplayName("지갑이 없으면 WALLET_NOT_FOUND로 실패한다")
     void place_walletMissing_failsWithWalletNotFound() {
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(), List.of(), UUID::randomUUID);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(), List.of(), new IdGenerator());
 
         BidFeeOutcome outcome = ledger.place(UUID.randomUUID(), auctionId, bidderA, won(1_000), NOW);
 
@@ -78,7 +79,7 @@ class AuctionDepositLedgerTest {
     @DisplayName("같은 입찰자의 재입찰은 이전 보증금이 환불될 금액까지 더해 잔액을 판단한다")
     void place_sameBidderRebid_countsPendingRefund() {
         Wallet walletA = wallet(bidderA, 1_500);
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA), List.of(), UUID::randomUUID);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA), List.of(), new IdGenerator());
         ledger.place(UUID.randomUUID(), auctionId, bidderA, won(1_000), NOW);
 
         BidFeeOutcome outcome = ledger.place(UUID.randomUUID(), auctionId, bidderA, won(1_500), NOW);
@@ -91,7 +92,7 @@ class AuctionDepositLedgerTest {
     void 최종_HELD의_원장_기록에는_묶은_뒤의_잔액이_남는다() {
         Wallet walletA = wallet(bidderA, 10_000);
         Wallet walletB = wallet(bidderB, 10_000);
-        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA, walletB), List.of(), UUID::randomUUID);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA, walletB), List.of(), new IdGenerator());
         ledger.place(UUID.randomUUID(), auctionId, bidderA, won(1_000), NOW);
 
         ledger.place(UUID.randomUUID(), auctionId, bidderB, won(2_000), NOW);

@@ -15,7 +15,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.domain.model.Money;
@@ -38,7 +38,7 @@ public class ConfirmChargeService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final TossPaymentGateway tossPaymentGateway;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     /**
@@ -94,7 +94,7 @@ public class ConfirmChargeService {
 
         Money approvedAmount = new Money(confirmation.approvedAmount());
         WalletTransaction walletTransaction = wallet.charge(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 approvedAmount,
                 charge.getId(),
                 confirmation.approvedAt()

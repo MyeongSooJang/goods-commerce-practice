@@ -6,7 +6,7 @@ import com.goods.payment.application.dto.CreateWalletResult;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.repository.WalletRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class WalletCreateService {
 
     private final WalletRepository walletRepository;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
 
     /**
      * memberId 기준 wallet 존재 여부를 먼저 확인한 뒤 없을 때만 생성한다.
@@ -41,7 +41,7 @@ public class WalletCreateService {
      * wallet을 새로 저장하되, 동시 생성으로 unique 제약이 충돌하면 기존 wallet을 재조회해 반환한다.
      */
     private CreateWalletResult createNewWallet(CreateWalletCommand command) {
-        Wallet wallet = Wallet.create(identifierGenerator.generateUuid(), command.memberId(), command.createdAt());
+        Wallet wallet = Wallet.create(idGenerator.generateUuid(), command.memberId(), command.createdAt());
         Wallet savedWallet;
         try {
             savedWallet = walletRepository.save(wallet);

@@ -5,7 +5,7 @@ import com.goods.payment.domain.entity.CardTransaction;
 import com.goods.payment.domain.entity.PaymentRefund;
 import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
@@ -96,7 +96,7 @@ public class OrderCardPayments {
                                         List<PaymentRefundItem> refundItems,
                                         long canceledAmount,
                                         UUID cancelTransactionGroupId,
-                                        IdentifierGenerator identifierGenerator,
+                                        IdGenerator idGenerator,
                                         LocalDateTime canceledAt)
     {
         validateCancelable(refundItems, refund.getBuyerMemberId());
@@ -108,7 +108,7 @@ public class OrderCardPayments {
                 .map(cardRefundItem -> cancelPayment(refund,
                                                      cardRefundItem,
                                                      cancelTransactionGroupId,
-                                                     identifierGenerator,
+                                                     idGenerator,
                                                      canceledAt))
                 .toList();
     }
@@ -116,11 +116,11 @@ public class OrderCardPayments {
     private CardTransaction cancelPayment(PaymentRefund refund,
                                           PaymentRefundItem cardRefundItem,
                                           UUID cancelTransactionGroupId,
-                                          IdentifierGenerator identifierGenerator,
+                                          IdGenerator idGenerator,
                                           LocalDateTime canceledAt)
     {
         CardTransaction payment = findPaymentOrThrow(cardRefundItem.getOrderItemId());
-        return payment.createApprovedCancel(identifierGenerator.generateUuid(),
+        return payment.createApprovedCancel(idGenerator.generateUuid(),
                                             cancelTransactionGroupId,
                                             refund.findCardCancelScope(),
                                             cardRefundItem.getRefundAmount(),

@@ -27,7 +27,7 @@ import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.repository.WithdrawRequestRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -55,7 +55,7 @@ class WithdrawServiceTest {
     private WithdrawRequestRepository withdrawRequestRepository;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
+    private IdGenerator idGenerator;
 
     @Mock
     private TimeProvider timeProvider;
@@ -91,7 +91,7 @@ class WithdrawServiceTest {
         wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, 20_000L, REQUESTED_AT);
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(REQUESTED_AT);
-        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
 
         // when
@@ -115,7 +115,7 @@ class WithdrawServiceTest {
         wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, 5_000L, REQUESTED_AT);
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(REQUESTED_AT);
-        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
 
         // when & then
@@ -152,7 +152,7 @@ class WithdrawServiceTest {
                 .willReturn(Optional.of(withdrawRequest));
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(HANDLED_AT);
-        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
 
         // when
         WithdrawListItemResult result = withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치");

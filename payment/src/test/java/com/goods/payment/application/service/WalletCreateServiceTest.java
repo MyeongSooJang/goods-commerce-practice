@@ -13,7 +13,7 @@ import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.repository.WalletRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -34,7 +34,7 @@ class WalletCreateServiceTest {
     private WalletRepository walletRepository;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
+    private IdGenerator idGenerator;
 
     @InjectMocks
     private WalletCreateService walletCreateService;
@@ -71,7 +71,7 @@ class WalletCreateServiceTest {
         Wallet createdWallet = WalletFixture.withBalance(walletId, memberId, 0L, now);
 
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.empty());
-        given(identifierGenerator.generateUuid()).willReturn(walletId);
+        given(idGenerator.generateUuid()).willReturn(walletId);
         given(walletRepository.save(any(Wallet.class))).willReturn(createdWallet);
 
         CreateWalletResult result = walletCreateService.createWallet(new CreateWalletCommand(memberId, now));
@@ -94,7 +94,7 @@ class WalletCreateServiceTest {
         given(walletRepository.findByMemberId(memberId))
                 .willReturn(Optional.empty())
                 .willReturn(Optional.of(existingWallet));
-        given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+        given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
         given(walletRepository.save(any(Wallet.class))).willThrow(new DataIntegrityViolationException("duplicate"));
 
         CreateWalletResult result = walletCreateService.createWallet(new CreateWalletCommand(memberId, now));

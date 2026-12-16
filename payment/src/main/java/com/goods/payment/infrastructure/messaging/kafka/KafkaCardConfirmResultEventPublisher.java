@@ -1,7 +1,7 @@
 package com.goods.payment.infrastructure.messaging.kafka;
 
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResultMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResultStatus;
 import com.goods.common.event.contract.EventEnvelope;
@@ -21,22 +21,22 @@ public class KafkaCardConfirmResultEventPublisher implements CardConfirmResultEv
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
 
     public KafkaCardConfirmResultEventPublisher(
             KafkaTemplate<String, String> kafkaTemplate,
             ObjectMapper objectMapper,
-            IdentifierGenerator identifierGenerator
+            IdGenerator idGenerator
     ) {
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;
-        this.identifierGenerator = identifierGenerator;
+        this.idGenerator = idGenerator;
     }
 
     @Override
     public void publishConfirmSucceeded(UUID orderId) {
         publish(new CardConfirmResultMessage(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 orderId,
                 CardConfirmResultStatus.SUCCESS,
                 null,
@@ -47,7 +47,7 @@ public class KafkaCardConfirmResultEventPublisher implements CardConfirmResultEv
     @Override
     public void publishConfirmFailed(UUID orderId, String failReason) {
         publish(new CardConfirmResultMessage(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 orderId,
                 CardConfirmResultStatus.FAILED,
                 failReason,

@@ -21,7 +21,7 @@ import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
 import com.goods.payment.domain.repository.PgPaymentRecordRepository;
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
@@ -51,7 +51,7 @@ public class CardPaymentConfirmService {
     private final TossPaymentGateway tossPaymentGateway;
     private final OrderPaymentValidationService orderPaymentValidationService;
     private final CardConfirmResultEventPublisher cardConfirmResultEventPublisher;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
     private final TransactionTemplate transactionTemplate;
 
@@ -96,7 +96,7 @@ public class CardPaymentConfirmService {
             return;
         }
         savePgRecord(PgPaymentRecord.create(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 command.orderId().toString(),
                 tossPayment,
                 timeProvider.now()));
@@ -141,7 +141,7 @@ public class CardPaymentConfirmService {
     private UUID savePendingPayment(CardPaymentConfirmCommand command, OrderPaymentValidationData validationData) {
         List<CardTransaction> previousPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
         CardPaymentGroup group = CardPaymentGroup.create(
-                identifierGenerator,
+                idGenerator,
                 previousPayments,
                 command.buyerId(),
                 command.orderId(),
@@ -172,7 +172,7 @@ public class CardPaymentConfirmService {
             log.error("토스 승인 결과를 알 수 없어 카드 결제를 대기 상태로 남깁니다. orderId={}", command.orderId(), exception);
             throw exception;
         }
-        savePgRecord(PgPaymentRecord.create(identifierGenerator.generateUuid(), confirmation, timeProvider.now()));
+        savePgRecord(PgPaymentRecord.create(idGenerator.generateUuid(), confirmation, timeProvider.now()));
         return confirmation;
     }
 
@@ -181,7 +181,7 @@ public class CardPaymentConfirmService {
             return;
         }
         savePgRecord(PgPaymentRecord.create(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 command.paymentKey(),
                 command.orderId().toString(),
                 exception,
@@ -230,7 +230,7 @@ public class CardPaymentConfirmService {
         OrderEscrows heldEscrows = OrderEscrows.hold(
                 command.orderId(),
                 validationData.orderItems(),
-                identifierGenerator,
+                idGenerator,
                 confirmation.approvedAt());
         escrowRepository.saveAll(heldEscrows.findEscrows());
         saveOrderPaymentRecords(command, group, confirmation.approvedAt());
@@ -268,7 +268,7 @@ public class CardPaymentConfirmService {
             LocalDateTime paidAt) {
         Money paidAmount = group.findApprovedAmount();
         OrderPayment orderPayment = OrderPayment.createSucceeded(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerId(),
                 paidAmount,
@@ -277,7 +277,7 @@ public class CardPaymentConfirmService {
         OrderPayment savedOrderPayment = orderPaymentRepository.save(orderPayment);
 
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 savedOrderPayment.getId(),
                 paidAmount,
                 group.findGroupId(),

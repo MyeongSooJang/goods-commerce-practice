@@ -8,7 +8,7 @@ import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -28,7 +28,7 @@ public class CreateChargeService {
 
     private final ChargeRepository chargeRepository;
     private final WalletRepository walletRepository;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     /**
@@ -43,8 +43,8 @@ public class CreateChargeService {
                 .orElseThrow(WalletNotFoundException::new);
 
         // uuid를 이용하여 orderId를 생성하기 위한 과정
-        UUID chargeId = identifierGenerator.generateUuid();
-        String pgOrderId = generatePgOrderId(chargeId);
+        UUID chargeId = idGenerator.generateUuid();
+        String pgOrderId = idGenerator.generateChargePgOrderId(chargeId);
         LocalDateTime requestedAt = timeProvider.now();
 
         Charge charge = Charge.create(
@@ -66,10 +66,6 @@ public class CreateChargeService {
                 charge.getRequestedAmount(),
                 charge.getChargeStatus()
         );
-    }
-
-    private String generatePgOrderId(UUID chargeId) {
-        return "CHARGE-" + chargeId;
     }
 
     /**

@@ -11,7 +11,7 @@ import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -30,7 +30,7 @@ public class AuctionDepositService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final AuctionDepositRepository auctionDepositRepository;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     public AuctionDepositResult processAuctionDeposit(AuctionDepositCommand command) {
@@ -53,7 +53,7 @@ public class AuctionDepositService {
                 .orElseThrow(WalletNotFoundException::new);
 
         WalletTransaction holdWalletTransaction = highestBidderWallet.holdAuctionDeposit(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 new Money(command.highestBidderFee().longValueExact()),
                 command.auctionId(),
                 now
@@ -62,7 +62,7 @@ public class AuctionDepositService {
         walletTransactionRepository.save(holdWalletTransaction);
 
         AuctionDeposit auctionDeposit = AuctionDeposit.hold(
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 command.bidId(),
                 command.auctionId(),
                 command.highestBidderId(),
@@ -99,7 +99,7 @@ public class AuctionDepositService {
                 .orElseThrow(WalletNotFoundException::new);
         WalletTransaction refundWalletTransaction = previousAuctionDeposit.refundTo(
                 previousBidderWallet,
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 occurredAt
         );
         walletRepository.save(previousBidderWallet);

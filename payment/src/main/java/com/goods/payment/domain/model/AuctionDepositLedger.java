@@ -6,7 +6,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -46,14 +46,14 @@ public class AuctionDepositLedger {
     private final Map<UUID, Wallet> walletsByMemberId = new HashMap<>();
     private final Map<UUID, CurrentHold> holdByAuctionId = new LinkedHashMap<>();
     private final List<OpeningRefund> openingRefunds = new ArrayList<>();
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
 
     private AuctionDepositLedger(
             Collection<Wallet> wallets,
             Collection<AuctionDeposit> openingHeldDeposits,
-            IdentifierGenerator identifierGenerator
+            IdGenerator idGenerator
     ) {
-        this.identifierGenerator = identifierGenerator;
+        this.idGenerator = idGenerator;
         wallets.forEach(wallet -> walletsByMemberId.put(wallet.getMemberId(), wallet));
         openingHeldDeposits.forEach(deposit -> holdByAuctionId.put(deposit.getAuctionId(),
                 new CurrentHold(deposit.getBidId(), deposit.getBidderId(), deposit.getDepositAmount(), null, deposit)));
@@ -62,9 +62,9 @@ public class AuctionDepositLedger {
     public static AuctionDepositLedger open(
             Collection<Wallet> wallets,
             Collection<AuctionDeposit> openingHeldDeposits,
-            IdentifierGenerator identifierGenerator
+            IdGenerator idGenerator
     ) {
-        return new AuctionDepositLedger(wallets, openingHeldDeposits, identifierGenerator);
+        return new AuctionDepositLedger(wallets, openingHeldDeposits, idGenerator);
     }
 
     public BidFeeOutcome place(UUID bidId, UUID auctionId, UUID bidderId, BigDecimal fee, LocalDateTime now) {
@@ -82,11 +82,11 @@ public class AuctionDepositLedger {
 
         if (previous != null) {
             WalletTransaction refundTransaction = previousWallet.returnAuctionDeposit(
-                    identifierGenerator.generateUuid(), new Money(previous.amount().longValueExact()), auctionId, now);
+                    idGenerator.generateUuid(), new Money(previous.amount().longValueExact()), auctionId, now);
             recordOpeningRefund(previous, refundTransaction);
         }
         WalletTransaction holdTransaction = bidderWallet.holdAuctionDeposit(
-                identifierGenerator.generateUuid(), holdAmount, auctionId, now);
+                idGenerator.generateUuid(), holdAmount, auctionId, now);
         holdByAuctionId.put(auctionId, new CurrentHold(bidId, bidderId, fee, holdTransaction, null));
         return new BidFeeOutcome(bidId, auctionId, null);
     }

@@ -9,6 +9,7 @@ import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.EscrowStatus;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,7 +37,7 @@ class OrderEscrowsTest {
                         new OrderPaymentValidationItemData(firstItemId, sellerMemberId, BigDecimal.valueOf(22_000L)),
                         new OrderPaymentValidationItemData(secondItemId, otherSellerId, BigDecimal.valueOf(28_000L))
                 ),
-                UUID::randomUUID,
+                new IdGenerator(),
                 HELD_AT
         );
 

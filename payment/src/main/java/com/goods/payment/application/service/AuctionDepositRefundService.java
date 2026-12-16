@@ -7,7 +7,7 @@ import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -25,7 +25,7 @@ public class AuctionDepositRefundService {
     private final AuctionDepositRepository auctionDepositRepository;
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
-    private final IdentifierGenerator identifierGenerator;
+    private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
     public void refund(UUID bidId) {
@@ -48,7 +48,7 @@ public class AuctionDepositRefundService {
 
         WalletTransaction refundTransaction = deposit.refundTo(
                 wallet,
-                identifierGenerator.generateUuid(),
+                idGenerator.generateUuid(),
                 now
         );
         walletRepository.save(wallet);

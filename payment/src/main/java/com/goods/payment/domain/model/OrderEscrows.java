@@ -6,7 +6,7 @@ import com.goods.payment.common.exception.RefundInProgressException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.EscrowStatus;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -33,12 +33,12 @@ public class OrderEscrows {
     public static OrderEscrows hold(
             UUID orderId,
             List<OrderPaymentValidationItemData> orderItems,
-            IdentifierGenerator identifierGenerator,
+            IdGenerator idGenerator,
             LocalDateTime now
     ) {
         List<Escrow> heldEscrows = orderItems.stream()
                 .map(orderItem -> Escrow.hold(
-                        identifierGenerator.generateUuid(),
+                        idGenerator.generateUuid(),
                         orderId,
                         orderItem.orderItemId(),
                         orderItem.sellerId(),

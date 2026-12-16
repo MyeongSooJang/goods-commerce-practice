@@ -6,6 +6,7 @@ import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.service.fake.InMemoryAuctionDepositRepository;
 import com.goods.payment.application.service.fake.InMemoryWalletRepository;
 import com.goods.payment.application.service.fake.InMemoryWalletTransactionRepository;
+import com.goods.payment.application.service.fake.SequentialIdGenerator;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.WalletFixture;
@@ -19,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,19 +41,15 @@ class AuctionDepositBatchEquivalenceTest {
         final InMemoryWalletRepository wallets = new InMemoryWalletRepository();
         final InMemoryWalletTransactionRepository transactions = new InMemoryWalletTransactionRepository();
         final InMemoryAuctionDepositRepository deposits = new InMemoryAuctionDepositRepository();
-        final AtomicLong sequence = new AtomicLong();
+        final SequentialIdGenerator identifiers = new SequentialIdGenerator();
         final AuctionDepositService sequential;
         final AuctionDepositBatchService batch;
 
         World(Map<UUID, Long> balances) {
             balances.forEach((memberId, balance) -> wallets.save(WalletFixture.withBalance(
                     new UUID(9, memberId.getLeastSignificantBits()), memberId, balance, NOW)));
-            sequential = new AuctionDepositService(wallets, transactions, deposits, this::nextId, () -> NOW);
-            batch = new AuctionDepositBatchService(wallets, transactions, deposits, this::nextId, () -> NOW);
-        }
-
-        private UUID nextId() {
-            return new UUID(7, sequence.incrementAndGet());
+            sequential = new AuctionDepositService(wallets, transactions, deposits, identifiers, () -> NOW);
+            batch = new AuctionDepositBatchService(wallets, transactions, deposits, identifiers, () -> NOW);
         }
 
         /** 기존 순차 처리: 한 건씩 처리하고, 실패 코드는 예외에서 얻는다. */

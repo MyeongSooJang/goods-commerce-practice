@@ -21,7 +21,7 @@ import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import com.goods.payment.domain.service.IdentifierGenerator;
+import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.math.BigDecimal;
@@ -54,7 +54,7 @@ class ConfirmChargeServiceTest {
     private TossPaymentGateway tossPaymentGateway;
 
     @Mock
-    private IdentifierGenerator identifierGenerator;
+    private IdGenerator idGenerator;
 
     @Mock
     private TimeProvider timeProvider;
@@ -120,7 +120,7 @@ class ConfirmChargeServiceTest {
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
-            given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+            given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletRepository.save(any(Wallet.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletTransactionRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
@@ -158,7 +158,7 @@ class ConfirmChargeServiceTest {
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
-            given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+            given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletRepository.save(any(Wallet.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletTransactionRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
@@ -300,7 +300,7 @@ class ConfirmChargeServiceTest {
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByWalletId(walletId)).willReturn(Optional.of(wallet));
-            given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
+            given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletRepository.save(any(Wallet.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(walletTransactionRepository.save(any())).willAnswer(invocation -> invocation.getArgument(0));
