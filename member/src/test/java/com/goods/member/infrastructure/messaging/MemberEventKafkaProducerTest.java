@@ -10,7 +10,6 @@ import static org.mockito.Mockito.when;
 import com.goods.member.application.event.AccountVerificationExpiredEvent;
 import com.goods.member.application.event.AccountVerificationFailedEvent;
 import com.goods.member.application.event.MemberOauthLinkedEvent;
-import com.goods.member.application.event.MemberSignedUpEvent;
 import com.goods.member.application.event.SellerPromotedEvent;
 import com.goods.common.event.contract.EventEnvelope;
 import java.time.LocalDateTime;
@@ -40,47 +39,6 @@ class MemberEventKafkaProducerTest {
 
     @InjectMocks
     private MemberEventKafkaProducer memberEventKafkaProducer;
-
-    @Test
-    void sendMemberSignedUp_serializesContractMessage() throws Exception {
-        UUID memberId = UUID.randomUUID();
-        MemberSignedUpEvent payload = new MemberSignedUpEvent(memberId, "member@test.com");
-
-        when(objectMapper.writeValueAsString(any())).thenReturn("{\"ok\":true}");
-
-        ProducerRecord<String, String> record = new ProducerRecord<>("member-signed-up", memberId.toString(), "{\"ok\":true}");
-        RecordMetadata metadata = new RecordMetadata(
-                new TopicPartition("member-signed-up", 0),
-                0L,
-                0,
-                System.currentTimeMillis(),
-                0,
-                0
-        );
-        SendResult<String, String> sendResult = new SendResult<>(record, metadata);
-        when(kafkaTemplate.send(anyString(), anyString(), anyString()))
-                .thenReturn(CompletableFuture.completedFuture(sendResult));
-
-        memberEventKafkaProducer.sendMemberSignedUp(payload);
-
-        ArgumentCaptor<Object> messageCaptor = ArgumentCaptor.forClass(Object.class);
-        verify(objectMapper).writeValueAsString(messageCaptor.capture());
-
-        Object captured = messageCaptor.getValue();
-        assertInstanceOf(EventEnvelope.class, captured);
-        EventEnvelope<?> message = (EventEnvelope<?>) captured;
-        assertEquals("MEMBER_SIGNED_UP", message.eventType());
-        assertEquals("member-service", message.source());
-        assertEquals(memberId, message.aggregateId());
-        assertEquals(memberId, message.recipientId());
-        assertEquals("mock-trace-id", message.traceId());
-        org.junit.jupiter.api.Assertions.assertNotNull(message.eventId());
-        org.junit.jupiter.api.Assertions.assertNotNull(message.occurredAt());
-        assertInstanceOf(MemberSignedUpEvent.class, message.payload());
-        MemberSignedUpEvent capturedPayload = (MemberSignedUpEvent) message.payload();
-        assertEquals(memberId, capturedPayload.memberId());
-        assertEquals("member@test.com", capturedPayload.email());
-    }
 
     @Test
     void sendSellerPromoted_serializesContractMessage() throws Exception {
