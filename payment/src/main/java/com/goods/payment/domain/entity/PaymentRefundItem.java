@@ -25,7 +25,7 @@ public class PaymentRefundItem {
 
     @Id
     @Column(name = "refund_item_id", nullable = false, updatable = false)
-    private UUID refundItemId;
+    private UUID id;
 
     @Column(name = "refund_id", nullable = false, updatable = false)
     private UUID refundId;
@@ -51,7 +51,7 @@ public class PaymentRefundItem {
     private LocalDateTime updatedAt;
 
     private PaymentRefundItem(
-            UUID refundItemId,
+            UUID id,
             UUID refundId,
             UUID orderItemId,
             Money refundAmount,
@@ -60,7 +60,7 @@ public class PaymentRefundItem {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        this.refundItemId = Objects.requireNonNull(refundItemId);
+        this.id = Objects.requireNonNull(id);
         this.refundId = Objects.requireNonNull(refundId);
         this.orderItemId = Objects.requireNonNull(orderItemId);
         this.refundAmount = Objects.requireNonNull(refundAmount);
@@ -71,7 +71,7 @@ public class PaymentRefundItem {
     }
 
     public static PaymentRefundItem createRequested(
-            UUID refundItemId,
+            UUID id,
             UUID refundId,
             UUID orderItemId,
             Money refundAmount,
@@ -79,7 +79,7 @@ public class PaymentRefundItem {
     ) {
         LocalDateTime now = Objects.requireNonNull(requestedAt);
         return new PaymentRefundItem(
-                refundItemId,
+                id,
                 refundId,
                 orderItemId,
                 refundAmount,

@@ -27,7 +27,7 @@ public class AuctionDepositRepositoryImpl implements AuctionDepositRepository {
     }
 
     @Override
-    public Optional<AuctionDeposit> findByAuctionDepositId(UUID auctionDepositId) {
+    public Optional<AuctionDeposit> findById(UUID auctionDepositId) {
         return auctionDepositJpaRepository.findById(auctionDepositId);
     }
 

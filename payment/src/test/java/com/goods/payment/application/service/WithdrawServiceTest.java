@@ -80,7 +80,7 @@ class WithdrawServiceTest {
                                                                  REQUESTED_AT);
         wallet.withdraw(UUID.randomUUID(),
                         withdrawRequest.getAmount(),
-                        withdrawRequest.getWithdrawRequestId(),
+                        withdrawRequest.getId(),
                         REQUESTED_AT);
         return withdrawRequest;
     }
@@ -131,12 +131,12 @@ class WithdrawServiceTest {
     void 송금_완료_처리하면_출금_요청이_완료된다() {
         // given
         WithdrawRequest withdrawRequest = processingWithdraw(20_000L, 10_000L);
-        given(withdrawRequestRepository.findByIdForUpdate(withdrawRequest.getWithdrawRequestId()))
+        given(withdrawRequestRepository.findByIdForUpdate(withdrawRequest.getId()))
                 .willReturn(Optional.of(withdrawRequest));
         given(timeProvider.now()).willReturn(HANDLED_AT);
 
         // when
-        WithdrawListItemResult result = withdrawService.completeWithdrawal(withdrawRequest.getWithdrawRequestId());
+        WithdrawListItemResult result = withdrawService.completeWithdrawal(withdrawRequest.getId());
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.COMPLETED);
@@ -148,14 +148,14 @@ class WithdrawServiceTest {
     void 송금_실패_처리하면_출금액이_지갑으로_되돌아오고_환불_원장이_저장된다() {
         // given
         WithdrawRequest withdrawRequest = processingWithdraw(20_000L, 10_000L);
-        given(withdrawRequestRepository.findByIdForUpdate(withdrawRequest.getWithdrawRequestId()))
+        given(withdrawRequestRepository.findByIdForUpdate(withdrawRequest.getId()))
                 .willReturn(Optional.of(withdrawRequest));
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(HANDLED_AT);
         given(identifierGenerator.generateUuid()).willReturn(UUID.randomUUID());
 
         // when
-        WithdrawListItemResult result = withdrawService.failWithdrawal(withdrawRequest.getWithdrawRequestId(), "예금주 불일치");
+        WithdrawListItemResult result = withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치");
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.FAILED);
@@ -164,7 +164,7 @@ class WithdrawServiceTest {
         verify(walletTransactionRepository).save(savedTransaction.capture());
         assertThat(savedTransaction.getValue().getTransactionType()).isEqualTo(WalletTransactionType.WITHDRAWAL_REFUND);
         assertThat(savedTransaction.getValue().getAmount()).isEqualTo(10_000L);
-        assertThat(savedTransaction.getValue().getReferenceId()).isEqualTo(withdrawRequest.getWithdrawRequestId());
+        assertThat(savedTransaction.getValue().getReferenceId()).isEqualTo(withdrawRequest.getId());
     }
 
     @Test
@@ -172,12 +172,12 @@ class WithdrawServiceTest {
         // given
         WithdrawRequest withdrawRequest = processingWithdraw(20_000L, 10_000L);
         withdrawRequest.complete(HANDLED_AT);
-        given(withdrawRequestRepository.findByIdForUpdate(withdrawRequest.getWithdrawRequestId()))
+        given(withdrawRequestRepository.findByIdForUpdate(withdrawRequest.getId()))
                 .willReturn(Optional.of(withdrawRequest));
         given(timeProvider.now()).willReturn(HANDLED_AT);
 
         // when & then
-        assertThatThrownBy(() -> withdrawService.failWithdrawal(withdrawRequest.getWithdrawRequestId(), "예금주 불일치"))
+        assertThatThrownBy(() -> withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치"))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(wallet.getBalance()).isEqualTo(new Money(10_000L));
         verify(walletTransactionRepository, never()).save(any());

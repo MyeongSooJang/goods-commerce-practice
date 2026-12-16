@@ -278,7 +278,7 @@ public class CardPaymentConfirmService {
 
         OrderPaymentAllocation cardAllocation = OrderPaymentAllocation.cardAllocation(
                 identifierGenerator.generateUuid(),
-                savedOrderPayment.getOrderPaymentId(),
+                savedOrderPayment.getId(),
                 paidAmount,
                 group.findGroupId(),
                 paidAt);

@@ -13,7 +13,7 @@ public class InMemoryAuctionDepositRepository implements AuctionDepositRepositor
 
     @Override
     public AuctionDeposit save(AuctionDeposit auctionDeposit) {
-        byDepositId.put(auctionDeposit.getAuctionDepositId(), auctionDeposit);
+        byDepositId.put(auctionDeposit.getId(), auctionDeposit);
         return auctionDeposit;
     }
 
@@ -22,7 +22,7 @@ public class InMemoryAuctionDepositRepository implements AuctionDepositRepositor
     }
 
     @Override
-    public Optional<AuctionDeposit> findByAuctionDepositId(UUID auctionDepositId) {
+    public Optional<AuctionDeposit> findById(UUID auctionDepositId) {
         return Optional.ofNullable(byDepositId.get(auctionDepositId));
     }
 

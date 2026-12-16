@@ -30,7 +30,7 @@ public class Escrow {
 
     @Id
     @Column(name = "escrow_id", nullable = false, updatable = false)
-    private UUID escrowId;
+    private UUID id;
 
     @Column(name = "order_id", nullable = false)
     private UUID orderId;
@@ -69,14 +69,14 @@ public class Escrow {
     private LocalDateTime createdAt;
 
     private Escrow(
-            UUID escrowId,
+            UUID id,
             UUID orderId,
             UUID orderItemId,
             UUID sellerMemberId,
             Money amount,
             LocalDateTime createdAt
     ) {
-        this.escrowId = Objects.requireNonNull(escrowId);
+        this.id = Objects.requireNonNull(id);
         this.orderId = Objects.requireNonNull(orderId);
         this.orderItemId = Objects.requireNonNull(orderItemId);
         this.sellerMemberId = Objects.requireNonNull(sellerMemberId);
@@ -90,7 +90,7 @@ public class Escrow {
      * 주문 항목 하나의 판매자 몫을 보관 상태로 만든다.
      */
     public static Escrow hold(
-            UUID escrowId,
+            UUID id,
             UUID orderId,
             UUID orderItemId,
             UUID sellerMemberId,
@@ -98,7 +98,7 @@ public class Escrow {
             LocalDateTime now
     ) {
         return new Escrow(
-                escrowId,
+                id,
                 orderId,
                 orderItemId,
                 sellerMemberId,

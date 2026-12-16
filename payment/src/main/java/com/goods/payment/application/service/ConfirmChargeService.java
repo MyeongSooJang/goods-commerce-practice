@@ -49,7 +49,7 @@ public class ConfirmChargeService {
         validateCommand(command);
 
         // 충전 내역을 조회하여 PENDING 상태인지, PG 승인 정보와 일치하는지 검증한다.
-        Charge charge = chargeRepository.findByChargeId(command.chargeId())
+        Charge charge = chargeRepository.findById(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
 
         if (!charge.isPending()) {
@@ -96,7 +96,7 @@ public class ConfirmChargeService {
         WalletTransaction walletTransaction = wallet.charge(
                 identifierGenerator.generateUuid(),
                 approvedAmount,
-                charge.getChargeId(),
+                charge.getId(),
                 confirmation.approvedAt()
         );
 
@@ -105,7 +105,7 @@ public class ConfirmChargeService {
         walletTransactionRepository.save(walletTransaction);
 
         return new ChargeConfirmResult(
-                charge.getChargeId(),
+                charge.getId(),
                 charge.getChargeStatus(),
                 charge.getApprovedAmount(),
                 BigDecimal.valueOf(wallet.getBalance().amount()),

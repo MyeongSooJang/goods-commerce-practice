@@ -60,7 +60,7 @@ public class CreateChargeService {
         chargeRepository.save(charge);
 
         return new ChargeCreateResult(
-                charge.getChargeId(),
+                charge.getId(),
                 wallet.getId(),
                 charge.getPgOrderId(),
                 charge.getRequestedAmount(),

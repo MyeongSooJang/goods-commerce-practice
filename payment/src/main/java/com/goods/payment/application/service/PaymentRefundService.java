@@ -86,7 +86,7 @@ public class PaymentRefundService {
 
         PaymentRefund existingRefund = findExistingRefundByRequestId(command.orderCancelRequestId());
         if (existingRefund != null) {
-            return findRefundResult(existingRefund.getRefundId());
+            return findRefundResult(existingRefund.getId());
         }
 
         PaymentRefundResult started = transactionTemplate.execute(status -> startRefund(command, completionFlow));
@@ -325,7 +325,7 @@ public class PaymentRefundService {
     }
 
     private PaymentRefund findRefund(UUID refundId) {
-        return paymentRefundRepository.findByRefundId(refundId)
+        return paymentRefundRepository.findById(refundId)
                 .orElseThrow(() -> new InvalidOrderPaymentRequestException("환불을 찾을 수 없습니다. refundId=" + refundId));
     }
 
@@ -408,7 +408,7 @@ public class PaymentRefundService {
         WalletTransaction refundTransaction = buyerWallet.receiveRefund(
                 identifierGenerator.generateUuid(),
                 new Money(refundAmount),
-                paymentRefund.getRefundId(),
+                paymentRefund.getId(),
                 refundedAt
         );
         walletRepository.save(buyerWallet);
@@ -416,7 +416,7 @@ public class PaymentRefundService {
 
         return PaymentRefundAllocation.walletAllocation(
                 identifierGenerator.generateUuid(),
-                paymentRefund.getRefundId(),
+                paymentRefund.getId(),
                 new Money(refundAmount),
                 refundTransaction.getId(),
                 refundedAt
@@ -466,7 +466,7 @@ public class PaymentRefundService {
                 cardPayments.findPaymentKey(),
                 refund.getRefundReason(),
                 cardPayments.sumCardRefundAmount(items).amount(),
-                refund.getRefundId()
+                refund.getId()
         );
     }
 
@@ -492,7 +492,7 @@ public class PaymentRefundService {
 
         return List.of(PaymentRefundAllocation.cardAllocation(
                 identifierGenerator.generateUuid(),
-                refund.getRefundId(),
+                refund.getId(),
                 cardPayments.sumCardRefundAmount(items),
                 cancelTransactionGroupId,
                 refundedAt
@@ -575,7 +575,7 @@ public class PaymentRefundService {
                 : paymentRefund.getCompletedAt();
 
         return new PaymentRefundResult(
-                paymentRefund.getRefundId(),
+                paymentRefund.getId(),
                 paymentRefund.getOrderId(),
                 paymentRefund.getOrderCancelRequestId(),
                 paymentRefund.getRefundStatus(),

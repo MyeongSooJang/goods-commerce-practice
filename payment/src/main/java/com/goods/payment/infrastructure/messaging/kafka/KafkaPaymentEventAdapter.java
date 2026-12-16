@@ -94,7 +94,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
     public void announceOrderRefundSucceeded(PaymentRefund paymentRefund, List<UUID> orderItemIds) {
         OrderRefundResultMessage event = new OrderRefundResultMessage(
                 identifierGenerator.generateUuid(),
-                paymentRefund.getRefundId(),
+                paymentRefund.getId(),
                 paymentRefund.getOrderId(),
                 orderItemIds,
                 OrderRefundResultStatus.SUCCESS,
@@ -134,7 +134,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
         saveOutbox(
                 "SettlementCandidateCreatedMessage",
                 "escrowId",
-                escrow.getEscrowId(),
+                escrow.getId(),
                 KafkaTopics.SETTLEMENT_CANDIDATE_CREATED,
                 SETTLEMENT_CANDIDATE_CREATED_EVENT_TYPE,
                 traceId,
@@ -142,14 +142,14 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
                         eventId,
                         SETTLEMENT_CANDIDATE_CREATED_EVENT_TYPE,
                         PAYMENT_SOURCE,
-                        escrow.getEscrowId(),
+                        escrow.getId(),
                         escrow.getSellerMemberId(),
                         occurredAt.atZone(KOREA_ZONE_ID).toInstant(),
                         traceId,
                         new SettlementCandidateCreatedMessage(
                                 eventId,
                                 escrow.getOrderId(),
-                                escrow.getEscrowId(),
+                                escrow.getId(),
                                 escrow.getSellerMemberId(),
                                 BigDecimal.valueOf(escrow.getAmount().amount()),
                                 escrow.getReleasedAt().atZone(KOREA_ZONE_ID).toInstant(),

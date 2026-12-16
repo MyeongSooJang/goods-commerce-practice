@@ -110,7 +110,7 @@ public class WithdrawService {
     }
 
     private WithdrawResult toWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {
-        return new WithdrawResult(withdrawRequest.getWithdrawRequestId(),
+        return new WithdrawResult(withdrawRequest.getId(),
                                   withdrawRequest.getAmount().amount(),
                                   withdrawRequest.getFee().amount(),
                                   withdrawRequest.getActualAmount().amount(),

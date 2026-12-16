@@ -28,7 +28,7 @@ public class PaymentRefund {
 
     @Id
     @Column(name = "refund_id", nullable = false, updatable = false)
-    private UUID refundId;
+    private UUID id;
 
     @Column(name = "order_cancel_request_id", nullable = false, updatable = false)
     private UUID orderCancelRequestId;
@@ -71,7 +71,7 @@ public class PaymentRefund {
     private LocalDateTime failedAt;
 
     private PaymentRefund(
-            UUID refundId,
+            UUID id,
             UUID orderCancelRequestId,
             UUID orderId,
             UUID buyerMemberId,
@@ -85,7 +85,7 @@ public class PaymentRefund {
             LocalDateTime completedAt,
             LocalDateTime failedAt
     ) {
-        this.refundId = Objects.requireNonNull(refundId);
+        this.id = Objects.requireNonNull(id);
         this.orderCancelRequestId = Objects.requireNonNull(orderCancelRequestId);
         this.orderId = Objects.requireNonNull(orderId);
         this.buyerMemberId = Objects.requireNonNull(buyerMemberId);
@@ -101,7 +101,7 @@ public class PaymentRefund {
     }
 
     public static PaymentRefund createProcessing(
-            UUID refundId,
+            UUID id,
             UUID orderCancelRequestId,
             UUID orderId,
             UUID buyerMemberId,
@@ -113,7 +113,7 @@ public class PaymentRefund {
     ) {
         LocalDateTime now = Objects.requireNonNull(requestedAt);
         return new PaymentRefund(
-                refundId,
+                id,
                 orderCancelRequestId,
                 orderId,
                 buyerMemberId,
@@ -130,7 +130,7 @@ public class PaymentRefund {
     }
 
     public static PaymentRefund createFailed(
-            UUID refundId,
+            UUID id,
             UUID orderCancelRequestId,
             UUID orderId,
             UUID buyerMemberId,
@@ -142,7 +142,7 @@ public class PaymentRefund {
     ) {
         LocalDateTime now = Objects.requireNonNull(failedAt);
         return new PaymentRefund(
-                refundId,
+                id,
                 orderCancelRequestId,
                 orderId,
                 buyerMemberId,
@@ -170,7 +170,7 @@ public class PaymentRefund {
 
     public void validateProcessing() {
         if (!isProcessing()) {
-            throw new IllegalStateException("이미 처리가 끝난 환불입니다. refundId=" + refundId);
+            throw new IllegalStateException("이미 처리가 끝난 환불입니다. refundId=" + id);
         }
     }
 

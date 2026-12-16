@@ -20,7 +20,7 @@ public interface EscrowRepository {
      */
     List<Escrow> saveAll(List<Escrow> escrows);
 
-    Optional<Escrow> findByEscrowId(UUID escrowId);
+    Optional<Escrow> findById(UUID escrowId);
 
     /**
      * seller별 구매확정/해제 처리를 위해 주문과 seller 기준으로 escrow를 찾는다.

@@ -34,7 +34,7 @@ class PurchaseConfirmCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(escrowAmount(orderId, confirmed.orderItemId())).isEqualTo(22_000);
         assertThat(escrowOf(orderId, other.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
         assertThat(outboxCount(SETTLEMENT_CANDIDATE_CREATED,
-                escrowOf(orderId, confirmed.orderItemId()).getEscrowId().toString())).isEqualTo(1);
+                escrowOf(orderId, confirmed.orderItemId()).getId().toString())).isEqualTo(1);
     }
 
     @Test
@@ -51,7 +51,7 @@ class PurchaseConfirmCharacterizationTest extends PaymentCharacterizationTest {
 
         // then
         assertThat(outboxCount(SETTLEMENT_CANDIDATE_CREATED,
-                escrowOf(orderId, confirmed.orderItemId()).getEscrowId().toString())).isEqualTo(1);
+                escrowOf(orderId, confirmed.orderItemId()).getId().toString())).isEqualTo(1);
     }
 
     private String purchaseConfirmedEvent(UUID orderId, UUID sellerId) {

@@ -36,7 +36,7 @@ public class EscrowRepositoryImpl implements EscrowRepository {
     }
 
     @Override
-    public Optional<Escrow> findByEscrowId(UUID escrowId) {
+    public Optional<Escrow> findById(UUID escrowId) {
         return escrowJpaRepository.findById(escrowId);
     }
 

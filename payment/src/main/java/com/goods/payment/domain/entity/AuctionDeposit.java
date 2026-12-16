@@ -24,7 +24,7 @@ public class AuctionDeposit {
 
     @Id
     @Column(name = "auction_deposit_id", nullable = false, updatable = false)
-    private UUID auctionDepositId;
+    private UUID id;
 
     @Column(name = "bid_id", nullable = false, updatable = false)
     private UUID bidId;
@@ -55,7 +55,7 @@ public class AuctionDeposit {
     private LocalDateTime updatedAt;
 
     private AuctionDeposit(
-            UUID auctionDepositId,
+            UUID id,
             UUID bidId,
             UUID auctionId,
             UUID bidderId,
@@ -66,7 +66,7 @@ public class AuctionDeposit {
             LocalDateTime createdAt,
             LocalDateTime updatedAt
     ) {
-        this.auctionDepositId = Objects.requireNonNull(auctionDepositId);
+        this.id = Objects.requireNonNull(id);
         this.bidId = Objects.requireNonNull(bidId);
         this.auctionId = Objects.requireNonNull(auctionId);
         this.bidderId = Objects.requireNonNull(bidderId);
@@ -79,7 +79,7 @@ public class AuctionDeposit {
     }
 
     public static AuctionDeposit hold(
-            UUID auctionDepositId,
+            UUID id,
             UUID bidId,
             UUID auctionId,
             UUID bidderId,
@@ -89,7 +89,7 @@ public class AuctionDeposit {
     ) {
         LocalDateTime now = Objects.requireNonNull(createdAt);
         return new AuctionDeposit(
-                auctionDepositId,
+                id,
                 bidId,
                 auctionId,
                 bidderId,

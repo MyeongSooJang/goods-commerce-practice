@@ -55,7 +55,7 @@ public class OrderEscrows {
 
     public List<UUID> findEscrowIds() {
         return escrows.stream()
-                .map(Escrow::getEscrowId)
+                .map(Escrow::getId)
                 .toList();
     }
 
