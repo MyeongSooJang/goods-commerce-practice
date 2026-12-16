@@ -1,14 +1,11 @@
 package com.goods.payment.application.service;
 
-import java.math.BigDecimal;
 import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.application.dto.CreateWalletResult;
 import com.goods.payment.domain.entity.Wallet;
-import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import lombok.RequiredArgsConstructor;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,59 +17,24 @@ public class WalletCreateService {
     private final WalletRepository walletRepository;
     private final IdGenerator idGenerator;
 
-    /**
-     * memberId 기준 wallet 존재 여부를 먼저 확인한 뒤 없을 때만 생성한다.
-     * 중복 생성 경쟁이 발생해도 기존 wallet을 다시 조회해 멱등하게 응답한다.
-     */
     @Transactional
     public CreateWalletResult createWallet(CreateWalletCommand command) {
-        validateCommand(command);
-
         return walletRepository.findByMemberId(command.memberId())
-                .map(wallet -> new CreateWalletResult(
-                        wallet.getId(),
-                        wallet.getMemberId(),
-                        BigDecimal.valueOf(wallet.getBalance().amount()),
-                        false
-                ))
+                .map(wallet -> createResult(wallet, false))
                 .orElseGet(() -> createNewWallet(command));
     }
 
-    /**
-     * wallet을 새로 저장하되, 동시 생성으로 unique 제약이 충돌하면 기존 wallet을 재조회해 반환한다.
-     */
     private CreateWalletResult createNewWallet(CreateWalletCommand command) {
         Wallet wallet = Wallet.create(idGenerator.generateUuid(), command.memberId(), command.createdAt());
-        Wallet savedWallet;
-        try {
-            savedWallet = walletRepository.save(wallet);
-        } catch (DataIntegrityViolationException e) {
-            Wallet existingWallet = walletRepository.findByMemberId(command.memberId())
-                    .orElseThrow(() -> e);
-            return new CreateWalletResult(
-                    existingWallet.getId(),
-                    existingWallet.getMemberId(),
-                    BigDecimal.valueOf(existingWallet.getBalance().amount()),
-                    false
-            );
-        }
-        return new CreateWalletResult(
-                savedWallet.getId(),
-                savedWallet.getMemberId(),
-                BigDecimal.valueOf(savedWallet.getBalance().amount()),
-                true
-        );
+        return createResult(walletRepository.save(wallet), true);
     }
 
-    /**
-     * wallet 생성에 필요한 최소 입력만 검증한다.
-     */
-    private void validateCommand(CreateWalletCommand command) {
-        if (command.memberId() == null) {
-            throw new InvalidChargeRequestException("회원 ID는 필수입니다.");
-        }
-        if (command.createdAt() == null) {
-            throw new InvalidChargeRequestException("생성 시각은 필수입니다.");
-        }
+    private CreateWalletResult createResult(Wallet wallet, boolean created) {
+        return new CreateWalletResult(
+                wallet.getId(),
+                wallet.getMemberId(),
+                wallet.getBalance(),
+                created
+        );
     }
 }
