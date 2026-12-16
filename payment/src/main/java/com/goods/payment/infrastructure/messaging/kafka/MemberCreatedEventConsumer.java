@@ -8,13 +8,11 @@ import com.goods.common.event.contract.EventEnvelope;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Objects;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
-@Slf4j
 @Component
 public class MemberCreatedEventConsumer {
 
@@ -38,22 +36,17 @@ public class MemberCreatedEventConsumer {
             containerFactory = "memberCreatedKafkaListenerContainerFactory"
     )
     public void listen(String eventJson) {
-        try {
-            EventEnvelope<MemberSignedUpPayload> event = objectMapper.readValue(
-                    eventJson,
-                    MEMBER_SIGNED_UP_ENVELOPE_TYPE
-            );
-            validateEvent(event);
+        EventEnvelope<MemberSignedUpPayload> event = objectMapper.readValue(
+                eventJson,
+                MEMBER_SIGNED_UP_ENVELOPE_TYPE
+        );
+        validateEvent(event);
 
-            MemberSignedUpPayload payload = event.payload();
-            walletCreateService.createWallet(new CreateWalletCommand(
-                    payload.memberId(),
-                    toKoreaLocalDateTime(event.occurredAt())
-            ));
-        } catch (Exception e) {
-            log.error("회원 가입 이벤트 엔벌로프 처리에 실패했습니다.", e);
-            throw new RuntimeException("회원 가입 이벤트 엔벌로프 처리에 실패했습니다.", e);
-        }
+        MemberSignedUpPayload payload = event.payload();
+        walletCreateService.createWallet(new CreateWalletCommand(
+                payload.memberId(),
+                toKoreaLocalDateTime(event.occurredAt())
+        ));
     }
 
     private void validateEvent(EventEnvelope<MemberSignedUpPayload> event) {
