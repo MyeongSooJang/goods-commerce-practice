@@ -13,13 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-@Transactional
-/**
- * 회원의 payment wallet 생성 유스케이스를 담당한다.
- * 이미 wallet이 있으면 기존 정보를 반환하고, 없으면 새 wallet을 생성한다.
- */
+@Transactional(readOnly = true)
 @RequiredArgsConstructor
-public class WalletCreationService {
+public class WalletCreateService {
 
     private final WalletRepository walletRepository;
     private final IdentifierGenerator identifierGenerator;

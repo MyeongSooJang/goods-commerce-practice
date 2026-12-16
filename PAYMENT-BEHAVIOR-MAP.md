@@ -66,7 +66,7 @@
 | `POST /auctions/bid-fees` | `AuctionDepositService` | 이전 보증금 반환, 새 보증금 잡기. **저장소 안 호출자 없음**(README뿐) |
 | Kafka `auction.bid-fee.charge.requested`(배치) | `AuctionDepositBatchService` / 실패 시 건별 | 보증금 잡기·반환, outbox 결과. consumer가 트랜잭션·재시도(`Thread.sleep`)·메시지 조립 |
 | Kafka `auction.bid-fee.refund.requested` | `AuctionDepositRefundService` | 보증금 반환 |
-| Kafka `member-signed-up` | `WalletCreationService` | 지갑 생성 |
+| Kafka `member-signed-up` | `WalletCreateService` | 지갑 생성 |
 | Kafka `order.purchase-confirmed` | `EscrowReleaseService` | 에스크로 RELEASED, `EscrowTransaction`(RELEASE), 정산 후보 outbox |
 | Kafka `settlement.seller-payout-requested` | **Service 없음** (consumer가 저장소 직접) | 판매자 지갑 입금, outbox 결과 |
 | outbox 커밋 리스너, 스케줄 2개 | `PaymentOutboxPublisher`(→ `PaymentOutboxProcessor`), `PaymentOutboxRecoveryJob` | outbox 발행·재시도·복구 |
@@ -144,7 +144,7 @@
 - 안 쓰는 저장소 메서드·토픽 상수 다수(5장 X).
 
 ### 오탐으로 뺀 것
-Command·이벤트 null 검사, 페이지 크기 검증, 조회 DTO 변환, `WalletCreationService`의 유니크 충돌 재조회, outbox 선점 로직.
+Command·이벤트 null 검사, 페이지 크기 검증, 조회 DTO 변환, `WalletCreateService`의 유니크 충돌 재조회, outbox 선점 로직.
 
 ---
 
