@@ -13,4 +13,6 @@ public interface WalletRepository {
     Optional<Wallet> findByMemberIdForUpdate(UUID memberId);
 
     Wallet save(Wallet wallet);
+
+    void createIfAbsent(Wallet wallet);
 }

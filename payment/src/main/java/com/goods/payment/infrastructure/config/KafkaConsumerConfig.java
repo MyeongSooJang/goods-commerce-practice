@@ -5,6 +5,7 @@ import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.infrastructure.messaging.kafka.KafkaConsumerGroups;
 import com.goods.payment.infrastructure.messaging.kafka.KafkaTopics;
 import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
+import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.common.messaging.kafka.KafkaConsumerProps;
 import com.goods.payment.infrastructure.messaging.kafka.contract.MemberCreatedMessage;
@@ -19,6 +20,7 @@ import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
+import tools.jackson.core.JacksonException;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -55,13 +57,19 @@ public class KafkaConsumerConfig {
     @Bean
     public ConcurrentKafkaListenerContainerFactory<String, MemberCreatedMessage>
         memberCreatedKafkaListenerContainerFactory(
-            ConsumerFactory<String, MemberCreatedMessage> memberCreatedConsumerFactory
+            ConsumerFactory<String, MemberCreatedMessage> memberCreatedConsumerFactory,
+            KafkaTemplate<String, String> kafkaTemplate
     ) {
         // ConcurrentKafkaListenerContainerFactory는 @KafkaListener 실행 환경을 만드는 공장
         ConcurrentKafkaListenerContainerFactory<String, MemberCreatedMessage> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         // 어떤 ConsumerFactory를 사용해서 Consumer를 만들지 지정
         factory.setConsumerFactory(memberCreatedConsumerFactory);
+        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
+                kafkaTemplate,
+                KafkaTopics.MEMBER_CREATED_DLQ,
+                InvalidChargeRequestException.class,
+                JacksonException.class));
         return factory;
     }
 
