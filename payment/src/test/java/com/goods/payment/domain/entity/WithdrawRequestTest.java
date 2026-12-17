@@ -3,6 +3,7 @@ package com.goods.payment.domain.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.WithdrawAmountBelowMinimumException;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
@@ -21,7 +22,7 @@ class WithdrawRequestTest {
         return WithdrawRequest.create(UUID.randomUUID(),
                                       UUID.randomUUID(),
                                       new Money(amount),
-                                      new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
+                                      new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"),
                                       requestedAt);
     }
 

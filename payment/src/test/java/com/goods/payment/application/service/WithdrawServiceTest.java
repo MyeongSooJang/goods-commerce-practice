@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.application.dto.WithdrawCommand;
 import com.goods.payment.application.dto.WithdrawListItemResult;
 import com.goods.payment.application.dto.WithdrawResult;
@@ -75,7 +76,7 @@ class WithdrawServiceTest {
         WithdrawRequest withdrawRequest = WithdrawRequest.create(UUID.randomUUID(),
                                                                  memberId,
                                                                  new Money(withdrawAmount),
-                                                                 new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
+                                                                 new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"),
                                                                  REQUESTED_AT);
         wallet.withdraw(UUID.randomUUID(),
                         withdrawRequest.getAmount(),
@@ -94,7 +95,7 @@ class WithdrawServiceTest {
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
 
         // when
-        WithdrawResult result = withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, "123-456-789", " 홍길동 "));
+        WithdrawResult result = withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, BankCode.KB, "123-456-789", " 홍길동 "));
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.PROCESSING);
@@ -118,7 +119,7 @@ class WithdrawServiceTest {
         given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
 
         // when & then
-        assertThatThrownBy(() -> withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, "123456789", "홍길동")))
+        assertThatThrownBy(() -> withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, BankCode.KB, "123456789", "홍길동")))
                 .isInstanceOf(InsufficientWalletBalanceException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INSUFFICIENT_WALLET_BALANCE);

@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.ProtectedBankAccount;
@@ -44,6 +45,10 @@ public class WithdrawRequest extends AssignedIdEntity {
     @Column(name = "actual_amount", nullable = false)
     private Money actualAmount;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bank_code", updatable = false)
+    private BankCode bankCode;
+
     @Column(name = "encrypted_bank_account", nullable = false)
     private String encryptedBankAccount;
 
@@ -78,6 +83,7 @@ public class WithdrawRequest extends AssignedIdEntity {
             Money amount,
             Money fee,
             Money actualAmount,
+            BankCode bankCode,
             String encryptedBankAccount,
             String encryptedAccountHolder,
             String maskedBankAccount,
@@ -93,6 +99,7 @@ public class WithdrawRequest extends AssignedIdEntity {
         this.amount = Objects.requireNonNull(amount);
         this.fee = Objects.requireNonNull(fee);
         this.actualAmount = Objects.requireNonNull(actualAmount);
+        this.bankCode = Objects.requireNonNull(bankCode);
         this.encryptedBankAccount = Objects.requireNonNull(encryptedBankAccount);
         this.encryptedAccountHolder = Objects.requireNonNull(encryptedAccountHolder);
         this.maskedBankAccount = Objects.requireNonNull(maskedBankAccount);
@@ -118,6 +125,7 @@ public class WithdrawRequest extends AssignedIdEntity {
                                    amount,
                                    fee,
                                    actualAmount,
+                                   bankAccount.bankCode(),
                                    bankAccount.encryptedBankAccount(),
                                    bankAccount.encryptedAccountHolder(),
                                    bankAccount.maskedBankAccount(),

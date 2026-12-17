@@ -37,7 +37,9 @@ public class WithdrawService {
 
     public WithdrawResult withdraw(UUID memberId, WithdrawCommand command) {
         Money amount = new Money(command.amount());
-        BankAccount bankAccount = new BankAccount(command.bankAccount(), command.accountHolder());
+        BankAccount bankAccount = new BankAccount(command.bankCode(),
+                                                  command.bankAccount(),
+                                                  command.accountHolder());
         Wallet wallet = findWalletForUpdate(memberId);
         LocalDateTime now = timeProvider.now();
 
@@ -103,7 +105,8 @@ public class WithdrawService {
     }
 
     private ProtectedBankAccount protectBankAccount(BankAccount bankAccount) {
-        return new ProtectedBankAccount(withdrawAccountProtectionPort.encrypt(bankAccount.number()),
+        return new ProtectedBankAccount(bankAccount.bankCode(),
+                                        withdrawAccountProtectionPort.encrypt(bankAccount.number()),
                                         withdrawAccountProtectionPort.encrypt(bankAccount.holder()),
                                         bankAccount.maskNumber());
     }
