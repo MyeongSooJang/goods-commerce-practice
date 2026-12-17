@@ -6,6 +6,7 @@ import com.goods.payment.presentation.dto.response.ApiResponse;
 import com.goods.common.security.exception.AuthorizationDeniedException;
 import com.goods.common.security.exception.InvalidTokenException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -59,6 +60,16 @@ public class PaymentExceptionHandler {
 
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .body(ApiResponse.fail(errorCode.name(), e.getMessage()));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnreadableMessage(HttpMessageNotReadableException e) {
+        if (e.getMostSpecificCause() instanceof CustomException cause) {
+            return handleCustomException(cause);
+        }
+
+        return ResponseEntity.badRequest()
+                .body(ApiResponse.fail(ErrorCode.INVALID_INPUT_VALUE.name(), "잘못된 요청입니다."));
     }
 
     /**

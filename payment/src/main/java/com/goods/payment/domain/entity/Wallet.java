@@ -139,16 +139,16 @@ public class Wallet extends AssignedIdEntity {
 
     public WalletTransaction withdraw(UUID transactionId,
                                       WithdrawRequest withdrawRequest,
-                                      LocalDateTime withdrawnAt)
+                                      LocalDateTime withdrawAt)
     {
         validateRequester(withdrawRequest);
-        decreaseBalance(withdrawRequest.getAmount(), withdrawnAt);
+        decreaseBalance(withdrawRequest.getAmount(), withdrawAt);
         return WalletTransaction.withdraw(transactionId,
                                           id,
                                           withdrawRequest.getAmount(),
                                           balance,
                                           withdrawRequest.getId(),
-                                          withdrawnAt);
+                                          withdrawAt);
     }
 
     public WalletTransaction refundWithdrawal(UUID transactionId,

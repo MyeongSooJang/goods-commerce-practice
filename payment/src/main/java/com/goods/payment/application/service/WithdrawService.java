@@ -53,8 +53,8 @@ public class WithdrawService {
                                                               withdrawRequest,
                                                               now);
 
-        saveWithdrawal(wallet, walletTransaction, withdrawRequest);
-        return convertWithdrawResult(withdrawRequest, wallet);
+        saveWithdraw(wallet, walletTransaction, withdrawRequest);
+        return new WithdrawResult(withdrawRequest, wallet);
     }
 
     private ProtectedBankAccount encryptAccount(BankAccount bankAccount) {
@@ -101,7 +101,7 @@ public class WithdrawService {
         return withdrawAccountProtectionPort.reveal(protectedAccount);
     }
 
-    private void saveWithdrawal(Wallet wallet, WalletTransaction walletTransaction, WithdrawRequest withdrawRequest) {
+    private void saveWithdraw(Wallet wallet, WalletTransaction walletTransaction, WithdrawRequest withdrawRequest) {
         walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
         withdrawRequestRepository.save(withdrawRequest);
@@ -115,17 +115,5 @@ public class WithdrawService {
     private WithdrawRequest findWithdrawRequestForUpdate(UUID withdrawRequestId) {
         return withdrawRequestRepository.findByIdForUpdate(withdrawRequestId)
                 .orElseThrow(WithdrawRequestNotFoundException::new);
-    }
-
-    private WithdrawResult convertWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {
-        return new WithdrawResult(withdrawRequest.getId(),
-                                  withdrawRequest.getAmount().amount(),
-                                  withdrawRequest.getFee().amount(),
-                                  withdrawRequest.getActualAmount().amount(),
-                                  withdrawRequest.getMaskedBankAccount(),
-                                  withdrawRequest.getStatus(),
-                                  wallet.getBalance().amount(),
-                                  withdrawRequest.getRequestedAt(),
-                                  withdrawRequest.getProcessedAt());
     }
 }
