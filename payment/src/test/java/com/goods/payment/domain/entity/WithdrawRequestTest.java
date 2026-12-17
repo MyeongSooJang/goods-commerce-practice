@@ -120,4 +120,21 @@ class WithdrawRequestTest {
                 .hasMessage("출금 실패 사유는 필수입니다.");
         assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
     }
+
+    @Test
+    void 처리가_끝난_출금은_송금_계좌를_조회할_수_없다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+        withdrawRequest.complete(processedAt);
+
+        assertThatThrownBy(withdrawRequest::findTransferAccount)
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 처리_중인_출금은_요청할_때의_계좌를_송금_계좌로_내준다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+
+        assertThat(withdrawRequest.findTransferAccount())
+                .isEqualTo(new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"));
+    }
 }

@@ -43,21 +43,18 @@ public class WithdrawService {
                                                   command.accountHolder());
 
         ProtectedBankAccount protectedAccount = encryptAccount(bankAccount);
-
         WithdrawRequest withdrawRequest = WithdrawRequest.create(idGenerator.generateUuid(),
                                                                  memberId,
                                                                  amount,
                                                                  protectedAccount,
                                                                  now);
         Wallet wallet = findWalletForUpdate(memberId);
-
-
         WalletTransaction walletTransaction = wallet.withdraw(idGenerator.generateUuid(),
                                                               withdrawRequest,
                                                               now);
 
         saveWithdrawal(wallet, walletTransaction, withdrawRequest);
-        return toWithdrawResult(withdrawRequest, wallet);
+        return convertWithdrawResult(withdrawRequest, wallet);
     }
 
     private ProtectedBankAccount encryptAccount(BankAccount bankAccount) {
@@ -95,6 +92,15 @@ public class WithdrawService {
         return new WithdrawListItemResult(withdrawRequest);
     }
 
+    @Transactional(readOnly = true)
+    public BankAccount findTransferAccount(UUID withdrawRequestId) {
+        WithdrawRequest withdrawRequest = withdrawRequestRepository.findById(withdrawRequestId)
+                .orElseThrow(WithdrawRequestNotFoundException::new);
+
+        ProtectedBankAccount protectedAccount = withdrawRequest.findTransferAccount();
+        return withdrawAccountProtectionPort.reveal(protectedAccount);
+    }
+
     private void saveWithdrawal(Wallet wallet, WalletTransaction walletTransaction, WithdrawRequest withdrawRequest) {
         walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
@@ -111,7 +117,7 @@ public class WithdrawService {
                 .orElseThrow(WithdrawRequestNotFoundException::new);
     }
 
-    private WithdrawResult toWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {
+    private WithdrawResult convertWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {
         return new WithdrawResult(withdrawRequest.getId(),
                                   withdrawRequest.getAmount().amount(),
                                   withdrawRequest.getFee().amount(),

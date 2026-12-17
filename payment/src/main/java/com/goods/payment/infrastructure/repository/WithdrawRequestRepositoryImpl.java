@@ -29,6 +29,11 @@ public class WithdrawRequestRepositoryImpl implements WithdrawRequestRepository 
     }
 
     @Override
+    public Optional<WithdrawRequest> findById(UUID withdrawRequestId) {
+        return withdrawRequestJpaRepository.findById(withdrawRequestId);
+    }
+
+    @Override
     public Optional<WithdrawRequest> findByIdForUpdate(UUID withdrawRequestId) {
         return withdrawRequestJpaRepository.findByIdForUpdate(withdrawRequestId);
     }

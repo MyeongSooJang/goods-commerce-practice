@@ -139,6 +139,14 @@ public class WithdrawRequest extends AssignedIdEntity {
         this.processedAt = Objects.requireNonNull(failedAt);
     }
 
+    public ProtectedBankAccount findTransferAccount() {
+        validateStatus(WithdrawStatus.PROCESSING);
+        return new ProtectedBankAccount(bankCode,
+                                        encryptedBankAccount,
+                                        encryptedAccountHolder,
+                                        maskedBankAccount);
+    }
+
     public void validateRefundable() {
         validateStatus(WithdrawStatus.FAILED);
     }

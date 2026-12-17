@@ -24,4 +24,13 @@ class WithdrawAccountProtectionAdapterTest {
         assertThat(protectedAccount.encryptedAccountHolder()).doesNotContain("홍길동");
         assertThat(protectedAccount.maskedBankAccount()).isEqualTo(bankAccount.maskNumber());
     }
+
+    @Test
+    void 보호한_계좌를_복원하면_원래_계좌가_된다() {
+        BankAccount bankAccount = new BankAccount(BankCode.KB, "1234567890", "홍길동");
+
+        BankAccount revealed = adapter.reveal(adapter.protect(bankAccount));
+
+        assertThat(revealed).isEqualTo(bankAccount);
+    }
 }

@@ -6,4 +6,6 @@ import com.goods.payment.domain.model.ProtectedBankAccount;
 public interface WithdrawAccountProtectionPort {
 
     ProtectedBankAccount protect(BankAccount bankAccount);
+
+    BankAccount reveal(ProtectedBankAccount protectedAccount);
 }
