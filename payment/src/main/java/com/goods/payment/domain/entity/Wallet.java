@@ -176,10 +176,6 @@ public class Wallet extends AssignedIdEntity {
         return this.memberId.equals(memberId);
     }
 
-    public boolean hasId(UUID walletId) {
-        return id.equals(walletId);
-    }
-
     private void increaseBalance(Money amount, LocalDateTime occurredAt) {
         validatePositive(amount);
         this.balance = balance.plus(amount);

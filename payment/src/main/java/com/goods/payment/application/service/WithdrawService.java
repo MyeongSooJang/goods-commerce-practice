@@ -43,7 +43,6 @@ public class WithdrawService {
 
         WithdrawRequest withdrawRequest = WithdrawRequest.create(idGenerator.generateUuid(),
                                                                  memberId,
-                                                                 wallet.getId(),
                                                                  amount,
                                                                  protectBankAccount(bankAccount),
                                                                  now);

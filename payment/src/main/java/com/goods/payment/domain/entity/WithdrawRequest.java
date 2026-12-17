@@ -32,9 +32,6 @@ public class WithdrawRequest extends AssignedIdEntity {
     @Column(name = "member_id", nullable = false, updatable = false)
     private UUID memberId;
 
-    @Column(name = "wallet_id", nullable = false, updatable = false)
-    private UUID walletId;
-
     @Convert(converter = MoneyConverter.class)
     @Column(name = "amount", nullable = false)
     private Money amount;
@@ -78,7 +75,6 @@ public class WithdrawRequest extends AssignedIdEntity {
     private WithdrawRequest(
             UUID id,
             UUID memberId,
-            UUID walletId,
             Money amount,
             Money fee,
             Money actualAmount,
@@ -94,7 +90,6 @@ public class WithdrawRequest extends AssignedIdEntity {
     ) {
         this.id = Objects.requireNonNull(id);
         this.memberId = Objects.requireNonNull(memberId);
-        this.walletId = Objects.requireNonNull(walletId);
         this.amount = Objects.requireNonNull(amount);
         this.fee = Objects.requireNonNull(fee);
         this.actualAmount = Objects.requireNonNull(actualAmount);
@@ -111,7 +106,6 @@ public class WithdrawRequest extends AssignedIdEntity {
 
     public static WithdrawRequest create(UUID id,
                                          UUID memberId,
-                                         UUID walletId,
                                          Money amount,
                                          ProtectedBankAccount bankAccount,
                                          LocalDateTime requestedAt)
@@ -121,7 +115,6 @@ public class WithdrawRequest extends AssignedIdEntity {
         Money actualAmount = amount.minus(fee);
         return new WithdrawRequest(id,
                                    memberId,
-                                   walletId,
                                    amount,
                                    fee,
                                    actualAmount,
@@ -170,8 +163,8 @@ public class WithdrawRequest extends AssignedIdEntity {
     }
 
     private void validateWallet(Wallet wallet) {
-        if (!wallet.hasId(walletId)) {
-            throw new IllegalArgumentException("출금 요청의 지갑이 아닙니다.");
+        if (!wallet.isOwnedBy(memberId)) {
+            throw new IllegalArgumentException("출금 요청자의 지갑이 아닙니다.");
         }
     }
 

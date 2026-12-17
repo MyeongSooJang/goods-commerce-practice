@@ -74,7 +74,6 @@ class WithdrawServiceTest {
         wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, walletBalance, REQUESTED_AT);
         WithdrawRequest withdrawRequest = WithdrawRequest.create(UUID.randomUUID(),
                                                                  memberId,
-                                                                 wallet.getId(),
                                                                  new Money(withdrawAmount),
                                                                  new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
                                                                  REQUESTED_AT);
