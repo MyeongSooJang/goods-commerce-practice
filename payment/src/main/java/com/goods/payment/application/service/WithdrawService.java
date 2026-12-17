@@ -36,17 +36,19 @@ public class WithdrawService {
     private final WithdrawAccountProtectionPort withdrawAccountProtectionPort;
 
     public WithdrawResult withdraw(UUID memberId, WithdrawCommand command) {
+        LocalDateTime now = timeProvider.now();
         Money amount = new Money(command.amount());
         BankAccount bankAccount = new BankAccount(command.bankCode(),
                                                   command.bankAccount(),
                                                   command.accountHolder());
+
+        ProtectedBankAccount protectedAccount = encryptAccount(bankAccount);
         Wallet wallet = findWalletForUpdate(memberId);
-        LocalDateTime now = timeProvider.now();
 
         WithdrawRequest withdrawRequest = WithdrawRequest.create(idGenerator.generateUuid(),
                                                                  memberId,
                                                                  amount,
-                                                                 protectBankAccount(bankAccount),
+                                                                 protectedAccount,
                                                                  now);
 
         WalletTransaction walletTransaction = withdrawRequest.withdrawFrom(wallet,
@@ -55,6 +57,10 @@ public class WithdrawService {
 
         saveWithdrawal(wallet, walletTransaction, withdrawRequest);
         return toWithdrawResult(withdrawRequest, wallet);
+    }
+
+    private ProtectedBankAccount encryptAccount(BankAccount bankAccount) {
+        return withdrawAccountProtectionPort.protect(bankAccount);
     }
 
     /**
@@ -102,13 +108,6 @@ public class WithdrawService {
     private WithdrawRequest findWithdrawRequestForUpdate(UUID withdrawRequestId) {
         return withdrawRequestRepository.findByIdForUpdate(withdrawRequestId)
                 .orElseThrow(WithdrawRequestNotFoundException::new);
-    }
-
-    private ProtectedBankAccount protectBankAccount(BankAccount bankAccount) {
-        return new ProtectedBankAccount(bankAccount.bankCode(),
-                                        withdrawAccountProtectionPort.encrypt(bankAccount.number()),
-                                        withdrawAccountProtectionPort.encrypt(bankAccount.holder()),
-                                        bankAccount.maskNumber());
     }
 
     private WithdrawResult toWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {

@@ -3,7 +3,6 @@ package com.goods.payment.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -23,6 +22,7 @@ import com.goods.payment.domain.entity.WithdrawRequest;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
+import com.goods.payment.domain.model.BankAccount;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.domain.repository.WalletRepository;
@@ -45,6 +45,8 @@ class WithdrawServiceTest {
 
     private static final LocalDateTime REQUESTED_AT = LocalDateTime.of(2026, 12, 1, 10, 0);
     private static final LocalDateTime HANDLED_AT = REQUESTED_AT.plusDays(1);
+    private static final ProtectedBankAccount PROTECTED_ACCOUNT =
+            new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123-****-6789");
 
     @Mock
     private WalletRepository walletRepository;
@@ -76,7 +78,7 @@ class WithdrawServiceTest {
         WithdrawRequest withdrawRequest = WithdrawRequest.create(UUID.randomUUID(),
                                                                  memberId,
                                                                  new Money(withdrawAmount),
-                                                                 new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"),
+                                                                 PROTECTED_ACCOUNT,
                                                                  REQUESTED_AT);
         wallet.withdraw(UUID.randomUUID(),
                         withdrawRequest.getAmount(),
@@ -92,17 +94,16 @@ class WithdrawServiceTest {
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(REQUESTED_AT);
         given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
-        given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
+        given(withdrawAccountProtectionPort.protect(any())).willReturn(PROTECTED_ACCOUNT);
 
         // when
         WithdrawResult result = withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, BankCode.KB, "123-456-789", " 홍길동 "));
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.PROCESSING);
-        assertThat(result.maskedBankAccount()).isEqualTo("123-****-6789");
+        assertThat(result.maskedBankAccount()).isEqualTo(PROTECTED_ACCOUNT.maskedBankAccount());
         assertThat(result.walletBalance()).isEqualTo(10_000L);
-        verify(withdrawAccountProtectionPort).encrypt("123456789");
-        verify(withdrawAccountProtectionPort).encrypt("홍길동");
+        verify(withdrawAccountProtectionPort).protect(new BankAccount(BankCode.KB, "123456789", "홍길동"));
         ArgumentCaptor<WalletTransaction> savedTransaction = ArgumentCaptor.forClass(WalletTransaction.class);
         verify(walletTransactionRepository).save(savedTransaction.capture());
         assertThat(savedTransaction.getValue().getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
@@ -116,7 +117,7 @@ class WithdrawServiceTest {
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(REQUESTED_AT);
         given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
-        given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
+        given(withdrawAccountProtectionPort.protect(any())).willReturn(PROTECTED_ACCOUNT);
 
         // when & then
         assertThatThrownBy(() -> withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, BankCode.KB, "123456789", "홍길동")))

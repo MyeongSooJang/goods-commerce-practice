@@ -1,6 +1,8 @@
 package com.goods.payment.infrastructure.crypto;
 
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
+import com.goods.payment.domain.model.BankAccount;
+import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.infrastructure.config.WithdrawCryptoProperties;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -28,7 +30,14 @@ public class WithdrawAccountProtectionAdapter implements WithdrawAccountProtecti
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Override
-    public String encrypt(String plainText) {
+    public ProtectedBankAccount protect(BankAccount bankAccount) {
+        return new ProtectedBankAccount(bankAccount.bankCode(),
+                                        encrypt(bankAccount.number()),
+                                        encrypt(bankAccount.holder()),
+                                        bankAccount.maskNumber());
+    }
+
+    private String encrypt(String plainText) {
         try {
             byte[] iv = new byte[IV_LENGTH_BYTES];
             secureRandom.nextBytes(iv);
