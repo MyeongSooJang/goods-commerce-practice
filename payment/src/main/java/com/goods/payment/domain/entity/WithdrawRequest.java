@@ -125,23 +125,6 @@ public class WithdrawRequest extends AssignedIdEntity {
                                    null);
     }
 
-    public WalletTransaction withdrawFrom(Wallet wallet,
-                                          UUID transactionId,
-                                          LocalDateTime withdrawnAt)
-    {
-        validateWallet(wallet);
-        return wallet.withdraw(transactionId, amount, id, withdrawnAt);
-    }
-
-    public WalletTransaction refundTo(Wallet wallet,
-                                      UUID transactionId,
-                                      LocalDateTime refundedAt)
-    {
-        validateStatus(WithdrawStatus.FAILED);
-        validateWallet(wallet);
-        return wallet.refundWithdrawal(transactionId, amount, id, refundedAt);
-    }
-
     public void complete(LocalDateTime processedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
         this.status = WithdrawStatus.COMPLETED;
@@ -156,10 +139,8 @@ public class WithdrawRequest extends AssignedIdEntity {
         this.processedAt = Objects.requireNonNull(failedAt);
     }
 
-    private void validateWallet(Wallet wallet) {
-        if (!wallet.isOwnedBy(memberId)) {
-            throw new IllegalArgumentException("출금 요청자의 지갑이 아닙니다.");
-        }
+    public void validateRefundable() {
+        validateStatus(WithdrawStatus.FAILED);
     }
 
     private void validateFailureReason(String failureReason) {

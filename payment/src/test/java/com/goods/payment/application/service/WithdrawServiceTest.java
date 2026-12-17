@@ -80,10 +80,7 @@ class WithdrawServiceTest {
                                                                  new Money(withdrawAmount),
                                                                  PROTECTED_ACCOUNT,
                                                                  REQUESTED_AT);
-        wallet.withdraw(UUID.randomUUID(),
-                        withdrawRequest.getAmount(),
-                        withdrawRequest.getId(),
-                        REQUESTED_AT);
+        wallet.withdraw(UUID.randomUUID(), withdrawRequest, REQUESTED_AT);
         return withdrawRequest;
     }
 

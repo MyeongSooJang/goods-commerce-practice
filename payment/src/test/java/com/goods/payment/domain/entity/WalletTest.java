@@ -5,9 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.ProtectedBankAccount;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -29,6 +31,14 @@ class WalletTest {
 
     private Money won(long amount) {
         return new Money(amount);
+    }
+
+    private WithdrawRequest withdrawRequest(UUID requesterId, long amount) {
+        return WithdrawRequest.create(referenceId,
+                                      requesterId,
+                                      won(amount),
+                                      new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123-****-6789"),
+                                      now);
     }
 
     @Nested
@@ -108,8 +118,10 @@ class WalletTest {
         @Test
         void 송금에_실패한_출금액을_되돌리면_잔액이_늘고_출금_환불_원장이_양수로_남는다() {
             Wallet wallet = walletWithBalance(10_000);
+            WithdrawRequest withdrawRequest = withdrawRequest(memberId, 6_000);
+            withdrawRequest.fail("예금주 불일치", later);
 
-            WalletTransaction transaction = wallet.refundWithdrawal(UUID.randomUUID(), won(6_000), referenceId, later);
+            WalletTransaction transaction = wallet.refundWithdrawal(UUID.randomUUID(), withdrawRequest, later);
 
             assertThat(wallet.getBalance()).isEqualTo(won(16_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.WITHDRAWAL_REFUND);
@@ -174,7 +186,7 @@ class WalletTest {
         void 출금하면_잔액이_줄고_출금_원장이_음수로_남는다() {
             Wallet wallet = walletWithBalance(10_000);
 
-            WalletTransaction transaction = wallet.withdraw(UUID.randomUUID(), won(6_000), referenceId, later);
+            WalletTransaction transaction = wallet.withdraw(UUID.randomUUID(), withdrawRequest(memberId, 6_000), later);
 
             assertThat(wallet.getBalance()).isEqualTo(won(4_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.WITHDRAWAL);
@@ -207,10 +219,31 @@ class WalletTest {
         void 잔액이_부족해_실패하면_잔액은_그대로다() {
             Wallet wallet = walletWithBalance(3_000);
 
-            assertThatThrownBy(() -> wallet.withdraw(UUID.randomUUID(), won(4_000), referenceId, later))
+            assertThatThrownBy(() -> wallet.withdraw(UUID.randomUUID(), withdrawRequest(memberId, 5_000), later))
                     .isInstanceOf(InsufficientWalletBalanceException.class);
 
             assertThat(wallet.getBalance()).isEqualTo(won(3_000));
+        }
+
+        @Test
+        void 다른_회원의_출금_요청으로는_출금할_수_없다() {
+            Wallet wallet = walletWithBalance(20_000);
+            WithdrawRequest othersRequest = withdrawRequest(UUID.randomUUID(), 10_000);
+
+            assertThatThrownBy(() -> wallet.withdraw(UUID.randomUUID(), othersRequest, later))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("출금 요청자의 지갑이 아닙니다.");
+            assertThat(wallet.getBalance()).isEqualTo(won(20_000));
+        }
+
+        @Test
+        void 실패하지_않은_출금_요청은_환불할_수_없다() {
+            Wallet wallet = walletWithBalance(10_000);
+            WithdrawRequest processingRequest = withdrawRequest(memberId, 6_000);
+
+            assertThatThrownBy(() -> wallet.refundWithdrawal(UUID.randomUUID(), processingRequest, later))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(wallet.getBalance()).isEqualTo(won(10_000));
         }
 
         @Test

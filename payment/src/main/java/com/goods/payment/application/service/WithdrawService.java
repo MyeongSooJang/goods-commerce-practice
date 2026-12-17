@@ -43,17 +43,18 @@ public class WithdrawService {
                                                   command.accountHolder());
 
         ProtectedBankAccount protectedAccount = encryptAccount(bankAccount);
-        Wallet wallet = findWalletForUpdate(memberId);
 
         WithdrawRequest withdrawRequest = WithdrawRequest.create(idGenerator.generateUuid(),
                                                                  memberId,
                                                                  amount,
                                                                  protectedAccount,
                                                                  now);
+        Wallet wallet = findWalletForUpdate(memberId);
 
-        WalletTransaction walletTransaction = withdrawRequest.withdrawFrom(wallet,
-                                                                           idGenerator.generateUuid(),
-                                                                           now);
+
+        WalletTransaction walletTransaction = wallet.withdraw(idGenerator.generateUuid(),
+                                                              withdrawRequest,
+                                                              now);
 
         saveWithdrawal(wallet, walletTransaction, withdrawRequest);
         return toWithdrawResult(withdrawRequest, wallet);
@@ -84,9 +85,9 @@ public class WithdrawService {
 
         withdrawRequest.fail(failureReason, now);
         Wallet wallet = findWalletForUpdate(withdrawRequest.getMemberId());
-        WalletTransaction refundTransaction = withdrawRequest.refundTo(wallet,
-                                                                       idGenerator.generateUuid(),
-                                                                       now);
+        WalletTransaction refundTransaction = wallet.refundWithdrawal(idGenerator.generateUuid(),
+                                                                        withdrawRequest,
+                                                                        now);
 
         withdrawRequestRepository.save(withdrawRequest);
         walletRepository.save(wallet);

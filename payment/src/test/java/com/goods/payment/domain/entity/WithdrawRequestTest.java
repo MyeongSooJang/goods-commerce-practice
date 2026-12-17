@@ -120,15 +120,4 @@ class WithdrawRequestTest {
                 .hasMessage("출금 실패 사유는 필수입니다.");
         assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
     }
-
-    @Test
-    void 다른_회원의_지갑에서는_출금할_수_없다() {
-        WithdrawRequest withdrawRequest = processingWithdraw();
-        Wallet otherWallet = WalletFixture.withBalance(UUID.randomUUID(), UUID.randomUUID(), 20_000L, requestedAt);
-
-        assertThatThrownBy(() -> withdrawRequest.withdrawFrom(otherWallet, UUID.randomUUID(), requestedAt))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("출금 요청자의 지갑이 아닙니다.");
-        assertThat(otherWallet.getBalance()).isEqualTo(new Money(20_000L));
-    }
 }
