@@ -71,12 +71,6 @@ public class WithdrawRequest extends AssignedIdEntity {
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
-
     private WithdrawRequest(
             UUID id,
             UUID memberId,
@@ -90,9 +84,7 @@ public class WithdrawRequest extends AssignedIdEntity {
             WithdrawStatus status,
             String failureReason,
             LocalDateTime requestedAt,
-            LocalDateTime processedAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime processedAt
     ) {
         this.id = Objects.requireNonNull(id);
         this.memberId = Objects.requireNonNull(memberId);
@@ -107,8 +99,6 @@ public class WithdrawRequest extends AssignedIdEntity {
         this.failureReason = failureReason;
         this.requestedAt = Objects.requireNonNull(requestedAt);
         this.processedAt = processedAt;
-        this.createdAt = Objects.requireNonNull(createdAt);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
     public static WithdrawRequest create(UUID id,
@@ -132,9 +122,7 @@ public class WithdrawRequest extends AssignedIdEntity {
                                    WithdrawStatus.PROCESSING,
                                    null,
                                    requestedAt,
-                                   null,
-                                   requestedAt,
-                                   requestedAt);
+                                   null);
     }
 
     public WalletTransaction withdrawFrom(Wallet wallet,
@@ -158,7 +146,6 @@ public class WithdrawRequest extends AssignedIdEntity {
         validateStatus(WithdrawStatus.PROCESSING);
         this.status = WithdrawStatus.COMPLETED;
         this.processedAt = Objects.requireNonNull(processedAt);
-        this.updatedAt = processedAt;
     }
 
     public void fail(String failureReason, LocalDateTime failedAt) {
@@ -167,7 +154,6 @@ public class WithdrawRequest extends AssignedIdEntity {
         this.status = WithdrawStatus.FAILED;
         this.failureReason = failureReason;
         this.processedAt = Objects.requireNonNull(failedAt);
-        this.updatedAt = failedAt;
     }
 
     private void validateWallet(Wallet wallet) {
