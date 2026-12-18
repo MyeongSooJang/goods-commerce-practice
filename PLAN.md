@@ -227,6 +227,17 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - [x] 정산하지 않은 `SettlementItem`은 무기한 보관한다(자동 정산·소멸 없음)
 - [x] 수수료는 지금처럼 item 등록 때 한 번만 계산한다(settlement). payment는 받은 `payoutAmount`를 그대로 입금한다. 출금 수수료(1,000원, payment)는 별개다
 - [x] 실패 재시도 스케줄러(`RetryableFailedPayoutScheduler`)는 유지한다. 배치 트리거가 아니라 실패 복구이고, 연월·유형 조건 없이 재시도 가능한 FAILED 전체를 대상으로 바꾼다
+- [x] 같은 item의 동시 정산 요청은 item 비관적 락(`FOR UPDATE`)으로 막는다. 지금 부분 정산 생성은 item을 잠금 없이 읽고 `isAlreadyAggregated`로 검사해서, 두 요청이 동시에 통과하면 정산 둘이 생겨 이중 지급된다(월 집계는 조건부 UPDATE로 막았지만 부분 정산은 아님). 판매자 요청이 유일한 입구가 되므로 이 경로를 막는다
+- [x] 전체 정산은 별도 엔드포인트로 만든다(item을 고르는 기존 POST와 분리)
+- [x] `SettlementStatus.PENDING`을 없앤다. 정산은 `PROCESSING`으로 생성되고, 재시도는 `FAILED → PROCESSING`으로 바로 간다(생성·재시도 직후 바로 바뀌는 상태였다). 탈퇴 검사(member `MemberWithdrawalCheckFeignAdapter`)는 처리 중(`PROCESSING`) + 실패(`FAILED`) 정산 + 정산 안 한 item 세 가지로 막는다. 지금은 `FAILED` 정산이 있어도 탈퇴할 수 있다. 계약(`SettlementSellerWithdrawalSummaryResponse`)은 settlement가 `hasFailedSettlement`를 추가하고 `hasPendingSettlement`는 `false`로 유지 → member가 새 필드를 보게 배포 → `hasPendingSettlement` 삭제 순서로 바꾼다
+
+- [x] 지급 요청 방식(2026-12-18): settlement → payment 지급 요청을 Kafka 이벤트 쌍(요청·결과)에서 Feign으로 바꾼다. `CLAUDE.md` 규칙(응답 결과에 따라 다음 로직이 달라지면 Feign)에 맞고, 월 일괄 지급이 없어져 Kafka를 쓸 대량 처리 이유가 사라졌다. 판매자 응답에서 입금 결과를 바로 알고, 지급 요청·결과 outbox와 결과 consumer·DLQ가 없어지며, 결과가 오지 않으면 `PROCESSING`에 영원히 남던 문제도 해결된다. 구조는 PG 호출(D3)과 같다: ① 트랜잭션 1에서 정산을 `PROCESSING`으로 만들어 커밋 → ② 트랜잭션 없이 payment 내부 API(`/internal/payments/...`)를 Feign 호출 → ③ 트랜잭션 2에서 `COMPLETED`/`FAILED`. payment 지급은 `settlementId`로 멱등하므로 응답을 못 받았을 때나 `PROCESSING`이 오래 남았을 때 같은 호출을 다시 보내는 것이 안전하다(재시도 스케줄러가 맡는다). settlement에 openfeign 의존성과 `@EnableFeignClients`가 필요하다. 정산 후보 이벤트(payment → settlement, 단순 통지)는 Kafka 그대로다. 정해야 할 것: Feign 타임아웃, payment 다운 시 `FAILED` 처리와 재시도 사유 분류
+- [x] 범위: 정산 단일화와 정산 상태 판단 이동(지급 결과·재시도 판단을 `Settlement`로)을 한 PR로 한다. `settlement_year`·`settlement_month` 컬럼은 일단 유지하고 요청 시각에서 채운다(조회 필터와 프론트 영향 확인 전까지, 정리는 후속). settlement 금액을 `Money`(BIGINT)로 바꾸는 것도 이번에 함께 한다. 서비스 사이 메시지·DTO의 금액은 숫자 타입(`BigDecimal`)으로 두고 경계에서 변환한다
+
+코드로 확인한 사실(2026-12-18):
+- `Settlement.deduct`, `SettlementItem.applyRefund`·`isDepleted`·`markUnassigned`는 호출처가 없다(에스크로 환불은 `HELD`에서만 되므로 정산 후 환불이 없다). `markProcessing`은 테스트에서만 쓴다. 삭제한다
+- 수수료는 `registerSettlementItem`(item 등록)에서 한 번 계산하고 월·부분 정산 모두 item의 합계만 쓴다
+- `SettlementOpsController`(`/api/settlements/failed-payout/*`)는 `authenticatedMember`를 받고도 권한 검사를 하지 않는다. 게이트웨이에서 막는지 확인 필요(범위 밖, 별도로 다룬다)
 
 ### 2-2. 작업
 
@@ -237,7 +248,7 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - [ ] 판매자 정산 가능 item 조회: 현재 `PartialSettlementAvailableItemResponse` 경로가 이미 있는지 확인하고 재사용한다
 - [ ] 판매자 조회 응답에서 `settlementType` 제거(프론트 `beadv5_2_TodayLunchMenu_FE` 사용 여부 확인)
 - [ ] 마이그레이션(settlement): `settlement_type` 컬럼과 V37·V39 인덱스 삭제. "(판매자, 연월)당 월 정산 1건" 유니크(V39)는 개념이 사라진다. 컬럼 삭제 전에 실행 중인 월 정산·지급 중인 건이 없는지 확인한다. 개발 시드(`db/seed/dev_seed_*.sql`)도 함께 고친다
-- [ ] payment와의 계약: 지급 요청 메시지의 `settlementType`과 원장 `referenceType` 처리. 같은 `settlementId`에 대한 멱등 판정이 `(referenceId, referenceType)`이라, 유형 값을 바꾸면 이미 처리된 정산이 다시 입금될 수 있다. 기존 원장에 저장된 `referenceType` 값을 먼저 확인하고, payment가 옛 형식과 새 형식을 모두 받으며 `referenceId`만으로도 중복을 판정하게 먼저 배포 → settlement가 유형 없이 보내게 배포 → 옛 형식 처리 삭제. payment 1-2의 '정산 지급(S1~S3)'의 원장 부분 유니크(S2)와 순서를 맞춘다
+- [~] payment와의 계약(Feign 전환으로 Kafka 지급 요청·결과 부분은 대체된다. 원장 유형 `SETTLEMENT`와 옛 유형까지 보는 멱등 판정은 payment에 적용했고(미커밋) 그대로 유효하다. Feign 전환 후 payment의 지급 요청 consumer, 결과 outbox, 두 토픽 DLQ는 옛 이벤트가 모두 소진된 뒤 삭제한다): 지급 요청 메시지의 `settlementType`과 원장 `referenceType` 처리. 같은 `settlementId`에 대한 멱등 판정이 `(referenceId, referenceType)`이라, 유형 값을 바꾸면 이미 처리된 정산이 다시 입금될 수 있다. 기존 원장에 저장된 `referenceType` 값을 먼저 확인하고, payment가 옛 형식과 새 형식을 모두 받으며 `referenceId`만으로도 중복을 판정하게 먼저 배포 → settlement가 유형 없이 보내게 배포 → 옛 형식 처리 삭제. payment 1-2의 '정산 지급(S1~S3)'의 원장 부분 유니크(S2)와 순서를 맞춘다
 - [ ] 테스트: 기존 월 정산·부분 정산 테스트를 단일 경로로 합치고, 정산된 item 재요청 거절, 다른 판매자 item 거절, 전체 요청 멱등(같은 요청 두 번), 재시도 대상(유형 무관) 검증
 
 배포 순서: payment가 옛·새 계약을 모두 받음 → settlement 코드(배치 제거, 단일 정산) → db-migration 컬럼 삭제. 컬럼 삭제는 db-migration과 settlement를 함께 배포한다.
