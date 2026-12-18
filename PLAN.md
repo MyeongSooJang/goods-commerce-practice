@@ -217,8 +217,32 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 
 ## 2단계: settlement
 
-- [ ] `SettlementPayoutService`: 정산 상태 판단(8곳)을 정산 엔티티로
-- [ ] `MonthlySettlementService`: 수수료율·정산 기간 계산을 정책 객체로
+### 2-1. 정한 것 (2026-12-18)
+
+월 정산과 부분 정산은 만드는 방식(item을 묶어 `Settlement` 생성), 수수료(item 등록 때 확정), 지급 경로가 같고 다른 것은 트리거와 묶는 범위뿐이라 하나로 합친다.
+
+- [x] 정산은 한 종류다. `SettlementType`(`MONTHLY`/`PARTIAL`)과 `settlement.settlement_type` 컬럼을 삭제한다(과거 구분 정보는 버린다)
+- [x] 정산은 판매자가 요청한다. 월 집계 배치(`MonthlySettlementAggregationScheduler`)와 월 일괄 지급(`requestMonthlyPayouts`)을 없앤다
+- [x] 요청 방식은 두 가지다: 정산할 item을 골라서, 또는 정산 가능한 item 전체를 한 번에
+- [x] 정산하지 않은 `SettlementItem`은 무기한 보관한다(자동 정산·소멸 없음)
+- [x] 수수료는 지금처럼 item 등록 때 한 번만 계산한다(settlement). payment는 받은 `payoutAmount`를 그대로 입금한다. 출금 수수료(1,000원, payment)는 별개다
+- [x] 실패 재시도 스케줄러(`RetryableFailedPayoutScheduler`)는 유지한다. 배치 트리거가 아니라 실패 복구이고, 연월·유형 조건 없이 재시도 가능한 FAILED 전체를 대상으로 바꾼다
+
+### 2-2. 작업
+
+- [ ] 현재 코드 확인: 정산 요청이 생성과 지급 요청을 한 번에 하므로 `PENDING`을 거치는 곳이 있는지, `Settlement.accumulate`·`createMonthlyPending`·`createPartialPending` 호출처, 판매자 조회(`SellerSettlementSearchService`)가 `settlementType`·연월을 쓰는 곳
+- [ ] 도메인: `Settlement.create(...)` 하나로 합치고 처음 저장되는 상태를 `PROCESSING`으로(생성 직후 바로 바뀌는 상태를 두지 않는다). 정산 상태 판단(8곳)은 `Settlement`가 맡는다. `SettlementItem` 묶음(일급 컬렉션)이 합계(gross/fee/net)와 "이미 정산된 item 포함" 검사를 맡는다
+- [ ] 수수료율 상수와 계산을 `MonthlySettlementService`에서 정책 객체(`domain/model`)로 옮긴다. `MonthlySettlementService`는 item 등록만 남으니 이름을 책임에 맞게 바꾼다
+- [ ] Service: item 선택 요청과 전체 요청이 같은 "item 묶음 → `Settlement` 생성 → 지급 요청" 경로를 쓴다. `PartialSettlementExecutionService`·`PartialSettlementCreationService`·월 집계를 하나로 합친다
+- [ ] 판매자 정산 가능 item 조회: 현재 `PartialSettlementAvailableItemResponse` 경로가 이미 있는지 확인하고 재사용한다
+- [ ] 판매자 조회 응답에서 `settlementType` 제거(프론트 `beadv5_2_TodayLunchMenu_FE` 사용 여부 확인)
+- [ ] 마이그레이션(settlement): `settlement_type` 컬럼과 V37·V39 인덱스 삭제. "(판매자, 연월)당 월 정산 1건" 유니크(V39)는 개념이 사라진다. 컬럼 삭제 전에 실행 중인 월 정산·지급 중인 건이 없는지 확인한다. 개발 시드(`db/seed/dev_seed_*.sql`)도 함께 고친다
+- [ ] payment와의 계약: 지급 요청 메시지의 `settlementType`과 원장 `referenceType` 처리. 같은 `settlementId`에 대한 멱등 판정이 `(referenceId, referenceType)`이라, 유형 값을 바꾸면 이미 처리된 정산이 다시 입금될 수 있다. 기존 원장에 저장된 `referenceType` 값을 먼저 확인하고, payment가 옛 형식과 새 형식을 모두 받으며 `referenceId`만으로도 중복을 판정하게 먼저 배포 → settlement가 유형 없이 보내게 배포 → 옛 형식 처리 삭제. payment 1-2의 '정산 지급(S1~S3)'의 원장 부분 유니크(S2)와 순서를 맞춘다
+- [ ] 테스트: 기존 월 정산·부분 정산 테스트를 단일 경로로 합치고, 정산된 item 재요청 거절, 다른 판매자 item 거절, 전체 요청 멱등(같은 요청 두 번), 재시도 대상(유형 무관) 검증
+
+배포 순서: payment가 옛·새 계약을 모두 받음 → settlement 코드(배치 제거, 단일 정산) → db-migration 컬럼 삭제. 컬럼 삭제는 db-migration과 settlement를 함께 배포한다.
+
+확인이 필요한 것: 운영 DB의 `PENDING` 월 정산(배치가 만들고 아직 지급 안 한 건)을 어떻게 이어받을지, 프론트의 정산 화면이 월 단위 표시에 기대는지.
 
 ## 3단계: order
 
