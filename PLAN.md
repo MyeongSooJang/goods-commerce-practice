@@ -250,10 +250,10 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - [x] payment: 원장 유형 `SETTLEMENT` 추가, 중복 지급 판정은 `SETTLEMENT`·`MONTHLY_SETTLEMENT`·`PARTIAL_SETTLEMENT` 모두, `Wallet.receiveSettlement` → `depositSettlement`
 - [x] 프론트(`beadv5_2_TodayLunchMenu_FE`): API 경로·응답(`settlementType` 제거), 월 정산 필터 제거, 지갑 내역에 `SETTLEMENT` 라벨. 커밋하지 않았다(그 저장소에 이 작업과 무관한 수정이 있음)
 
-배포 순서: payment(내부 API, 옛 Kafka 경로 유지) → db-migration V125 + settlement + member. V125는 `PENDING` 정산이나 `PROCESSING` 항목이 남아 있으면 중단한다. settlement 배포 환경에 `SERVICES_PAYMENT_URL`이 있어야 기동한다(`.env-local`에는 있음).
+배포 순서: payment(내부 API, 옛 Kafka 경로 유지) → db-migration V125·V126 + settlement + member. V125는 `PENDING` 정산이나 `PROCESSING` 항목이 남아 있으면 중단한다. settlement 배포 환경에 `SERVICES_PAYMENT_URL`이 있어야 기동한다(`.env-local`에는 있음).
 
 남은 것(후속):
-- [ ] settlement 금액을 `Money`(BIGINT)로 바꾸고 마이그레이션(같은 PR에 함께 하기로 했으나 정산 단일화 커밋이 이미 커서 아직 하지 않았다. 별도 커밋으로 이어서 한다). 컬럼은 지금 `DECIMAL(19,2)`, payment 요청은 경계에서 `longValueExact`
+- [x] settlement 금액을 `Money`(BIGINT)로 전환(V126, 2026-12-19): 도메인 `Money`·`MoneyConverter`, 정산 후보 이벤트의 `grossAmount`는 consumer에서 원 단위 정수로 바꾸고 소수면 검증 실패로 DLQ, payment 호출은 `Money.amount()` 그대로, 결과·응답 DTO는 `long`. 정산 가능 항목 조회의 금액 비교 조건은 뺐다(생성 시점에 0 초과만 허용). V126은 소수 금액이 남아 있으면 중단
 - [ ] 정리: payment의 옛 지급 요청 consumer·결과 outbox·`payment.seller-payout-result`와 `settlement.seller-payout-requested` 토픽 DLQ, `SettlementPayoutCommand`, 메시지의 `settlementType` 필드는 옛 이벤트가 소진된 뒤 삭제. `settlement.settlement_outbox_events`·`settlement_refund_manual_action` 테이블(쓰는 곳 없음) 삭제
 - [ ] 계약 정리: member의 `hasPendingSettlement` 검사와 settlement 응답의 `hasPendingSettlement`·`hasPartialSettlementAvailable` 이름 정리
 - [ ] 프론트 화면: 탭 이름 '월 정산 내역'·'부분 정산 가능'을 단일 정산 용어로, 전체 정산은 지금 '모두 선택 후 요청'으로 가능
