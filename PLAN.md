@@ -119,6 +119,11 @@ payment가 하는 행동은 7가지다: 지갑 만들기, 충전, 주문 결제(
 
 ### 1-2. 도메인별 작업 (안쪽부터. 도메인 하나에 PR 하나)
 
+- [~] **출금 후속** — PR #20으로 출금 구조 정리 완료(2026-12-18). 남은 것:
+  - [ ] **보안**: `WithdrawCryptoProperties`가 키가 비어 있으면 코드에 박힌 `local-dev-payment-withdraw-secret-key`로 대체한다. 배포에서 `PAYMENT_WITHDRAW_CRYPTO_SECRET_KEY`가 빈 값이면 공개된 키로 계좌를 암호화하므로, 기본값을 없애고 빈 값이면 기동에 실패하게 한다
+  - [ ] 암호화 키가 하나뿐이고 버전이 없어, 키를 바꾸면 기존 계좌를 복호화할 수 없다. 키 교체 방식 결정 필요
+  - [ ] 관리자가 처리 대기(`PROCESSING`) 출금 요청을 목록으로 볼 API가 없다(id를 알아야 처리 가능). 복수 완료·실패 처리는 건별 송금 흐름이라 보류
+  - [ ] 남은 Javadoc 정리: `BankAccount`, `WithdrawCommand`, `ProtectedBankAccount`, `WithdrawAccountProtectionAdapter`
 - [ ] **지갑 (W1~W4)**: 잠금 통일, `receive`/`return` 메서드 이름, 바깥 의존 인터페이스를 `application/port`로, 중첩 타입 최상위로
 - [~] **에스크로 (E1~E9)** — PR #12로 E2~E7 완료. 남은 것: E1·T6 풀기 잠금(P11, P12), E8 consumer javadoc(D1과 함께), E9 리스너 DLQ. 아래 '에스크로 설계' 그대로. 추가로 판매자 에스크로 묶음(풀기)·주문 에스크로 묶음(환불 배분), 풀기 잠금, `order_item_id` 유니크, 리스너 DLQ. 팩토리·`ORDER` 삭제 시 `EscrowTest`, `OrderPaymentServiceTest`, `PaymentSearchServiceTest`도 고친다
 - [ ] **충전 (C1~C8)**: PG 승인 값 객체 + `Charge.approve(approval)`로 응답 대조 이동, `isRedirectFailed` 사용, pgOrderId 규칙을 `Charge.create`로, `cancel()`·`CANCELLED`·`isSuccess()` 삭제, `Money`
