@@ -21,6 +21,7 @@ public enum ErrorCode {
     INVALID_CARD_PAYMENT_REQUEST(HttpStatus.BAD_REQUEST, "카드 결제 요청이 올바르지 않습니다."),
     INVALID_ORDER_PAYMENT_REQUEST(HttpStatus.BAD_REQUEST, "주문 결제 요청이 올바르지 않습니다."),
     INVALID_WITHDRAW_REQUEST(HttpStatus.BAD_REQUEST, "출금 요청이 올바르지 않습니다."),
+    INVALID_SETTLEMENT_PAYOUT_REQUEST(HttpStatus.BAD_REQUEST, "정산 지급 요청이 올바르지 않습니다."),
     INVALID_WITHDRAW_ACCOUNT(HttpStatus.BAD_REQUEST, "출금 계좌 정보가 올바르지 않습니다."),
     WITHDRAW_AMOUNT_BELOW_MINIMUM(HttpStatus.BAD_REQUEST, "최소 출금 금액보다 적은 금액은 출금할 수 없습니다."),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),

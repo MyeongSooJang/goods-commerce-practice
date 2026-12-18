@@ -1,6 +1,7 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CreateWalletCommand;
+import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.application.dto.SettlementPayoutCommand;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.domain.entity.Wallet;
@@ -28,12 +29,11 @@ public class SettlementPayoutService {
     private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
-    public void payout(SettlementPayoutCommand command) {
-        LocalDateTime now = timeProvider.now();
+    public void deposit(SettlementDepositCommand command) {
         if (isAlreadyPaid(command)) {
-            paymentEventPort.announceSettlementPayoutSucceeded(command, now);
             return;
         }
+        LocalDateTime now = timeProvider.now();
         Wallet sellerWallet = walletCreateService.findOrCreateWallet(
                 new CreateWalletCommand(command.sellerMemberId(), now));
         WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
@@ -42,10 +42,14 @@ public class SettlementPayoutService {
                                                                                  now);
         walletRepository.save(sellerWallet);
         walletTransactionRepository.save(settlementTransaction);
-        paymentEventPort.announceSettlementPayoutSucceeded(command, now);
     }
 
-    private boolean isAlreadyPaid(SettlementPayoutCommand command) {
+    public void payout(SettlementPayoutCommand command) {
+        deposit(new SettlementDepositCommand(command.settlementId(), command.sellerMemberId(), command.payoutAmount()));
+        paymentEventPort.announceSettlementPayoutSucceeded(command, timeProvider.now());
+    }
+
+    private boolean isAlreadyPaid(SettlementDepositCommand command) {
         return walletTransactionRepository.existsByReferenceIdAndReferenceTypeIn(
                 command.settlementId(),
                 WalletTransactionReferenceType.settlementTypes());
