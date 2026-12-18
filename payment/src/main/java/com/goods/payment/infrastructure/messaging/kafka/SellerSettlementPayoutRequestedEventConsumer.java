@@ -2,9 +2,7 @@ package com.goods.payment.infrastructure.messaging.kafka;
 
 import com.goods.payment.application.dto.SettlementPayoutCommand;
 import com.goods.payment.application.service.SettlementPayoutService;
-import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.infrastructure.messaging.kafka.contract.SellerSettlementPayoutRequestedMessage;
-import com.goods.payment.infrastructure.messaging.kafka.contract.SettlementPayoutType;
 import com.goods.common.event.contract.EventEnvelope;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -60,8 +58,7 @@ public class SellerSettlementPayoutRequestedEventConsumer {
                     event.eventId(),
                     event.settlementId(),
                     event.sellerMemberId(),
-                    event.payoutAmount().longValueExact(),
-                    resolveSettlementReferenceType(event.settlementType())
+                    event.payoutAmount().longValueExact()
             ));
         } catch (RuntimeException e) {
             // RETRYABLE 오류는 Kafka 에러 처리기에서 재시도/백오프를 수행하도록 전파한다.
@@ -125,22 +122,12 @@ public class SellerSettlementPayoutRequestedEventConsumer {
         if (event.sellerMemberId() == null) {
             throw new IllegalArgumentException("sellerMemberId는 필수입니다.");
         }
-        if (event.settlementType() == null) {
-            throw new IllegalArgumentException("settlementType은 필수입니다.");
-        }
         if (event.payoutAmount() == null || event.payoutAmount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("지급 금액은 0보다 커야 합니다.");
         }
         if (event.requestedAt() == null) {
             throw new IllegalArgumentException("requestedAt은 필수입니다.");
         }
-    }
-
-    private WalletTransactionReferenceType resolveSettlementReferenceType(SettlementPayoutType settlementPayoutType) {
-        return switch (settlementPayoutType) {
-            case MONTHLY -> WalletTransactionReferenceType.MONTHLY_SETTLEMENT;
-            case PARTIAL -> WalletTransactionReferenceType.PARTIAL_SETTLEMENT;
-        };
     }
 
 }

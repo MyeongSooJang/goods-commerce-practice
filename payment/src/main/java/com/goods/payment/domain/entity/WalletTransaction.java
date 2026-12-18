@@ -132,13 +132,12 @@ public class WalletTransaction extends AssignedIdEntity {
                                     Money amount,
                                     Money balanceAfter,
                                     UUID settlementId,
-                                    WalletTransactionReferenceType settlementType,
                                     LocalDateTime createdAt)
     {
         return create(transactionId,
                       walletId,
                       WalletTransactionType.SETTLEMENT,
-                      settlementType,
+                      WalletTransactionReferenceType.SETTLEMENT,
                       amount,
                       balanceAfter,
                       settlementId,
