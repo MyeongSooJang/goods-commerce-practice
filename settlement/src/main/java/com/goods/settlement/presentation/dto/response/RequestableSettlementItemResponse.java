@@ -1,7 +1,6 @@
 package com.goods.settlement.presentation.dto.response;
 
 import com.goods.settlement.domain.entity.SettlementItem;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -9,9 +8,9 @@ public record RequestableSettlementItemResponse(
         UUID settlementItemId,
         UUID escrowId,
         UUID orderId,
-        BigDecimal grossAmount,
-        BigDecimal feeAmount,
-        BigDecimal netAmount,
+        long grossAmount,
+        long feeAmount,
+        long netAmount,
         LocalDateTime releasedAt
 ) {
 
@@ -20,9 +19,9 @@ public record RequestableSettlementItemResponse(
                 settlementItem.getSettlementItemId(),
                 settlementItem.getEscrowId(),
                 settlementItem.getOrderId(),
-                settlementItem.getGrossAmount(),
-                settlementItem.getFeeAmount(),
-                settlementItem.getNetAmount(),
+                settlementItem.getGrossAmount().amount(),
+                settlementItem.getFeeAmount().amount(),
+                settlementItem.getNetAmount().amount(),
                 settlementItem.getReleasedAt()
         );
     }

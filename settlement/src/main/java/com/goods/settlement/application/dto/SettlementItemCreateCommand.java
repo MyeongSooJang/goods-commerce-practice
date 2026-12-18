@@ -1,6 +1,6 @@
 package com.goods.settlement.application.dto;
 
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -8,7 +8,7 @@ public record SettlementItemCreateCommand(
         UUID orderId,
         UUID escrowId,
         UUID sellerId,
-        BigDecimal grossAmount,
+        Money grossAmount,
         LocalDateTime releasedAt
 ) {
 
@@ -22,7 +22,7 @@ public record SettlementItemCreateCommand(
         if (sellerId == null) {
             throw new IllegalArgumentException("sellerId must not be null.");
         }
-        if (grossAmount == null || grossAmount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (grossAmount == null || !grossAmount.isPositive()) {
             throw new IllegalArgumentException("grossAmount must be positive.");
         }
         if (releasedAt == null) {

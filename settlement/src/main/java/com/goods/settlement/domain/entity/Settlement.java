@@ -4,14 +4,17 @@ import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.enumtype.PayoutFailureReason;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
+import com.goods.settlement.domain.model.Money;
+import com.goods.settlement.domain.model.MoneyConverter;
 import com.goods.settlement.domain.model.SettlementItems;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -39,17 +42,21 @@ public class Settlement {
     @Column(name = "settlement_month", nullable = false)
     private Integer settlementMonth;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "total_sales_amount", nullable = false)
-    private BigDecimal totalSalesAmount;
+    private Money totalSalesAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "fee_amount", nullable = false)
-    private BigDecimal feeAmount;
+    private Money feeAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "final_settlement_amount", nullable = false)
-    private BigDecimal finalSettlementAmount;
+    private Money finalSettlementAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "settled_amount", nullable = false)
-    private BigDecimal settledAmount;
+    private Money settledAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "settlement_status", nullable = false)
@@ -80,7 +87,7 @@ public class Settlement {
         this.totalSalesAmount = items.sumGrossAmount();
         this.feeAmount = items.sumFeeAmount();
         this.finalSettlementAmount = items.sumNetAmount();
-        this.settledAmount = BigDecimal.ZERO;
+        this.settledAmount = Money.ZERO;
         this.settlementStatus = SettlementStatus.PROCESSING;
         this.requestedAt = requestedAt;
         this.updatedAt = requestedAt;

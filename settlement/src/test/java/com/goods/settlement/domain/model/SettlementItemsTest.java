@@ -8,7 +8,7 @@ import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -23,9 +23,9 @@ class SettlementItemsTest {
                 settlementItem(sellerId, 10_000),
                 settlementItem(sellerId, 20_000)));
 
-        assertThat(items.sumGrossAmount()).isEqualByComparingTo(BigDecimal.valueOf(30_000));
-        assertThat(items.sumFeeAmount()).isEqualByComparingTo(BigDecimal.valueOf(3_000));
-        assertThat(items.sumNetAmount()).isEqualByComparingTo(BigDecimal.valueOf(27_000));
+        assertThat(items.sumGrossAmount()).isEqualTo(new Money(30_000));
+        assertThat(items.sumFeeAmount()).isEqualTo(new Money(3_000));
+        assertThat(items.sumNetAmount()).isEqualTo(new Money(27_000));
     }
 
     @Test

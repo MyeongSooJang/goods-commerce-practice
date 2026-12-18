@@ -16,7 +16,6 @@ import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
 import com.goods.settlement.domain.repository.SettlementItemRepository;
 import com.goods.settlement.domain.repository.SettlementRepository;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -71,7 +70,7 @@ class SellerSettlementSearchServiceTest {
 
         assertThat(result.items()).hasSize(1);
         assertThat(result.items().getFirst().settlementStatus()).isEqualTo(SettlementStatus.PROCESSING);
-        assertThat(result.items().getFirst().finalSettlementAmount()).isEqualByComparingTo(BigDecimal.valueOf(108_000));
+        assertThat(result.items().getFirst().finalSettlementAmount()).isEqualTo(108_000L);
     }
 
     @Test
@@ -89,7 +88,7 @@ class SellerSettlementSearchServiceTest {
 
         assertThat(result.settlementId()).isEqualTo(settlement.getSettlementId());
         assertThat(result.items()).hasSize(1);
-        assertThat(result.items().getFirst().grossAmount()).isEqualByComparingTo(BigDecimal.valueOf(50_000));
+        assertThat(result.items().getFirst().grossAmount()).isEqualTo(50_000L);
     }
 
     @Test

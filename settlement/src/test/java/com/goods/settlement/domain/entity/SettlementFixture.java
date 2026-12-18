@@ -1,7 +1,7 @@
 package com.goods.settlement.domain.entity;
 
 import com.goods.settlement.domain.model.SettlementItems;
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -19,7 +19,7 @@ public final class SettlementFixture {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 sellerId,
-                BigDecimal.valueOf(grossAmount),
+                new Money(grossAmount),
                 NOW.minusDays(1),
                 NOW.minusDays(1)
         );

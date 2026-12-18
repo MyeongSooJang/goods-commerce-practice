@@ -3,7 +3,6 @@ package com.goods.settlement.domain.model;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.entity.SettlementItem;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -36,15 +35,15 @@ public class SettlementItems {
         values.forEach(item -> item.validateRequestableBy(sellerId));
     }
 
-    public BigDecimal sumGrossAmount() {
+    public Money sumGrossAmount() {
         return sum(SettlementItem::getGrossAmount);
     }
 
-    public BigDecimal sumFeeAmount() {
+    public Money sumFeeAmount() {
         return sum(SettlementItem::getFeeAmount);
     }
 
-    public BigDecimal sumNetAmount() {
+    public Money sumNetAmount() {
         return sum(SettlementItem::getNetAmount);
     }
 
@@ -60,7 +59,7 @@ public class SettlementItems {
         return values.size();
     }
 
-    private BigDecimal sum(Function<SettlementItem, BigDecimal> amountOf) {
-        return values.stream().map(amountOf).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private Money sum(Function<SettlementItem, Money> amountOf) {
+        return values.stream().map(amountOf).reduce(Money.ZERO, Money::plus);
     }
 }

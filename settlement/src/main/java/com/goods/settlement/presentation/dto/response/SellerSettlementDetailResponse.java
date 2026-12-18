@@ -2,7 +2,6 @@ package com.goods.settlement.presentation.dto.response;
 
 import com.goods.settlement.application.dto.SellerSettlementDetailResult;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -12,10 +11,10 @@ public record SellerSettlementDetailResponse(
         UUID sellerId,
         Integer settlementYear,
         Integer settlementMonth,
-        BigDecimal totalSalesAmount,
-        BigDecimal feeAmount,
-        BigDecimal finalSettlementAmount,
-        BigDecimal settledAmount,
+        long totalSalesAmount,
+        long feeAmount,
+        long finalSettlementAmount,
+        long settledAmount,
         SettlementStatus settlementStatus,
         LocalDateTime settledAt,
         String lastFailureReason,

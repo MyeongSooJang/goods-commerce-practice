@@ -12,7 +12,7 @@ import com.goods.settlement.application.port.PaymentPort;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,13 +68,13 @@ class SettlementRequestIntegrationTest {
                 "select count(*) from settlement.settlement_item where settlement_id = ? and settlement_item_status = 'ASSIGNED'",
                 Long.class,
                 result.settlement().getSettlementId());
-        BigDecimal settledAmount = jdbcTemplate.queryForObject(
+        Long settledAmount = jdbcTemplate.queryForObject(
                 "select settled_amount from settlement.settlement where settlement_id = ?",
-                BigDecimal.class,
+                Long.class,
                 result.settlement().getSettlementId());
         assertThat(savedStatus).isEqualTo("COMPLETED");
         assertThat(assignedItemCount).isEqualTo(2);
-        assertThat(settledAmount).isEqualByComparingTo(BigDecimal.valueOf(27_000));
+        assertThat(settledAmount).isEqualTo(27_000L);
     }
 
     @Test
@@ -107,7 +107,7 @@ class SettlementRequestIntegrationTest {
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 sellerId,
-                BigDecimal.valueOf(grossAmount),
+                new Money(grossAmount),
                 LocalDateTime.now().minusDays(1)
         ));
     }

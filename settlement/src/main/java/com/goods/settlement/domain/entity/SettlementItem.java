@@ -3,14 +3,17 @@ package com.goods.settlement.domain.entity;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
+import com.goods.settlement.domain.model.Money;
+import com.goods.settlement.domain.model.MoneyConverter;
 import com.goods.settlement.domain.model.SettlementFeePolicy;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -44,14 +47,17 @@ public class SettlementItem {
     @Column(name = "seller_id", nullable = false)
     private UUID sellerId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "gross_amount", nullable = false)
-    private BigDecimal grossAmount;
+    private Money grossAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "fee_amount", nullable = false)
-    private BigDecimal feeAmount;
+    private Money feeAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "net_amount", nullable = false)
-    private BigDecimal netAmount;
+    private Money netAmount;
 
     @Column(name = "released_at", nullable = false)
     private LocalDateTime releasedAt;
@@ -64,9 +70,9 @@ public class SettlementItem {
             UUID orderId,
             UUID escrowId,
             UUID sellerId,
-            BigDecimal grossAmount,
-            BigDecimal feeAmount,
-            BigDecimal netAmount,
+            Money grossAmount,
+            Money feeAmount,
+            Money netAmount,
             LocalDateTime releasedAt,
             LocalDateTime createdAt
     ) {
@@ -87,11 +93,11 @@ public class SettlementItem {
             UUID orderId,
             UUID escrowId,
             UUID sellerId,
-            BigDecimal grossAmount,
+            Money grossAmount,
             LocalDateTime releasedAt,
             LocalDateTime createdAt
     ) {
-        BigDecimal feeAmount = SettlementFeePolicy.calculateFee(grossAmount);
+        Money feeAmount = SettlementFeePolicy.calculateFee(grossAmount);
         return new SettlementItem(
                 settlementItemId,
                 orderId,
@@ -99,7 +105,7 @@ public class SettlementItem {
                 sellerId,
                 grossAmount,
                 feeAmount,
-                grossAmount.subtract(feeAmount),
+                grossAmount.minus(feeAmount),
                 releasedAt,
                 createdAt
         );
@@ -122,7 +128,7 @@ public class SettlementItem {
                     "이미 정산된 항목입니다. settlementItemId=" + settlementItemId
             );
         }
-        if (grossAmount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (!grossAmount.isPositive()) {
             throw new CustomException(
                     ErrorCode.SETTLEMENT_ITEM_NOT_REQUESTABLE,
                     "정산 금액이 0보다 커야 합니다. settlementItemId=" + settlementItemId

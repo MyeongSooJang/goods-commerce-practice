@@ -16,7 +16,7 @@ import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.PayoutFailureReason;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class SettlementRequestServiceTest {
                 new SettlementRequestCommand(sellerId, List.of(first.getSettlementItemId(), second.getSettlementItemId())));
 
         assertThat(result.settlement().getSettlementStatus()).isEqualTo(SettlementStatus.COMPLETED);
-        assertThat(result.settlement().getFinalSettlementAmount()).isEqualByComparingTo(BigDecimal.valueOf(27_000));
+        assertThat(result.settlement().getFinalSettlementAmount()).isEqualTo(new Money(27_000));
         assertThat(result.settlementItemCount()).isEqualTo(2);
         assertThat(first.getSettlementId()).isEqualTo(result.settlement().getSettlementId());
         assertThat(paymentPort.depositedSettlementIds()).containsExactly(result.settlement().getSettlementId());
@@ -104,7 +104,7 @@ class SettlementRequestServiceTest {
         SettlementRequestResult result = settlementRequestService.requestAllSettlement(sellerId);
 
         assertThat(result.settlementItemCount()).isEqualTo(2);
-        assertThat(result.settlement().getTotalSalesAmount()).isEqualByComparingTo(BigDecimal.valueOf(30_000));
+        assertThat(result.settlement().getTotalSalesAmount()).isEqualTo(new Money(30_000));
         assertThat(first.getSettlementId()).isEqualTo(result.settlement().getSettlementId());
         assertThat(second.getSettlementId()).isEqualTo(result.settlement().getSettlementId());
     }

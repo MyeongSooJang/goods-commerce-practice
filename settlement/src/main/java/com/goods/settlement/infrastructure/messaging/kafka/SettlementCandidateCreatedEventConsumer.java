@@ -6,6 +6,8 @@ import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementK
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaValidationException;
 import com.goods.settlement.infrastructure.messaging.kafka.contract.SettlementCandidateCreatedMessage;
 import com.goods.common.event.contract.EventEnvelope;
+import com.goods.settlement.domain.model.Money;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import lombok.extern.slf4j.Slf4j;
@@ -50,7 +52,7 @@ public class SettlementCandidateCreatedEventConsumer {
                     event.orderId(),
                     event.escrowId(),
                     event.sellerMemberId(),
-                    event.grossAmount(),
+                    convertGrossAmount(event.grossAmount()),
                     toKoreaLocalDateTime(event.releasedAt())
             ));
         } catch (SettlementKafkaValidationException exception) {
@@ -62,6 +64,14 @@ public class SettlementCandidateCreatedEventConsumer {
         } catch (Exception exception) {
             log.error("정산 후보 생성 Kafka 메시지 처리 중 재시도 대상 오류가 발생했습니다.", exception);
             throw new SettlementKafkaProcessingException("정산 후보 생성 Kafka 메시지 처리에 실패했습니다.", exception);
+        }
+    }
+
+    private Money convertGrossAmount(BigDecimal grossAmount) {
+        try {
+            return new Money(grossAmount.longValueExact());
+        } catch (ArithmeticException exception) {
+            throw new SettlementKafkaValidationException("grossAmount는 원 단위 정수여야 합니다.", exception);
         }
     }
 

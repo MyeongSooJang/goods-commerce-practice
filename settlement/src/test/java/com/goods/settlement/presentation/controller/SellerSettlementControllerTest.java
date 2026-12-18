@@ -16,7 +16,6 @@ import com.goods.settlement.presentation.dto.response.ApiResponse;
 import com.goods.settlement.presentation.dto.response.PagedResponse;
 import com.goods.settlement.presentation.dto.response.SellerSettlementDetailResponse;
 import com.goods.settlement.presentation.dto.response.SellerSettlementListItemResponse;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -58,10 +57,10 @@ class SellerSettlementControllerTest {
                         SELLER.memberId(),
                         2026,
                         3,
-                        BigDecimal.valueOf(120000L),
-                        BigDecimal.valueOf(12000L),
-                        BigDecimal.valueOf(108000L),
-                        BigDecimal.valueOf(108000L),
+                        120000L,
+                        12000L,
+                        108000L,
+                        108000L,
                         SettlementStatus.COMPLETED,
                         LocalDateTime.now(),
                         null,
@@ -92,10 +91,10 @@ class SellerSettlementControllerTest {
                         SELLER.memberId(),
                         2026,
                         3,
-                        BigDecimal.valueOf(120000L),
-                        BigDecimal.valueOf(12000L),
-                        BigDecimal.valueOf(108000L),
-                        BigDecimal.valueOf(108000L),
+                        120000L,
+                        12000L,
+                        108000L,
+                        108000L,
                         SettlementStatus.COMPLETED,
                         LocalDateTime.now(),
                         null,

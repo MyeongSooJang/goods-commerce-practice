@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.goods.settlement.common.exception.CustomException;
 import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -21,9 +21,9 @@ class SettlementItemTest {
     void 정산_항목을_만들면_수수료를_뺀_금액이_정해지고_정산_전_상태이다() {
         SettlementItem item = settlementItem(sellerId, 10_000);
 
-        assertThat(item.getGrossAmount()).isEqualByComparingTo(BigDecimal.valueOf(10_000));
-        assertThat(item.getFeeAmount()).isEqualByComparingTo(BigDecimal.valueOf(1_000));
-        assertThat(item.getNetAmount()).isEqualByComparingTo(BigDecimal.valueOf(9_000));
+        assertThat(item.getGrossAmount()).isEqualTo(new Money(10_000));
+        assertThat(item.getFeeAmount()).isEqualTo(new Money(1_000));
+        assertThat(item.getNetAmount()).isEqualTo(new Money(9_000));
         assertThat(item.getSettlementItemStatus()).isEqualTo(SettlementItemStatus.UNASSIGNED);
         assertThat(item.getSettlementId()).isNull();
     }
@@ -59,7 +59,7 @@ class SettlementItemTest {
     @Test
     void 정산_대상_금액이_0이면_정산을_요청할_수_없다() {
         SettlementItem item = SettlementItem.create(
-                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), sellerId, BigDecimal.ZERO, NOW, NOW);
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), sellerId, Money.ZERO, NOW, NOW);
 
         assertThatThrownBy(() -> item.validateRequestableBy(sellerId))
                 .isInstanceOf(CustomException.class)

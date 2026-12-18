@@ -3,7 +3,6 @@ package com.goods.settlement.application.service.fake;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
 import com.goods.settlement.domain.repository.SettlementItemRepository;
-import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +44,6 @@ public class InMemorySettlementItemRepository implements SettlementItemRepositor
         return byId.values().stream()
                 .filter(item -> item.getSellerId().equals(sellerId))
                 .filter(item -> item.getSettlementItemStatus() == SettlementItemStatus.UNASSIGNED)
-                .filter(item -> item.getGrossAmount().compareTo(BigDecimal.ZERO) > 0)
                 .toList();
     }
 

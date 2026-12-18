@@ -3,7 +3,6 @@ package com.goods.settlement.infrastructure.repository;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
 import com.goods.settlement.domain.repository.SettlementItemRepository;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -44,29 +43,23 @@ public class SettlementItemRepositoryImpl implements SettlementItemRepository {
 
     @Override
     public List<SettlementItem> findAllRequestableBySellerId(UUID sellerId) {
-        return settlementItemJpaRepository.findBySellerIdAndSettlementItemStatusAndGrossAmountGreaterThanOrderByReleasedAtDesc(
+        return settlementItemJpaRepository.findBySellerIdAndSettlementItemStatusOrderByReleasedAtDesc(
                 sellerId,
-                SettlementItemStatus.UNASSIGNED,
-                BigDecimal.ZERO
+                SettlementItemStatus.UNASSIGNED
         );
     }
 
     @Override
     public boolean existsRequestableBySellerId(UUID sellerId) {
-        return settlementItemJpaRepository.existsBySellerIdAndSettlementItemStatusAndGrossAmountGreaterThan(
+        return settlementItemJpaRepository.existsBySellerIdAndSettlementItemStatus(
                 sellerId,
-                SettlementItemStatus.UNASSIGNED,
-                BigDecimal.ZERO
+                SettlementItemStatus.UNASSIGNED
         );
     }
 
     @Override
     public List<SettlementItem> findAllRequestableBySellerIdForUpdate(UUID sellerId) {
-        return settlementItemJpaRepository.findRequestableBySellerIdForUpdate(
-                sellerId,
-                SettlementItemStatus.UNASSIGNED,
-                BigDecimal.ZERO
-        );
+        return settlementItemJpaRepository.findBySellerIdAndStatusForUpdate(sellerId, SettlementItemStatus.UNASSIGNED);
     }
 
     @Override

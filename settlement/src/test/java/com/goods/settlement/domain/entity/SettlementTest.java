@@ -11,7 +11,7 @@ import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.enumtype.PayoutFailureReason;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
 import com.goods.settlement.domain.model.SettlementItems;
-import java.math.BigDecimal;
+import com.goods.settlement.domain.model.Money;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,10 +28,10 @@ class SettlementTest {
 
         Settlement settlement = Settlement.create(UUID.randomUUID(), sellerId, items, NOW);
 
-        assertThat(settlement.getTotalSalesAmount()).isEqualByComparingTo(BigDecimal.valueOf(30_000));
-        assertThat(settlement.getFeeAmount()).isEqualByComparingTo(BigDecimal.valueOf(3_000));
-        assertThat(settlement.getFinalSettlementAmount()).isEqualByComparingTo(BigDecimal.valueOf(27_000));
-        assertThat(settlement.getSettledAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(settlement.getTotalSalesAmount()).isEqualTo(new Money(30_000));
+        assertThat(settlement.getFeeAmount()).isEqualTo(new Money(3_000));
+        assertThat(settlement.getFinalSettlementAmount()).isEqualTo(new Money(27_000));
+        assertThat(settlement.getSettledAmount()).isEqualTo(Money.ZERO);
         assertThat(settlement.getSettlementStatus()).isEqualTo(SettlementStatus.PROCESSING);
         assertThat(settlement.getSettlementYear()).isEqualTo(2026);
         assertThat(settlement.getSettlementMonth()).isEqualTo(3);
@@ -54,7 +54,7 @@ class SettlementTest {
         settlement.complete(NOW.plusMinutes(1));
 
         assertThat(settlement.getSettlementStatus()).isEqualTo(SettlementStatus.COMPLETED);
-        assertThat(settlement.getSettledAmount()).isEqualByComparingTo(BigDecimal.valueOf(9_000));
+        assertThat(settlement.getSettledAmount()).isEqualTo(new Money(9_000));
         assertThat(settlement.getSettledAt()).isEqualTo(NOW.plusMinutes(1));
     }
 

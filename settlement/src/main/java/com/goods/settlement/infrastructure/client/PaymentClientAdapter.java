@@ -21,10 +21,8 @@ public class PaymentClientAdapter implements PaymentPort {
             paymentClient.depositSettlementPayout(new SettlementDepositRequest(
                     settlement.getSettlementId(),
                     settlement.getSellerId(),
-                    settlement.getFinalSettlementAmount().longValueExact()
+                    settlement.getFinalSettlementAmount().amount()
             ));
-        } catch (ArithmeticException exception) {
-            throw new PayoutFailedException(PayoutFailureReason.INVALID_PAYOUT_AMOUNT, exception);
         } catch (FeignException.BadRequest exception) {
             throw new PayoutFailedException(PayoutFailureReason.INVALID_PAYOUT_AMOUNT, exception);
         } catch (FeignException exception) {

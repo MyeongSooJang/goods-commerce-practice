@@ -3,7 +3,6 @@ package com.goods.settlement.infrastructure.repository;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementItemStatus;
 import jakarta.persistence.LockModeType;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -19,17 +18,12 @@ public interface SettlementItemJpaRepository extends JpaRepository<SettlementIte
 
     List<SettlementItem> findBySettlementIdOrderByReleasedAtDesc(UUID settlementId);
 
-    List<SettlementItem> findBySellerIdAndSettlementItemStatusAndGrossAmountGreaterThanOrderByReleasedAtDesc(
+    List<SettlementItem> findBySellerIdAndSettlementItemStatusOrderByReleasedAtDesc(
             UUID sellerId,
-            SettlementItemStatus settlementItemStatus,
-            BigDecimal grossAmount
+            SettlementItemStatus settlementItemStatus
     );
 
-    boolean existsBySellerIdAndSettlementItemStatusAndGrossAmountGreaterThan(
-            UUID sellerId,
-            SettlementItemStatus settlementItemStatus,
-            BigDecimal grossAmount
-    );
+    boolean existsBySellerIdAndSettlementItemStatus(UUID sellerId, SettlementItemStatus settlementItemStatus);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
@@ -37,13 +31,11 @@ public interface SettlementItemJpaRepository extends JpaRepository<SettlementIte
               from SettlementItem settlementItem
              where settlementItem.sellerId = :sellerId
                and settlementItem.settlementItemStatus = :settlementItemStatus
-               and settlementItem.grossAmount > :minimumGrossAmount
              order by settlementItem.settlementItemId
             """)
-    List<SettlementItem> findRequestableBySellerIdForUpdate(
+    List<SettlementItem> findBySellerIdAndStatusForUpdate(
             @Param("sellerId") UUID sellerId,
-            @Param("settlementItemStatus") SettlementItemStatus settlementItemStatus,
-            @Param("minimumGrossAmount") BigDecimal minimumGrossAmount
+            @Param("settlementItemStatus") SettlementItemStatus settlementItemStatus
     );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
