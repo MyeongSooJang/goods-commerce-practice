@@ -126,7 +126,7 @@ class WithdrawRequestTest {
         WithdrawRequest withdrawRequest = processingWithdraw();
         withdrawRequest.complete(processedAt);
 
-        assertThatThrownBy(withdrawRequest::findTransferAccount)
+        assertThatThrownBy(withdrawRequest::findProtectedTransferAccount)
                 .isInstanceOf(IllegalStateException.class);
     }
 
@@ -134,7 +134,7 @@ class WithdrawRequestTest {
     void 처리_중인_출금은_요청할_때의_계좌를_송금_계좌로_내준다() {
         WithdrawRequest withdrawRequest = processingWithdraw();
 
-        assertThat(withdrawRequest.findTransferAccount())
+        assertThat(withdrawRequest.findProtectedTransferAccount())
                 .isEqualTo(new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"));
     }
 }

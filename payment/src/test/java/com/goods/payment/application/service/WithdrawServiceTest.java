@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 
 import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.application.dto.WithdrawCommand;
-import com.goods.payment.application.dto.WithdrawListItemResult;
+import com.goods.payment.application.dto.WithdrawRequestResult;
 import com.goods.payment.application.dto.WithdrawResult;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import com.goods.payment.common.exception.ErrorCode;
@@ -134,7 +134,7 @@ class WithdrawServiceTest {
         given(timeProvider.now()).willReturn(HANDLED_AT);
 
         // when
-        WithdrawListItemResult result = withdrawService.completeWithdrawal(withdrawRequest.getId());
+        WithdrawRequestResult result = withdrawService.completeWithdrawal(withdrawRequest.getId());
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.COMPLETED);
@@ -153,7 +153,7 @@ class WithdrawServiceTest {
         given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
 
         // when
-        WithdrawListItemResult result = withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치");
+        WithdrawRequestResult result = withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치");
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.FAILED);

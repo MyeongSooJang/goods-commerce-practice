@@ -10,7 +10,7 @@ import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
 import com.goods.payment.application.dto.SellerWithdrawalSummaryResult;
 import com.goods.payment.application.dto.WalletSummaryResult;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
-import com.goods.payment.application.dto.WithdrawListItemResult;
+import com.goods.payment.application.dto.WithdrawRequestResult;
 import com.goods.payment.common.exception.ChargeNotFoundException;
 import com.goods.payment.common.exception.OrderPaymentNotFoundException;
 import com.goods.payment.common.exception.WalletNotFoundException;
@@ -129,13 +129,13 @@ public class PaymentSearchService {
         return toPagedResult(escrowPage.map(this::toPendingSellerIncomeItemResult));
     }
 
-    public PagedResult<WithdrawListItemResult> findAllWithdrawRequests(UUID memberId, int page, int size) {
+    public PagedResult<WithdrawRequestResult> findAllWithdrawRequests(UUID memberId, int page, int size) {
         Page<WithdrawRequest> withdrawRequestPage = withdrawRequestRepository.findByMemberId(
                 memberId,
                 createPageRequest(page, size, "requestedAt")
         );
 
-        return toPagedResult(withdrawRequestPage.map(WithdrawListItemResult::new));
+        return toPagedResult(withdrawRequestPage.map(WithdrawRequestResult::new));
     }
 
     /**

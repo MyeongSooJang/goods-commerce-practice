@@ -127,19 +127,21 @@ public class WithdrawRequest extends AssignedIdEntity {
 
     public void complete(LocalDateTime processedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
+        Objects.requireNonNull(processedAt);
         this.status = WithdrawStatus.COMPLETED;
-        this.processedAt = Objects.requireNonNull(processedAt);
+        this.processedAt = processedAt;
     }
 
     public void fail(String failureReason, LocalDateTime failedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
         validateFailureReason(failureReason);
+        Objects.requireNonNull(failedAt);
         this.status = WithdrawStatus.FAILED;
         this.failureReason = failureReason;
-        this.processedAt = Objects.requireNonNull(failedAt);
+        this.processedAt = failedAt;
     }
 
-    public ProtectedBankAccount findTransferAccount() {
+    public ProtectedBankAccount findProtectedTransferAccount() {
         validateStatus(WithdrawStatus.PROCESSING);
         return new ProtectedBankAccount(bankCode,
                                         encryptedBankAccount,
