@@ -33,7 +33,12 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 
 - [x] payment 지갑 — PR #8: `Money`, 잔액 변경과 원장 기록을 `Wallet` 행동으로 묶음 (V108, V109)
 - [x] payment 출금 — PR #8, #9: 출금 정책·상태 전이를 도메인으로, 관리자 완료·실패 API, `REQUESTED` 제거, `BankAccount`, 탈퇴 검사 `exists` 조회 (V110, V111)
+- [x] payment 출금 구조 정리 — PR #20(머지 대기): 계좌 보호를 `WithdrawAccountProtectionPort.protect/reveal`로, `Wallet.withdraw/refundWithdrawal`이 `WithdrawRequest`를 받음, `BankCode`·관리자 송금 계좌 조회 API, 중복 컬럼(`wallet_id`, 시각 둘) 삭제(V122~V124), 응답 DTO를 `WithdrawRequestResult/Response`로 바꾸고 `failureReason` 추가. 후속은 '출금 후속'
 - [x] 리팩터링 규칙·절차 문서화 — PR #10
+- [x] payment 카드 — PR #13~#16(2026-12-15): `OrderCardPayments`로 카드 환불 판단 이동, 카드 승인을 접수 → 토스 호출 → 결과 반영으로 분리하고 중복 요청 방어(`CardPaymentGroup`), `PENDING` 결제 복구 스케줄러, 토스 응답 원문 `pg_payment_record`, 카드·환불 경로 금액을 `Money`로 통일, 요청 검증을 Command·값 객체로 이동 (V117~V120). 목표 모델(`CardPayment`/`CardCancel`)과는 다른 구조로 진행했다
+- [x] payment Service 판단·계산 이동 — PR #17: 환불·카드 복구·지갑 입출금의 getter 판단을 도메인으로, `SettlementPayoutService` 신설(consumer는 변환만), `OrderPaymentLines.validatePayableAmount`로 주문 결제 라인 검증 통합
+- [x] payment 엔티티 ID 통일 — PR #18: 엔티티 ID를 `id`로, `AssignedIdEntity`(`Persistable`)로 신규 저장 시 불필요한 SELECT 제거, `IdGenerator` 구체 클래스로 통합
+- [x] payment 지갑 생성 흐름 — PR #19: member outbox로 가입 이벤트 유실 방지(V121), payment `member-signed-up.dlq`, 지갑 지연 생성 `findOrCreateWallet`, 요청 검증 규칙 문서(`.claude/rules/request-validation.md`)
 - [x] payment 에스크로 — PR #12: `Escrow.hold/release/refund`(환불은 HELD에서 남은 금액 전체만), `OrderEscrows`, `Money`(BIGINT), `order_item_id` 유니크, `EscrowTransaction` 제거(이력 API는 `EscrowEvents`가 에스크로에서 구성), 반품 배송비 공제 삭제 (V112~V115). 아래 '에스크로 설계'와 다른 점: `refunded_at` 유지, `refunded_amount` 삭제, 환불은 항목 전액만
 
 ## 0단계: 시작 전 확인
@@ -48,7 +53,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 ### 1-0. 리팩터링 전: 안전망과 돈이 어긋나는 문제 (우선순위순)
 
 - [x] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer) — PR #11 머지(1326fa5c). `payment/src/test/.../characterization`, 17개. 결과(잔액·에스크로·응답·outbox)만 검증
-- [ ] T2 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4). 서비스 사이 호출 전용 API(`/orders`, `/cancellations`, `/seller/refunds/confirm`)를 `/internal/payments/...`로 옮기고, 호출자 없는 `/auctions/bid-fees`는 D12 확인 후 삭제한다. 순서: payment에 새 경로 추가(옛 경로 유지) → order Feign 경로 변경 배포 → payment 옛 경로 삭제
+- [ ] T2 (확인 2026-12-18: `/orders`, `/cancellations`, `/auctions/bid-fees`가 아직 `/api/payments`에 있고, `/internal/payments`에는 `withdrawal-summary`뿐) 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4). 서비스 사이 호출 전용 API(`/orders`, `/cancellations`, `/seller/refunds/confirm`)를 `/internal/payments/...`로 옮기고, 호출자 없는 `/auctions/bid-fees`는 D12 확인 후 삭제한다. 순서: payment에 새 경로 추가(옛 경로 유지) → order Feign 경로 변경 배포 → payment 옛 경로 삭제
 - [ ] T3 환불 검증이 돈 이동 뒤에 있고, 실패해도 그때까지 한 지갑 입금·Toss 취소가 커밋된다 (P2 → D3)
 - [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1). 순서: payment가 항목 ID 목록이 있는 이벤트와 없는 이벤트를 모두 받게 배포 → order가 자동 확정에서도 이벤트를 보내고 항목 ID 목록을 담게 배포 → payment의 옛 형식 처리 삭제
 - [ ] T5 지갑을 잠금 없이 바꾸는 4곳 (P4 → D2). `ConfirmChargeService`의 `findByWalletId`도 잠금 조회로
@@ -124,12 +129,12 @@ payment가 하는 행동은 7가지다: 지갑 만들기, 충전, 주문 결제(
   - [ ] 암호화 키가 하나뿐이고 버전이 없어, 키를 바꾸면 기존 계좌를 복호화할 수 없다. 키 교체 방식 결정 필요
   - [ ] 관리자가 처리 대기(`PROCESSING`) 출금 요청을 목록으로 볼 API가 없다(id를 알아야 처리 가능). 복수 완료·실패 처리는 건별 송금 흐름이라 보류
   - [ ] 남은 Javadoc 정리: `BankAccount`, `WithdrawCommand`, `ProtectedBankAccount`, `WithdrawAccountProtectionAdapter`
-- [ ] **지갑 (W1~W4)**: 잠금 통일, `receive`/`return` 메서드 이름, 바깥 의존 인터페이스를 `application/port`로, 중첩 타입 최상위로
+- [ ] **지갑 (W1~W4)**: 잠금 통일, `receive`/`return` 메서드 이름, 바깥 의존 인터페이스를 `application/port`로, 중첩 타입 최상위로. 확인(2026-12-18): `receiveRefund`·`receiveSettlement`·`returnAuctionDeposit` 이름 그대로, 잠금 없는 지갑 조회가 `OrderPaymentService`(2곳)·`PaymentRefundService`·`ConfirmChargeService`(`findByWalletId`)에 남아 있음(T5)
 - [~] **에스크로 (E1~E9)** — PR #12로 E2~E7 완료. 남은 것: E1·T6 풀기 잠금(P11, P12), E8 consumer javadoc(D1과 함께), E9 리스너 DLQ. 아래 '에스크로 설계' 그대로. 추가로 판매자 에스크로 묶음(풀기)·주문 에스크로 묶음(환불 배분), 풀기 잠금, `order_item_id` 유니크, 리스너 DLQ. 팩토리·`ORDER` 삭제 시 `EscrowTest`, `OrderPaymentServiceTest`, `PaymentSearchServiceTest`도 고친다
-- [ ] **충전 (C1~C8)**: PG 승인 값 객체 + `Charge.approve(approval)`로 응답 대조 이동, `isRedirectFailed` 사용, pgOrderId 규칙을 `Charge.create`로, `cancel()`·`CANCELLED`·`isSuccess()` 삭제, `Money`
-- [ ] **카드 (K1~K7)**: 결과 이벤트 outbox, 중복 결제 확인, 카드 결제를 PG 결제 한 건 단위로 바꾸고 남은 취소 가능 금액을 맡게 함(D7), 승인 응답 대조를 도메인으로, 취소 행을 SUCCESS로 바로 생성, 안 쓰는 필드·enum 정리
-- [ ] **주문 결제 (O1~O8)**: 결제 항목 묶음(`PaymentLines` 가칭)으로 검증 3곳 통합, 중복 판단을 `OrderPayment` 존재로, 결제·통지 한 트랜잭션, 실패 코드 매핑, `OrderPayment`가 배분 묶음을 가진 애그리거트가 되어 배분 합계 검사·수단별 남은 환불 가능 금액·환불 배분 계획·구매자 확인을 맡음, 안 쓰는 상태 삭제, `Money`
-- [ ] **환불 (R1~R8)**: 환불 수단과 금액 배분을 `OrderPayment`의 환불 계획에서(카드 먼저, 항목 기준 MIXED 판단과 카드 거래 개수 추측 제거), `PaymentRefund.create`가 총액·사유 검사, 상태 정리(D8), 판매자 반품은 잠금 뒤 계산·배송비 정책 객체, 수단별 실행 분리, 통지 정리(D9), `now()` 한 번, 안 쓰는 저장소 메서드 삭제
+- [ ] **충전 (C1~C8)**: PG 승인 값 객체 + `Charge.approve(approval)`로 응답 대조 이동, `isRedirectFailed` 사용, pgOrderId 규칙을 `Charge.create`로, `cancel()`·`CANCELLED`·`isSuccess()` 삭제, `Money`. 확인(2026-12-18): 아직 시작 전. `Charge`에 `cancel()`·`CANCELLED`·`isSuccess()`·`BigDecimal`·`walletId`가 그대로 있고 PG 승인 값 객체가 없음. 지갑 지연 생성(`findOrCreateWallet`)만 PR #19로 들어감
+- [~] **카드 (K1~K7)** — PR #13~#16으로 일부 진행(위 완료 목록). 남은 항목은 아래 K1~K7을 코드와 대조해 확인한다. 결과 이벤트 outbox, 중복 결제 확인, 카드 결제를 PG 결제 한 건 단위로 바꾸고 남은 취소 가능 금액을 맡게 함(D7), 승인 응답 대조를 도메인으로, 취소 행을 SUCCESS로 바로 생성, 안 쓰는 필드·enum 정리
+- [~] **주문 결제 (O1~O8)** — 검증 통합은 PR #17의 `OrderPaymentLines`로 일부 진행. `OrderPayment` 애그리거트화(배분 합계·남은 환불 가능 금액·구매자 확인 일부는 `validateBuyer` 등으로 있음)는 확인 필요. 결제 항목 묶음(`PaymentLines` 가칭)으로 검증 3곳 통합, 중복 판단을 `OrderPayment` 존재로, 결제·통지 한 트랜잭션, 실패 코드 매핑, `OrderPayment`가 배분 묶음을 가진 애그리거트가 되어 배분 합계 검사·수단별 남은 환불 가능 금액·환불 배분 계획·구매자 확인을 맡음, 안 쓰는 상태 삭제, `Money`
+- [~] **환불 (R1~R8)** — PR #13·#16·#17로 일부 진행: 카드 환불 판단은 `OrderCardPayments`가 맡음, 환불 요청 검증은 `PaymentRefundCommand`/`SellerRefundCommand`로, 환불 상태 검사는 `PaymentRefund`로 이동. **D5와 달라진 점**: 혼합 결제 환불(`MIXED`)을 없애고 카드와 지갑이 섞인 환불은 예외로 거절한다(PR #13). 남은 것: `PaymentRefundService`가 588줄로 getter 판단이 남아 있음, 환불 계획을 `OrderPayment`가 맡는 구조는 아직 아님. 원래 계획: 환불 수단과 금액 배분을 `OrderPayment`의 환불 계획에서(카드 먼저, 항목 기준 MIXED 판단과 카드 거래 개수 추측 제거), `PaymentRefund.create`가 총액·사유 검사, 상태 정리(D8), 판매자 반품은 잠금 뒤 계산·배송비 정책 객체, 수단별 실행 분리, 통지 정리(D9), `now()` 한 번, 안 쓰는 저장소 메서드 삭제
 - [ ] **경매 보증금 (A1~A8)**: 같은 규칙 세 벌을 `AuctionDepositLedger` 하나로, 반환을 한 행동으로, 원장 참조(D10), `Money`, 낙찰 보증금 끝 상태, consumer의 트랜잭션·재시도를 Service로, 호출자 없는 `bid-fees` API, "수수료"·"보증금" 이름 통일
 - [ ] **정산 지급 (S1~S3)**: consumer 로직을 Service로, 원장 부분 유니크, 정산 유형 매핑을 enum으로
 - [ ] **발행·정리 (X1~X6)**: outbox 경로를 `PaymentEventPort`로 통일, `OutboxEvent` ID·시각 주입, FAILED 재처리, 이벤트 검증 예외, 컨트롤러 역할 판단을 `RoleGuard`로, 안 쓰는 저장소 메서드·토픽 상수
