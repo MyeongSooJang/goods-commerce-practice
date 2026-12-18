@@ -239,21 +239,26 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - 수수료는 `registerSettlementItem`(item 등록)에서 한 번 계산하고 월·부분 정산 모두 item의 합계만 쓴다
 - `SettlementOpsController`(`/api/settlements/failed-payout/*`)는 `authenticatedMember`를 받고도 권한 검사를 하지 않는다. 게이트웨이에서 막는지 확인 필요(범위 밖, 별도로 다룬다)
 
-### 2-2. 작업
+### 2-2. 작업 (2026-12-18 구현, 브랜치 `refactor/settlement-single-flow`, PR 대기)
 
-- [ ] 현재 코드 확인: 정산 요청이 생성과 지급 요청을 한 번에 하므로 `PENDING`을 거치는 곳이 있는지, `Settlement.accumulate`·`createMonthlyPending`·`createPartialPending` 호출처, 판매자 조회(`SellerSettlementSearchService`)가 `settlementType`·연월을 쓰는 곳
-- [ ] 도메인: `Settlement.create(...)` 하나로 합치고 처음 저장되는 상태를 `PROCESSING`으로(생성 직후 바로 바뀌는 상태를 두지 않는다). 정산 상태 판단(8곳)은 `Settlement`가 맡는다. `SettlementItem` 묶음(일급 컬렉션)이 합계(gross/fee/net)와 "이미 정산된 item 포함" 검사를 맡는다
-- [ ] 수수료율 상수와 계산을 `MonthlySettlementService`에서 정책 객체(`domain/model`)로 옮긴다. `MonthlySettlementService`는 item 등록만 남으니 이름을 책임에 맞게 바꾼다
-- [ ] Service: item 선택 요청과 전체 요청이 같은 "item 묶음 → `Settlement` 생성 → 지급 요청" 경로를 쓴다. `PartialSettlementExecutionService`·`PartialSettlementCreationService`·월 집계를 하나로 합친다
-- [ ] 판매자 정산 가능 item 조회: 현재 `PartialSettlementAvailableItemResponse` 경로가 이미 있는지 확인하고 재사용한다
-- [ ] 판매자 조회 응답에서 `settlementType` 제거(프론트 `beadv5_2_TodayLunchMenu_FE` 사용 여부 확인)
-- [ ] 마이그레이션(settlement): `settlement_type` 컬럼과 V37·V39 인덱스 삭제. "(판매자, 연월)당 월 정산 1건" 유니크(V39)는 개념이 사라진다. 컬럼 삭제 전에 실행 중인 월 정산·지급 중인 건이 없는지 확인한다. 개발 시드(`db/seed/dev_seed_*.sql`)도 함께 고친다
-- [~] payment와의 계약(Feign 전환으로 Kafka 지급 요청·결과 부분은 대체된다. 원장 유형 `SETTLEMENT`와 옛 유형까지 보는 멱등 판정은 payment에 적용했고(미커밋) 그대로 유효하다. Feign 전환 후 payment의 지급 요청 consumer, 결과 outbox, 두 토픽 DLQ는 옛 이벤트가 모두 소진된 뒤 삭제한다): 지급 요청 메시지의 `settlementType`과 원장 `referenceType` 처리. 같은 `settlementId`에 대한 멱등 판정이 `(referenceId, referenceType)`이라, 유형 값을 바꾸면 이미 처리된 정산이 다시 입금될 수 있다. 기존 원장에 저장된 `referenceType` 값을 먼저 확인하고, payment가 옛 형식과 새 형식을 모두 받으며 `referenceId`만으로도 중복을 판정하게 먼저 배포 → settlement가 유형 없이 보내게 배포 → 옛 형식 처리 삭제. payment 1-2의 '정산 지급(S1~S3)'의 원장 부분 유니크(S2)와 순서를 맞춘다
-- [ ] 테스트: 기존 월 정산·부분 정산 테스트를 단일 경로로 합치고, 정산된 item 재요청 거절, 다른 판매자 item 거절, 전체 요청 멱등(같은 요청 두 번), 재시도 대상(유형 무관) 검증
+- [x] 도메인: `Settlement.create(id, sellerId, SettlementItems, now)` 하나로 합치고 `PROCESSING`으로 생성. `SettlementItems`(일급 컬렉션)가 요청 가능 여부·합계·연결을, `Settlement`이 완료·실패·재시도 가능 여부를 맡는다. `SettlementFeePolicy`(수수료 10% 버림)와 `SettlementItem.create`로 수수료 계산 이동. 호출처 없던 `deduct`·`applyRefund`·`isDepleted` 등 삭제
+- [x] 월 집계 배치·`SettlementType`·`PENDING`·월 정산 인덱스(V39) 삭제(V125). 시드의 `PENDING` 정산은 정산 가능 item으로 바꿈
+- [x] 판매자 요청: `GET /api/settlements/seller/requestable-items`, `POST /requests`(항목 선택), `POST /requests/all`(전체). 정산 항목 비관적 락으로 같은 항목의 동시 요청을 막는다(락을 빼면 통합 테스트가 실패하는 것을 확인)
+- [x] 지급을 payment 내부 API(`POST /internal/payments/settlement-payouts`) Feign 호출로 변경: 정산 생성 커밋 → Feign → 결과 커밋. 실패하면 `FAILED`와 사유, 재시도 스케줄러(10분)가 재시도 가능한 `FAILED`와 5분 넘게 `PROCESSING`인 정산을 다시 지급(payment가 `settlementId`로 멱등). 실제 payment를 띄워 정산 `COMPLETED`·지갑 입금·원장 유형 `SETTLEMENT`까지 확인
+- [x] 지급 요청·결과 outbox(`OutboxEvent` 등)와 결과 consumer·DLQ replay 운영 API(`/failed-payout/replay`) 삭제. 수동 재지급(`/failed-payout/manual-retry`)은 유지, 불가하면 409 예외
+- [x] 탈퇴 검사: 요약 응답에 `hasFailedSettlement` 추가(member가 `FAILED` 정산이 있으면 거절). `hasPendingSettlement`는 항상 `false`로 유지
+- [x] payment: 원장 유형 `SETTLEMENT` 추가, 중복 지급 판정은 `SETTLEMENT`·`MONTHLY_SETTLEMENT`·`PARTIAL_SETTLEMENT` 모두, `Wallet.receiveSettlement` → `depositSettlement`
+- [x] 프론트(`beadv5_2_TodayLunchMenu_FE`): API 경로·응답(`settlementType` 제거), 월 정산 필터 제거, 지갑 내역에 `SETTLEMENT` 라벨. 커밋하지 않았다(그 저장소에 이 작업과 무관한 수정이 있음)
 
-배포 순서: payment가 옛·새 계약을 모두 받음 → settlement 코드(배치 제거, 단일 정산) → db-migration 컬럼 삭제. 컬럼 삭제는 db-migration과 settlement를 함께 배포한다.
+배포 순서: payment(내부 API, 옛 Kafka 경로 유지) → db-migration V125 + settlement + member. V125는 `PENDING` 정산이나 `PROCESSING` 항목이 남아 있으면 중단한다. settlement 배포 환경에 `SERVICES_PAYMENT_URL`이 있어야 기동한다(`.env-local`에는 있음).
 
-확인이 필요한 것: 운영 DB의 `PENDING` 월 정산(배치가 만들고 아직 지급 안 한 건)을 어떻게 이어받을지, 프론트의 정산 화면이 월 단위 표시에 기대는지.
+남은 것(후속):
+- [ ] settlement 금액을 `Money`(BIGINT)로 바꾸고 마이그레이션(같은 PR에 함께 하기로 했으나 정산 단일화 커밋이 이미 커서 아직 하지 않았다. 별도 커밋으로 이어서 한다). 컬럼은 지금 `DECIMAL(19,2)`, payment 요청은 경계에서 `longValueExact`
+- [ ] 정리: payment의 옛 지급 요청 consumer·결과 outbox·`payment.seller-payout-result`와 `settlement.seller-payout-requested` 토픽 DLQ, `SettlementPayoutCommand`, 메시지의 `settlementType` 필드는 옛 이벤트가 소진된 뒤 삭제. `settlement.settlement_outbox_events`·`settlement_refund_manual_action` 테이블(쓰는 곳 없음) 삭제
+- [ ] 계약 정리: member의 `hasPendingSettlement` 검사와 settlement 응답의 `hasPendingSettlement`·`hasPartialSettlementAvailable` 이름 정리
+- [ ] 프론트 화면: 탭 이름 '월 정산 내역'·'부분 정산 가능'을 단일 정산 용어로, 전체 정산은 지금 '모두 선택 후 요청'으로 가능
+- [ ] `SettlementOpsController`(`/api/settlements/failed-payout/manual-retry`)는 `authenticatedMember`를 받고도 권한 검사를 하지 않는다. 게이트웨이 차단 여부 확인
+- [ ] `settlement_year`·`settlement_month` 컬럼 정리(요청 시각과 중복)
 
 ## 3단계: order
 
