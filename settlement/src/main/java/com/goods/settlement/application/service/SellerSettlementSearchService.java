@@ -9,7 +9,6 @@ import com.goods.settlement.common.exception.ErrorCode;
 import com.goods.settlement.domain.entity.Settlement;
 import com.goods.settlement.domain.entity.SettlementItem;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import com.goods.settlement.domain.enumtype.SettlementType;
 import com.goods.settlement.domain.repository.SettlementItemRepository;
 import com.goods.settlement.domain.repository.SettlementRepository;
 import java.util.List;
@@ -41,7 +40,6 @@ public class SellerSettlementSearchService {
 
     public PagedResult<SellerSettlementListItemResult> findSettlements(
             UUID sellerId,
-            SettlementType settlementType,
             SettlementStatus settlementStatus,
             Integer settlementYear,
             Integer settlementMonth,
@@ -55,7 +53,6 @@ public class SellerSettlementSearchService {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "requestedAt"));
         Page<Settlement> settlementPage = settlementRepository.findBySellerIdWithFilters(
                 sellerId,
-                settlementType,
                 settlementStatus,
                 settlementYear,
                 settlementMonth,
@@ -96,7 +93,6 @@ public class SellerSettlementSearchService {
         return new SellerSettlementDetailResult(
                 settlement.getSettlementId(),
                 settlement.getSellerId(),
-                settlement.getSettlementType(),
                 settlement.getSettlementYear(),
                 settlement.getSettlementMonth(),
                 settlement.getTotalSalesAmount(),
@@ -116,7 +112,6 @@ public class SellerSettlementSearchService {
         return new SellerSettlementListItemResult(
                 settlement.getSettlementId(),
                 settlement.getSellerId(),
-                settlement.getSettlementType(),
                 settlement.getSettlementYear(),
                 settlement.getSettlementMonth(),
                 settlement.getTotalSalesAmount(),

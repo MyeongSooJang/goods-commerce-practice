@@ -56,37 +56,4 @@ public class KafkaConsumerConfig {
         return factory;
     }
 
-    @Bean
-    public ConsumerFactory<String, String> sellerSettlementPayoutResultConsumerFactory(
-            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers
-    ) {
-        return new DefaultKafkaConsumerFactory<>(
-                KafkaConsumerProps.defaults(bootstrapServers, KafkaConsumerGroups.SETTLEMENT_SERVICE)
-        );
-    }
-
-    /**
-     * 정산 지급 결과 이벤트 소비 전용 리스너 팩토리를 생성한다.
-     * <p>
-     * 예외 발생 시 공통 에러 처리기로 재시도 후 DLQ 발행을 수행한다.
-     */
-    @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String>
-        sellerSettlementPayoutResultKafkaListenerContainerFactory(
-            @Qualifier("sellerSettlementPayoutResultConsumerFactory")
-            ConsumerFactory<String, String> sellerSettlementPayoutResultConsumerFactory,
-            KafkaTemplate<String, String> kafkaTemplate
-    ) {
-        ConcurrentKafkaListenerContainerFactory<String, String> factory =
-                new ConcurrentKafkaListenerContainerFactory<>();
-        factory.setConsumerFactory(sellerSettlementPayoutResultConsumerFactory);
-        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
-                kafkaTemplate,
-                KafkaTopics.SETTLEMENT_PAYOUT_RESULT_DLQ,
-                IllegalArgumentException.class,
-                CustomException.class,
-                SettlementKafkaValidationException.class));
-        return factory;
-    }
-
 }

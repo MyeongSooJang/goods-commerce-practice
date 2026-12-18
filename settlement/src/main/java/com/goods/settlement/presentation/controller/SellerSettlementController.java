@@ -4,7 +4,6 @@ import com.goods.settlement.application.dto.PagedResult;
 import com.goods.settlement.application.dto.SellerSettlementListItemResult;
 import com.goods.settlement.application.service.SellerSettlementSearchService;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import com.goods.settlement.domain.enumtype.SettlementType;
 import com.goods.settlement.presentation.dto.response.ApiResponse;
 import com.goods.settlement.presentation.dto.response.PagedResponse;
 import com.goods.settlement.presentation.dto.response.SellerSettlementDetailResponse;
@@ -40,7 +39,6 @@ public class SellerSettlementController {
     @Operation(summary = "판매자 정산 목록 조회")
     public ResponseEntity<ApiResponse<PagedResponse<SellerSettlementListItemResponse>>> findSettlements(
             @CurrentMember AuthenticatedMember authenticatedMember,
-            @RequestParam(required = false) SettlementType type,
             @RequestParam(required = false) SettlementStatus status,
             @RequestParam(required = false) Integer year,
             @RequestParam(required = false) Integer month,
@@ -51,7 +49,6 @@ public class SellerSettlementController {
 
         PagedResult<SellerSettlementListItemResult> result = sellerSettlementSearchService.findSettlements(
                 authenticatedMember.memberId(),
-                type,
                 status,
                 year,
                 month,

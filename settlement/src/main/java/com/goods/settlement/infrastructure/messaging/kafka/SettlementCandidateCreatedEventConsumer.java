@@ -1,7 +1,7 @@
 package com.goods.settlement.infrastructure.messaging.kafka;
 
 import com.goods.settlement.application.dto.SettlementItemCreateCommand;
-import com.goods.settlement.application.service.MonthlySettlementService;
+import com.goods.settlement.application.service.SettlementItemRegistrationService;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaProcessingException;
 import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementKafkaValidationException;
 import com.goods.settlement.infrastructure.messaging.kafka.contract.SettlementCandidateCreatedMessage;
@@ -28,11 +28,11 @@ public class SettlementCandidateCreatedEventConsumer {
             new TypeReference<>() {
             };
 
-    private final MonthlySettlementService monthlySettlementService;
+    private final SettlementItemRegistrationService settlementItemRegistrationService;
     private final ObjectMapper objectMapper;
 
-    public SettlementCandidateCreatedEventConsumer(MonthlySettlementService monthlySettlementService, ObjectMapper objectMapper) {
-        this.monthlySettlementService = monthlySettlementService;
+    public SettlementCandidateCreatedEventConsumer(SettlementItemRegistrationService settlementItemRegistrationService, ObjectMapper objectMapper) {
+        this.settlementItemRegistrationService = settlementItemRegistrationService;
         this.objectMapper = objectMapper;
     }
 
@@ -46,7 +46,7 @@ public class SettlementCandidateCreatedEventConsumer {
             EventEnvelope<SettlementCandidateCreatedMessage> envelope = readEnvelope(eventJson);
             validateEnvelope(envelope);
             SettlementCandidateCreatedMessage event = envelope.payload();
-            monthlySettlementService.registerSettlementItem(new SettlementItemCreateCommand(
+            settlementItemRegistrationService.registerSettlementItem(new SettlementItemCreateCommand(
                     event.orderId(),
                     event.escrowId(),
                     event.sellerMemberId(),

@@ -2,7 +2,7 @@ package com.goods.settlement.domain.repository;
 
 import com.goods.settlement.domain.entity.Settlement;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import com.goods.settlement.domain.enumtype.SettlementType;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,35 +15,22 @@ public interface SettlementRepository {
 
     Optional<Settlement> findBySettlementId(UUID settlementId);
 
-    List<Settlement> findBySettlementYearAndSettlementMonthAndSettlementStatus(
-            Integer settlementYear,
-            Integer settlementMonth,
+    Optional<Settlement> findBySettlementIdAndSellerId(UUID settlementId, UUID sellerId);
+
+    List<Settlement> findAllBySettlementStatus(SettlementStatus settlementStatus);
+
+    List<Settlement> findAllBySettlementStatusAndUpdatedAtBefore(
             SettlementStatus settlementStatus,
-            SettlementType settlementType
+            LocalDateTime updatedAtBefore
     );
 
-    Optional<Settlement> findBySellerIdAndSettlementYearAndSettlementMonthAndSettlementType(
-            UUID sellerId,
-            Integer settlementYear,
-            Integer settlementMonth,
-            SettlementType settlementType
-    );
-
-    List<Settlement> findAllBySellerIdInAndSettlementYearAndSettlementMonthAndSettlementType(
-            List<UUID> sellerIds,
-            Integer settlementYear,
-            Integer settlementMonth,
-            SettlementType settlementType
-    );
+    boolean existsBySellerIdAndSettlementStatus(UUID sellerId, SettlementStatus settlementStatus);
 
     Page<Settlement> findBySellerIdWithFilters(
             UUID sellerId,
-            SettlementType settlementType,
             SettlementStatus settlementStatus,
             Integer settlementYear,
             Integer settlementMonth,
             Pageable pageable
     );
-
-    Optional<Settlement> findBySettlementIdAndSellerId(UUID settlementId, UUID sellerId);
 }
