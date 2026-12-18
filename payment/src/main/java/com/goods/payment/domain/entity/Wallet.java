@@ -170,12 +170,12 @@ public class Wallet extends AssignedIdEntity {
         return balance.plus(pendingRefund).isEnough(amount);
     }
 
-    public boolean isOwnedBy(UUID memberId) {
+    public boolean isOwner(UUID memberId) {
         return this.memberId.equals(memberId);
     }
 
     private void validateRequester(WithdrawRequest withdrawRequest) {
-        if (!isOwnedBy(withdrawRequest.getMemberId())) {
+        if (!isOwner(withdrawRequest.getMemberId())) {
             throw new IllegalArgumentException("출금 요청자의 지갑이 아닙니다.");
         }
     }
