@@ -1,7 +1,7 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.WithdrawCommand;
-import com.goods.payment.application.dto.WithdrawListItemResult;
+import com.goods.payment.application.dto.WithdrawRequestResult;
 import com.goods.payment.application.dto.WithdrawResult;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.common.exception.WithdrawRequestNotFoundException;
@@ -36,58 +36,59 @@ public class WithdrawService {
     private final WithdrawAccountProtectionPort withdrawAccountProtectionPort;
 
     public WithdrawResult withdraw(UUID memberId, WithdrawCommand command) {
-        Money amount = new Money(command.amount());
-        BankAccount bankAccount = new BankAccount(command.bankAccount(), command.accountHolder());
-        Wallet wallet = findWalletForUpdate(memberId);
         LocalDateTime now = timeProvider.now();
+        Money amount = new Money(command.amount());
+        BankAccount bankAccount = new BankAccount(command.bankCode(),
+                                                  command.bankAccount(),
+                                                  command.accountHolder());
 
+        ProtectedBankAccount protectedAccount = encryptAccount(bankAccount);
         WithdrawRequest withdrawRequest = WithdrawRequest.create(idGenerator.generateUuid(),
                                                                  memberId,
-                                                                 wallet.getId(),
                                                                  amount,
-                                                                 protectBankAccount(bankAccount),
+                                                                 protectedAccount,
                                                                  now);
+        Wallet wallet = findWalletForUpdate(memberId);
+        WalletTransaction walletTransaction = wallet.withdraw(idGenerator.generateUuid(),
+                                                              withdrawRequest,
+                                                              now);
 
-        WalletTransaction walletTransaction = withdrawRequest.withdrawFrom(wallet,
-                                                                           idGenerator.generateUuid(),
-                                                                           now);
+        saveWithdrawRecords(wallet, walletTransaction, withdrawRequest);
 
-        saveWithdrawal(wallet, walletTransaction, withdrawRequest);
-        return toWithdrawResult(withdrawRequest, wallet);
+        return new WithdrawResult(withdrawRequest, wallet);
     }
 
-    /**
-     * 관리자가 계좌로 송금을 마친 출금 요청을 완료 처리한다.
-     */
-    public WithdrawListItemResult completeWithdrawal(UUID withdrawRequestId) {
+    public WithdrawRequestResult completeWithdrawal(UUID withdrawRequestId) {
         WithdrawRequest withdrawRequest = findWithdrawRequestForUpdate(withdrawRequestId);
-
         withdrawRequest.complete(timeProvider.now());
         withdrawRequestRepository.save(withdrawRequest);
 
-        return new WithdrawListItemResult(withdrawRequest);
+        return new WithdrawRequestResult(withdrawRequest);
     }
 
-    /**
-     * 송금에 실패한 출금 요청을 실패 처리하고, 지갑에서 빠져나간 출금액을 되돌린다.
-     */
-    public WithdrawListItemResult failWithdrawal(UUID withdrawRequestId, String failureReason) {
+    public WithdrawRequestResult failWithdrawal(UUID withdrawRequestId, String failureReason) {
         WithdrawRequest withdrawRequest = findWithdrawRequestForUpdate(withdrawRequestId);
         LocalDateTime now = timeProvider.now();
-
         withdrawRequest.fail(failureReason, now);
-        Wallet wallet = findWalletForUpdate(withdrawRequest.getMemberId());
-        WalletTransaction refundTransaction = withdrawRequest.refundTo(wallet,
-                                                                       idGenerator.generateUuid(),
-                                                                       now);
 
-        withdrawRequestRepository.save(withdrawRequest);
-        walletRepository.save(wallet);
-        walletTransactionRepository.save(refundTransaction);
-        return new WithdrawListItemResult(withdrawRequest);
+        Wallet wallet = findWalletForUpdate(withdrawRequest.getMemberId());
+        WalletTransaction walletTransaction = wallet.refundWithdrawal(idGenerator.generateUuid(),
+                                                                      withdrawRequest,
+                                                                      now);
+
+        saveWithdrawRecords(wallet, walletTransaction, withdrawRequest);
+
+        return new WithdrawRequestResult(withdrawRequest);
     }
 
-    private void saveWithdrawal(Wallet wallet, WalletTransaction walletTransaction, WithdrawRequest withdrawRequest) {
+    @Transactional(readOnly = true)
+    public BankAccount findTransferAccount(UUID withdrawRequestId) {
+        WithdrawRequest withdrawRequest = findWithdrawRequest(withdrawRequestId);
+        ProtectedBankAccount protectedAccount = withdrawRequest.findProtectedTransferAccount();
+        return withdrawAccountProtectionPort.reveal(protectedAccount);
+    }
+
+    private void saveWithdrawRecords(Wallet wallet, WalletTransaction walletTransaction, WithdrawRequest withdrawRequest) {
         walletRepository.save(wallet);
         walletTransactionRepository.save(walletTransaction);
         withdrawRequestRepository.save(withdrawRequest);
@@ -98,26 +99,17 @@ public class WithdrawService {
                 .orElseThrow(WalletNotFoundException::new);
     }
 
+    private WithdrawRequest findWithdrawRequest(UUID withdrawRequestId) {
+        return withdrawRequestRepository.findById(withdrawRequestId)
+                .orElseThrow(WithdrawRequestNotFoundException::new);
+    }
+
     private WithdrawRequest findWithdrawRequestForUpdate(UUID withdrawRequestId) {
         return withdrawRequestRepository.findByIdForUpdate(withdrawRequestId)
                 .orElseThrow(WithdrawRequestNotFoundException::new);
     }
 
-    private ProtectedBankAccount protectBankAccount(BankAccount bankAccount) {
-        return new ProtectedBankAccount(withdrawAccountProtectionPort.encrypt(bankAccount.number()),
-                                        withdrawAccountProtectionPort.encrypt(bankAccount.holder()),
-                                        bankAccount.maskNumber());
-    }
-
-    private WithdrawResult toWithdrawResult(WithdrawRequest withdrawRequest, Wallet wallet) {
-        return new WithdrawResult(withdrawRequest.getId(),
-                                  withdrawRequest.getAmount().amount(),
-                                  withdrawRequest.getFee().amount(),
-                                  withdrawRequest.getActualAmount().amount(),
-                                  withdrawRequest.getMaskedBankAccount(),
-                                  withdrawRequest.getStatus(),
-                                  wallet.getBalance().amount(),
-                                  withdrawRequest.getRequestedAt(),
-                                  withdrawRequest.getProcessedAt());
+    private ProtectedBankAccount encryptAccount(BankAccount bankAccount) {
+        return withdrawAccountProtectionPort.protect(bankAccount);
     }
 }

@@ -3,13 +3,13 @@ package com.goods.payment.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.application.dto.WithdrawCommand;
-import com.goods.payment.application.dto.WithdrawListItemResult;
+import com.goods.payment.application.dto.WithdrawRequestResult;
 import com.goods.payment.application.dto.WithdrawResult;
 import com.goods.payment.application.port.WithdrawAccountProtectionPort;
 import com.goods.payment.common.exception.ErrorCode;
@@ -22,6 +22,7 @@ import com.goods.payment.domain.entity.WithdrawRequest;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
+import com.goods.payment.domain.model.BankAccount;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.ProtectedBankAccount;
 import com.goods.payment.domain.repository.WalletRepository;
@@ -44,6 +45,8 @@ class WithdrawServiceTest {
 
     private static final LocalDateTime REQUESTED_AT = LocalDateTime.of(2026, 12, 1, 10, 0);
     private static final LocalDateTime HANDLED_AT = REQUESTED_AT.plusDays(1);
+    private static final ProtectedBankAccount PROTECTED_ACCOUNT =
+            new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123-****-6789");
 
     @Mock
     private WalletRepository walletRepository;
@@ -74,14 +77,10 @@ class WithdrawServiceTest {
         wallet = WalletFixture.withBalance(UUID.randomUUID(), memberId, walletBalance, REQUESTED_AT);
         WithdrawRequest withdrawRequest = WithdrawRequest.create(UUID.randomUUID(),
                                                                  memberId,
-                                                                 wallet.getId(),
                                                                  new Money(withdrawAmount),
-                                                                 new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
+                                                                 PROTECTED_ACCOUNT,
                                                                  REQUESTED_AT);
-        wallet.withdraw(UUID.randomUUID(),
-                        withdrawRequest.getAmount(),
-                        withdrawRequest.getId(),
-                        REQUESTED_AT);
+        wallet.withdraw(UUID.randomUUID(), withdrawRequest, REQUESTED_AT);
         return withdrawRequest;
     }
 
@@ -92,17 +91,16 @@ class WithdrawServiceTest {
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(REQUESTED_AT);
         given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
-        given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
+        given(withdrawAccountProtectionPort.protect(any())).willReturn(PROTECTED_ACCOUNT);
 
         // when
-        WithdrawResult result = withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, "123-456-789", " 홍길동 "));
+        WithdrawResult result = withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, BankCode.KB, "123-456-789", " 홍길동 "));
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.PROCESSING);
-        assertThat(result.maskedBankAccount()).isEqualTo("123-****-6789");
+        assertThat(result.maskedBankAccount()).isEqualTo(PROTECTED_ACCOUNT.maskedBankAccount());
         assertThat(result.walletBalance()).isEqualTo(10_000L);
-        verify(withdrawAccountProtectionPort).encrypt("123456789");
-        verify(withdrawAccountProtectionPort).encrypt("홍길동");
+        verify(withdrawAccountProtectionPort).protect(new BankAccount(BankCode.KB, "123456789", "홍길동"));
         ArgumentCaptor<WalletTransaction> savedTransaction = ArgumentCaptor.forClass(WalletTransaction.class);
         verify(walletTransactionRepository).save(savedTransaction.capture());
         assertThat(savedTransaction.getValue().getReferenceType()).isEqualTo(WalletTransactionReferenceType.WITHDRAW_REQUEST);
@@ -116,10 +114,10 @@ class WithdrawServiceTest {
         given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
         given(timeProvider.now()).willReturn(REQUESTED_AT);
         given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
-        given(withdrawAccountProtectionPort.encrypt(anyString())).willReturn("encrypted");
+        given(withdrawAccountProtectionPort.protect(any())).willReturn(PROTECTED_ACCOUNT);
 
         // when & then
-        assertThatThrownBy(() -> withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, "123456789", "홍길동")))
+        assertThatThrownBy(() -> withdrawService.withdraw(memberId, new WithdrawCommand(10_000L, BankCode.KB, "123456789", "홍길동")))
                 .isInstanceOf(InsufficientWalletBalanceException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.INSUFFICIENT_WALLET_BALANCE);
@@ -136,7 +134,7 @@ class WithdrawServiceTest {
         given(timeProvider.now()).willReturn(HANDLED_AT);
 
         // when
-        WithdrawListItemResult result = withdrawService.completeWithdrawal(withdrawRequest.getId());
+        WithdrawRequestResult result = withdrawService.completeWithdrawal(withdrawRequest.getId());
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.COMPLETED);
@@ -155,10 +153,11 @@ class WithdrawServiceTest {
         given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
 
         // when
-        WithdrawListItemResult result = withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치");
+        WithdrawRequestResult result = withdrawService.failWithdrawal(withdrawRequest.getId(), "예금주 불일치");
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.FAILED);
+        assertThat(result.failureReason()).isEqualTo("예금주 불일치");
         assertThat(wallet.getBalance()).isEqualTo(new Money(20_000L));
         ArgumentCaptor<WalletTransaction> savedTransaction = ArgumentCaptor.forClass(WalletTransaction.class);
         verify(walletTransactionRepository).save(savedTransaction.capture());

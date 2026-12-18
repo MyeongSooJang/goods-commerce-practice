@@ -1,16 +1,20 @@
 package com.goods.payment.domain.model;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.common.exception.InvalidWithdrawAccountException;
 
 /**
  * 출금받을 계좌다. 계좌번호에서 하이픈과 공백을 빼고, 예금주 앞뒤 공백을 지운 값으로 만들어진다.
  */
-public record BankAccount(String number, String holder) {
+public record BankAccount(BankCode bankCode, String number, String holder) {
 
     private static final String NUMBER_PATTERN = "\\d{6,20}";
     private static final int SHORT_NUMBER_MAX_LENGTH = 8;
 
     public BankAccount {
+        if (bankCode == null) {
+            throw new InvalidWithdrawAccountException("은행은 필수입니다.");
+        }
         if (number == null || number.isBlank()) {
             throw new InvalidWithdrawAccountException("출금 계좌번호는 필수입니다.");
         }

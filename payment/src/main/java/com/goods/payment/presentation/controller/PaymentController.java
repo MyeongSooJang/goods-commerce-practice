@@ -45,7 +45,7 @@ import com.goods.payment.presentation.dto.response.PaymentRefundResponse;
 import com.goods.payment.presentation.dto.response.PendingSellerIncomeItemResponse;
 import com.goods.payment.presentation.dto.response.WalletSummaryResponse;
 import com.goods.payment.presentation.dto.response.WalletTransactionItemResponse;
-import com.goods.payment.presentation.dto.response.WithdrawListItemResponse;
+import com.goods.payment.presentation.dto.response.WithdrawRequestResponse;
 import com.goods.payment.presentation.dto.response.WithdrawResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -208,16 +208,16 @@ public class PaymentController {
 
     @GetMapping("/withdrawals")
     @Operation(summary = "예치금 출금 내역 조회")
-    public ResponseEntity<ApiResponse<PagedResponse<WithdrawListItemResponse>>> findAllWithdrawRequests(
+    public ResponseEntity<ApiResponse<PagedResponse<WithdrawRequestResponse>>> findAllWithdrawRequests(
             @CurrentMember AuthenticatedMember authenticatedMember,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
         var result = paymentSearchService.findAllWithdrawRequests(authenticatedMember.memberId(), page, size);
-        List<WithdrawListItemResponse> items = result.items().stream()
-                                                     .map(WithdrawListItemResponse::from)
+        List<WithdrawRequestResponse> items = result.items().stream()
+                                                     .map(WithdrawRequestResponse::from)
                                                      .toList();
-        PagedResponse<WithdrawListItemResponse> response = new PagedResponse<>(
+        PagedResponse<WithdrawRequestResponse> response = new PagedResponse<>(
                 items,
                 result.page(),
                 result.size(),

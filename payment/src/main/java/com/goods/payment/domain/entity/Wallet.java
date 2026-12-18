@@ -138,33 +138,31 @@ public class Wallet extends AssignedIdEntity {
     }
 
     public WalletTransaction withdraw(UUID transactionId,
-                                      Money amount,
-                                      UUID withdrawRequestId,
+                                      WithdrawRequest withdrawRequest,
                                       LocalDateTime withdrawnAt)
     {
-        decreaseBalance(amount, withdrawnAt);
+        validateRequester(withdrawRequest);
+        decreaseBalance(withdrawRequest.getAmount(), withdrawnAt);
         return WalletTransaction.withdraw(transactionId,
                                           id,
-                                          amount,
+                                          withdrawRequest.getAmount(),
                                           balance,
-                                          withdrawRequestId,
+                                          withdrawRequest.getId(),
                                           withdrawnAt);
     }
 
-    /**
-     * 송금에 실패한 출금액을 지갑으로 되돌린다.
-     */
     public WalletTransaction refundWithdrawal(UUID transactionId,
-                                              Money amount,
-                                              UUID withdrawRequestId,
+                                              WithdrawRequest withdrawRequest,
                                               LocalDateTime refundedAt)
     {
-        increaseBalance(amount, refundedAt);
+        withdrawRequest.validateRefundable();
+        validateRequester(withdrawRequest);
+        increaseBalance(withdrawRequest.getAmount(), refundedAt);
         return WalletTransaction.refundWithdrawal(transactionId,
                                                   id,
-                                                  amount,
+                                                  withdrawRequest.getAmount(),
                                                   balance,
-                                                  withdrawRequestId,
+                                                  withdrawRequest.getId(),
                                                   refundedAt);
     }
 
@@ -172,12 +170,14 @@ public class Wallet extends AssignedIdEntity {
         return balance.plus(pendingRefund).isEnough(amount);
     }
 
-    public boolean isOwnedBy(UUID memberId) {
+    public boolean isOwner(UUID memberId) {
         return this.memberId.equals(memberId);
     }
 
-    public boolean hasId(UUID walletId) {
-        return id.equals(walletId);
+    private void validateRequester(WithdrawRequest withdrawRequest) {
+        if (!isOwner(withdrawRequest.getMemberId())) {
+            throw new IllegalArgumentException("출금 요청자의 지갑이 아닙니다.");
+        }
     }
 
     private void increaseBalance(Money amount, LocalDateTime occurredAt) {

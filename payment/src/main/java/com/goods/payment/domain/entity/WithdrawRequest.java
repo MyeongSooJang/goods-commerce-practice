@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.ProtectedBankAccount;
@@ -32,9 +33,6 @@ public class WithdrawRequest extends AssignedIdEntity {
     @Column(name = "member_id", nullable = false, updatable = false)
     private UUID memberId;
 
-    @Column(name = "wallet_id", nullable = false, updatable = false)
-    private UUID walletId;
-
     @Convert(converter = MoneyConverter.class)
     @Column(name = "amount", nullable = false)
     private Money amount;
@@ -46,6 +44,10 @@ public class WithdrawRequest extends AssignedIdEntity {
     @Convert(converter = MoneyConverter.class)
     @Column(name = "actual_amount", nullable = false)
     private Money actualAmount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "bank_code", updatable = false)
+    private BankCode bankCode;
 
     @Column(name = "encrypted_bank_account", nullable = false)
     private String encryptedBankAccount;
@@ -69,35 +71,27 @@ public class WithdrawRequest extends AssignedIdEntity {
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
-
     private WithdrawRequest(
             UUID id,
             UUID memberId,
-            UUID walletId,
             Money amount,
             Money fee,
             Money actualAmount,
+            BankCode bankCode,
             String encryptedBankAccount,
             String encryptedAccountHolder,
             String maskedBankAccount,
             WithdrawStatus status,
             String failureReason,
             LocalDateTime requestedAt,
-            LocalDateTime processedAt,
-            LocalDateTime createdAt,
-            LocalDateTime updatedAt
+            LocalDateTime processedAt
     ) {
         this.id = Objects.requireNonNull(id);
         this.memberId = Objects.requireNonNull(memberId);
-        this.walletId = Objects.requireNonNull(walletId);
         this.amount = Objects.requireNonNull(amount);
         this.fee = Objects.requireNonNull(fee);
         this.actualAmount = Objects.requireNonNull(actualAmount);
+        this.bankCode = Objects.requireNonNull(bankCode);
         this.encryptedBankAccount = Objects.requireNonNull(encryptedBankAccount);
         this.encryptedAccountHolder = Objects.requireNonNull(encryptedAccountHolder);
         this.maskedBankAccount = Objects.requireNonNull(maskedBankAccount);
@@ -105,13 +99,10 @@ public class WithdrawRequest extends AssignedIdEntity {
         this.failureReason = failureReason;
         this.requestedAt = Objects.requireNonNull(requestedAt);
         this.processedAt = processedAt;
-        this.createdAt = Objects.requireNonNull(createdAt);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
     public static WithdrawRequest create(UUID id,
                                          UUID memberId,
-                                         UUID walletId,
                                          Money amount,
                                          ProtectedBankAccount bankAccount,
                                          LocalDateTime requestedAt)
@@ -121,58 +112,45 @@ public class WithdrawRequest extends AssignedIdEntity {
         Money actualAmount = amount.minus(fee);
         return new WithdrawRequest(id,
                                    memberId,
-                                   walletId,
                                    amount,
                                    fee,
                                    actualAmount,
+                                   bankAccount.bankCode(),
                                    bankAccount.encryptedBankAccount(),
                                    bankAccount.encryptedAccountHolder(),
                                    bankAccount.maskedBankAccount(),
                                    WithdrawStatus.PROCESSING,
                                    null,
                                    requestedAt,
-                                   null,
-                                   requestedAt,
-                                   requestedAt);
-    }
-
-    public WalletTransaction withdrawFrom(Wallet wallet,
-                                          UUID transactionId,
-                                          LocalDateTime withdrawnAt)
-    {
-        validateWallet(wallet);
-        return wallet.withdraw(transactionId, amount, id, withdrawnAt);
-    }
-
-    public WalletTransaction refundTo(Wallet wallet,
-                                      UUID transactionId,
-                                      LocalDateTime refundedAt)
-    {
-        validateStatus(WithdrawStatus.FAILED);
-        validateWallet(wallet);
-        return wallet.refundWithdrawal(transactionId, amount, id, refundedAt);
+                                   null);
     }
 
     public void complete(LocalDateTime processedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
+        Objects.requireNonNull(processedAt);
         this.status = WithdrawStatus.COMPLETED;
-        this.processedAt = Objects.requireNonNull(processedAt);
-        this.updatedAt = processedAt;
+        this.processedAt = processedAt;
     }
 
     public void fail(String failureReason, LocalDateTime failedAt) {
         validateStatus(WithdrawStatus.PROCESSING);
         validateFailureReason(failureReason);
+        Objects.requireNonNull(failedAt);
         this.status = WithdrawStatus.FAILED;
         this.failureReason = failureReason;
-        this.processedAt = Objects.requireNonNull(failedAt);
-        this.updatedAt = failedAt;
+        this.processedAt = failedAt;
     }
 
-    private void validateWallet(Wallet wallet) {
-        if (!wallet.hasId(walletId)) {
-            throw new IllegalArgumentException("출금 요청의 지갑이 아닙니다.");
-        }
+    public ProtectedBankAccount findProtectedTransferAccount() {
+        validateStatus(WithdrawStatus.PROCESSING);
+        return new ProtectedBankAccount(bankCode,
+                                        encryptedBankAccount,
+                                        encryptedAccountHolder,
+                                        maskedBankAccount);
+    }
+
+    public void validateRefundable() {
+        validateStatus(WithdrawStatus.FAILED);
     }
 
     private void validateFailureReason(String failureReason) {

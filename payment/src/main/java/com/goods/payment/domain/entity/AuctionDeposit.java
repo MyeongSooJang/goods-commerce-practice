@@ -107,7 +107,7 @@ public class AuctionDeposit extends AssignedIdEntity {
                                       LocalDateTime refundedAt)
     {
         validateHeld();
-        if (!wallet.isOwnedBy(bidderId)) {
+        if (!wallet.isOwner(bidderId)) {
             throw new IllegalArgumentException("예치금을 건 입찰자의 지갑이 아닙니다.");
         }
         WalletTransaction refundTransaction = wallet.returnAuctionDeposit(refundTransactionId,

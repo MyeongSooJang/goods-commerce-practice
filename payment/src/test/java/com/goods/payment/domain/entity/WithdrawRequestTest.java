@@ -3,6 +3,7 @@ package com.goods.payment.domain.entity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.goods.payment.domain.enumtype.BankCode;
 import com.goods.payment.common.exception.ErrorCode;
 import com.goods.payment.common.exception.WithdrawAmountBelowMinimumException;
 import com.goods.payment.domain.enumtype.WithdrawStatus;
@@ -20,9 +21,8 @@ class WithdrawRequestTest {
     private WithdrawRequest processingWithdraw(long amount) {
         return WithdrawRequest.create(UUID.randomUUID(),
                                       UUID.randomUUID(),
-                                      UUID.randomUUID(),
                                       new Money(amount),
-                                      new ProtectedBankAccount("encrypted-account", "encrypted-holder", "123***789"),
+                                      new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"),
                                       requestedAt);
     }
 
@@ -119,5 +119,22 @@ class WithdrawRequestTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("출금 실패 사유는 필수입니다.");
         assertThat(withdrawRequest.getStatus()).isEqualTo(WithdrawStatus.PROCESSING);
+    }
+
+    @Test
+    void 처리가_끝난_출금은_송금_계좌를_조회할_수_없다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+        withdrawRequest.complete(processedAt);
+
+        assertThatThrownBy(withdrawRequest::findProtectedTransferAccount)
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 처리_중인_출금은_요청할_때의_계좌를_송금_계좌로_내준다() {
+        WithdrawRequest withdrawRequest = processingWithdraw();
+
+        assertThat(withdrawRequest.findProtectedTransferAccount())
+                .isEqualTo(new ProtectedBankAccount(BankCode.KB, "encrypted-account", "encrypted-holder", "123***789"));
     }
 }
