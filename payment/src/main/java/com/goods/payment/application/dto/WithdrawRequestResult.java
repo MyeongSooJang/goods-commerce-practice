@@ -12,6 +12,7 @@ public record WithdrawRequestResult(
         long actualAmount,
         String maskedBankAccount,
         WithdrawStatus status,
+        String failureReason,
         LocalDateTime requestedAt,
         LocalDateTime processedAt
 ) {
@@ -23,6 +24,7 @@ public record WithdrawRequestResult(
              withdrawRequest.getActualAmount().amount(),
              withdrawRequest.getMaskedBankAccount(),
              withdrawRequest.getStatus(),
+             withdrawRequest.getFailureReason(),
              withdrawRequest.getRequestedAt(),
              withdrawRequest.getProcessedAt());
     }

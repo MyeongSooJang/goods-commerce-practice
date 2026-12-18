@@ -157,6 +157,7 @@ class WithdrawServiceTest {
 
         // then
         assertThat(result.status()).isEqualTo(WithdrawStatus.FAILED);
+        assertThat(result.failureReason()).isEqualTo("예금주 불일치");
         assertThat(wallet.getBalance()).isEqualTo(new Money(20_000L));
         ArgumentCaptor<WalletTransaction> savedTransaction = ArgumentCaptor.forClass(WalletTransaction.class);
         verify(walletTransactionRepository).save(savedTransaction.capture());
