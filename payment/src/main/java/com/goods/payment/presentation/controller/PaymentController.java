@@ -19,7 +19,7 @@ import com.goods.payment.application.service.CardPaymentConfirmService;
 import com.goods.payment.application.service.ConfirmChargeFailureService;
 import com.goods.payment.application.service.ConfirmChargeService;
 import com.goods.payment.application.service.CreateChargeService;
-import com.goods.payment.application.service.OrderPaymentApiService;
+import com.goods.payment.application.service.OrderPaymentService;
 import com.goods.payment.application.service.PaymentRefundService;
 import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.application.service.WithdrawService;
@@ -75,7 +75,7 @@ public class PaymentController {
     private final ConfirmChargeFailureService confirmChargeFailureService;
     private final PaymentRefundService paymentRefundService;
     private final PaymentSearchService paymentSearchService;
-    private final OrderPaymentApiService orderPaymentApiService;
+    private final OrderPaymentService orderPaymentService;
     private final WithdrawService withdrawService;
 
     public PaymentController(
@@ -86,7 +86,7 @@ public class PaymentController {
             ConfirmChargeFailureService confirmChargeFailureService,
             PaymentRefundService paymentRefundService,
             PaymentSearchService paymentSearchService,
-            OrderPaymentApiService orderPaymentApiService,
+            OrderPaymentService orderPaymentService,
             WithdrawService withdrawService
     ) {
         this.auctionDepositService = auctionDepositService;
@@ -96,7 +96,7 @@ public class PaymentController {
         this.confirmChargeFailureService = confirmChargeFailureService;
         this.paymentRefundService = paymentRefundService;
         this.paymentSearchService = paymentSearchService;
-        this.orderPaymentApiService = orderPaymentApiService;
+        this.orderPaymentService = orderPaymentService;
         this.withdrawService = withdrawService;
     }
 
@@ -374,7 +374,7 @@ public class PaymentController {
     public ResponseEntity<ApiResponse<OrderPaymentApiResult>> payOrder(
             @Valid @RequestBody OrderPaymentApiCommand request
     ) {
-        return ResponseEntity.ok(ApiResponse.success(orderPaymentApiService.payOrder(request)));
+        return ResponseEntity.ok(ApiResponse.success(orderPaymentService.payOrder(request)));
     }
 
     @PostMapping("/withdrawals")

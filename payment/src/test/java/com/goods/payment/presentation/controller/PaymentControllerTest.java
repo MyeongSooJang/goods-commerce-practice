@@ -7,7 +7,7 @@ import com.goods.payment.application.dto.ChargeCreateResult;
 import com.goods.payment.application.dto.WalletSummaryResult;
 import com.goods.payment.application.service.ConfirmChargeService;
 import com.goods.payment.application.service.CreateChargeService;
-import com.goods.payment.application.service.OrderPaymentApiService;
+import com.goods.payment.application.service.OrderPaymentService;
 import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.presentation.dto.request.ChargeCreateRequest;
@@ -46,7 +46,7 @@ class PaymentControllerTest {
     private PaymentSearchService paymentSearchService;
 
     @Mock
-    private OrderPaymentApiService orderPaymentApiService;
+    private OrderPaymentService orderPaymentService;
 
     @InjectMocks
     private PaymentController paymentController;
@@ -127,7 +127,7 @@ class PaymentControllerTest {
                         BigDecimal.valueOf(12000L)
                 ))
         );
-        given(orderPaymentApiService.payOrder(request)).willReturn(new OrderPaymentApiResult(
+        given(orderPaymentService.payOrder(request)).willReturn(new OrderPaymentApiResult(
                 orderId,
                 buyerId,
                 BigDecimal.valueOf(12000L),

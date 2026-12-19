@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.CardPaymentConfirmResult;
-import com.goods.payment.application.dto.OrderPaymentValidationCommand;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.entity.CardTransaction;
@@ -23,6 +22,7 @@ import com.goods.payment.domain.repository.PgPaymentRecordRepository;
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
+import com.goods.payment.domain.service.OrderPaymentValidationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
@@ -49,7 +49,7 @@ public class CardPaymentConfirmService {
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
     private final PgPaymentRecordRepository pgPaymentRecordRepository;
     private final TossPaymentGateway tossPaymentGateway;
-    private final OrderPaymentValidationService orderPaymentValidationService;
+    private final OrderPaymentValidationGateway orderPaymentValidationGateway;
     private final CardConfirmResultEventPublisher cardConfirmResultEventPublisher;
     private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
@@ -245,8 +245,8 @@ public class CardPaymentConfirmService {
     }
 
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
-        OrderPaymentValidationData validationData = orderPaymentValidationService.validateOrderPayment(
-                new OrderPaymentValidationCommand(command.orderId(), command.buyerId(), BigDecimal.valueOf(command.amount())));
+        OrderPaymentValidationData validationData = orderPaymentValidationGateway.validate(
+                command.orderId(), command.buyerId(), BigDecimal.valueOf(command.amount()));
         validationData.validatePayableAmount(command.amount());
         return validationData;
     }

@@ -1,63 +1,82 @@
 package com.goods.payment.application.service;
 
-import java.math.BigDecimal;
+import com.goods.payment.application.dto.OrderPaymentApiCommand;
+import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.application.dto.OrderPaymentCommand;
+import com.goods.payment.application.dto.OrderPaymentFailureCode;
 import com.goods.payment.application.dto.OrderPaymentResult;
+import com.goods.payment.application.port.PaymentEventPort;
+import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.model.OrderPaymentLines;
-import com.goods.payment.domain.enumtype.OrderPaymentMethod;
+import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentAllocationRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
-import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-@Transactional
-/**
- * 주문 결제 유스케이스를 담당한다.
- * 구매자 wallet 차감과 orderItem 단위 escrow 생성을 하나의 흐름으로 처리하고, 중복 주문 결제 요청은 기존 결과를 재사용한다.
- */
 @RequiredArgsConstructor
 public class OrderPaymentService {
+
+    private static final String SUCCESS_STATUS = "SUCCESS";
+    private static final String FAILED_STATUS = "FAILED";
 
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final EscrowRepository escrowRepository;
     private final OrderPaymentRepository orderPaymentRepository;
     private final OrderPaymentAllocationRepository orderPaymentAllocationRepository;
+    private final PaymentEventPort paymentEventPort;
     private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
+    private final TransactionTemplate transactionTemplate;
 
-    /**
-     * 주문 결제 요청을 검증한 뒤 구매자 wallet을 한 번 차감하고 orderItem 단위 escrow를 생성한다.
-     * 이미 같은 orderId의 escrow가 있으면 추가 차감 없이 기존 결과를 반환해 멱등하게 처리한다.
-     */
-    public OrderPaymentResult payOrder(OrderPaymentCommand command) {
-        validateCommand(command);
+    public OrderPaymentApiResult payOrder(OrderPaymentApiCommand request) {
+        validateRequest(request);
+        try {
+            OrderPaymentCommand command = new OrderPaymentCommand(
+                    request.orderId(),
+                    request.buyerId(),
+                    request.totalPrice(),
+                    request.createPaymentLines());
+            transactionTemplate.execute(status -> holdPayment(command));
+            return succeed(request);
+        } catch (WalletNotFoundException e) {
+            return fail(request, OrderPaymentFailureCode.WALLET_NOT_FOUND);
+        } catch (InsufficientWalletBalanceException e) {
+            return fail(request, OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
+        } catch (IllegalArgumentException e) {
+            return fail(request, OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
+        } catch (InvalidOrderPaymentRequestException e) {
+            return fail(request, OrderPaymentFailureCode.INVALID_REQUEST);
+        } catch (RuntimeException e) {
+            return fail(request, OrderPaymentFailureCode.INTERNAL_ERROR);
+        }
+    }
 
-        // 다중 seller 주문에서는 orderId 아래 escrow가 여러 건 존재할 수 있다.
-        // 주문번호기준 escrow가 이미 존재한다면 같은 주문에 대한 중복 요청이므로 기존 결과를 재구성해서 반환한다.
+    OrderPaymentResult holdPayment(OrderPaymentCommand command) {
         if (escrowRepository.existsByOrderId(command.orderId())) {
-            return existingResult(command, new OrderEscrows(escrowRepository.findAllByOrderId(command.orderId())));
+            return findExistingResult(command, new OrderEscrows(escrowRepository.findAllByOrderId(command.orderId())));
         }
 
-        // 구매자 지갑 조회
         Wallet buyerWallet = walletRepository.findByMemberId(command.buyerMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 
@@ -67,39 +86,27 @@ public class OrderPaymentService {
                 idGenerator.generateUuid(),
                 orderAmount,
                 command.orderId(),
-                now
-        );
-
-        // buyer 결제는 한 번만 수행하고, orderItem 단위 정산 원천을 escrow로 저장한다.
+                now);
         OrderEscrows heldEscrows = OrderEscrows.hold(
                 command.orderId(),
                 command.paymentLines(),
                 idGenerator,
-                now
-        );
+                now);
 
         walletRepository.save(buyerWallet);
         walletTransactionRepository.save(purchaseTransaction);
         escrowRepository.saveAll(heldEscrows.findEscrows());
-        saveOrderPaymentRecords(
-                command,
-                purchaseTransaction.getId(),
-                now
-        );
+        saveOrderPaymentRecords(command, purchaseTransaction.getId(), now);
 
         return new OrderPaymentResult(
                 command.orderId(),
                 buyerWallet.getId(),
                 heldEscrows.findEscrowIds(),
                 command.orderAmount(),
-                BigDecimal.valueOf(buyerWallet.getBalance().amount())
-        );
+                BigDecimal.valueOf(buyerWallet.getBalance().amount()));
     }
 
-    /**
-     * 같은 주문이 이미 처리된 경우 기존 escrow 목록을 기반으로 응답을 재구성한다.
-     */
-    private OrderPaymentResult existingResult(OrderPaymentCommand command, OrderEscrows existingEscrows) {
+    private OrderPaymentResult findExistingResult(OrderPaymentCommand command, OrderEscrows existingEscrows) {
         Wallet buyerWallet = walletRepository.findByMemberId(command.buyerMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 
@@ -108,45 +115,63 @@ public class OrderPaymentService {
                 buyerWallet.getId(),
                 existingEscrows.findEscrowIds(),
                 command.orderAmount(),
-                BigDecimal.valueOf(buyerWallet.getBalance().amount())
-        );
+                BigDecimal.valueOf(buyerWallet.getBalance().amount()));
     }
 
-    /**
-     * 주문 결제 계약의 필수 입력과 orderItem별 금액 합계를 검증한다.
-     */
-    private void validateCommand(OrderPaymentCommand command) {
-        if (command.orderId() == null) {
+    private OrderPaymentApiResult succeed(OrderPaymentApiCommand request) {
+        paymentEventPort.announceOrderPaymentSucceeded(request.orderId(), request.buyerId(), request.totalPrice());
+        return new OrderPaymentApiResult(
+                request.orderId(),
+                request.buyerId(),
+                request.totalPrice(),
+                SUCCESS_STATUS,
+                null);
+    }
+
+    private OrderPaymentApiResult fail(OrderPaymentApiCommand request, OrderPaymentFailureCode reason) {
+        paymentEventPort.announceOrderPaymentFailed(
+                request.orderId(),
+                request.buyerId(),
+                request.totalPrice(),
+                reason);
+        return new OrderPaymentApiResult(
+                request.orderId(),
+                request.buyerId(),
+                request.totalPrice(),
+                FAILED_STATUS,
+                reason.name());
+    }
+
+    private void validateRequest(OrderPaymentApiCommand request) {
+        if (request == null) {
+            throw new InvalidOrderPaymentRequestException("주문 결제 API 요청은 필수입니다.");
+        }
+        if (request.orderId() == null) {
             throw new InvalidOrderPaymentRequestException("주문 ID는 필수입니다.");
         }
-        if (command.buyerMemberId() == null) {
-            throw new InvalidOrderPaymentRequestException("구매자 회원 ID는 필수입니다.");
+        if (request.buyerId() == null) {
+            throw new InvalidOrderPaymentRequestException("구매자 ID는 필수입니다.");
         }
-        new OrderPaymentLines(command.paymentLines()).validatePayableAmount(command.orderAmount());
+        new OrderPaymentLines(request.createPaymentLines()).validatePayableAmount(request.totalPrice());
     }
 
-    private void saveOrderPaymentRecords(
-            OrderPaymentCommand command,
-            java.util.UUID walletTransactionId,
-            LocalDateTime paidAt
-    ) {
+    private void saveOrderPaymentRecords(OrderPaymentCommand command, UUID walletTransactionId, LocalDateTime paidAt) {
+        Money paidAmount = new Money(command.orderAmount().longValueExact());
         OrderPayment orderPayment = OrderPayment.createSucceeded(
                 idGenerator.generateUuid(),
                 command.orderId(),
                 command.buyerMemberId(),
-                new Money(command.orderAmount().longValueExact()),
+                paidAmount,
                 OrderPaymentMethod.WALLET,
-                paidAt
-        );
+                paidAt);
         OrderPayment savedOrderPayment = orderPaymentRepository.save(orderPayment);
 
         OrderPaymentAllocation walletAllocation = OrderPaymentAllocation.walletAllocation(
                 idGenerator.generateUuid(),
                 savedOrderPayment.getId(),
-                new Money(command.orderAmount().longValueExact()),
+                paidAmount,
                 walletTransactionId,
-                paidAt
-        );
-        orderPaymentAllocationRepository.saveAll(java.util.List.of(walletAllocation));
+                paidAt);
+        orderPaymentAllocationRepository.saveAll(List.of(walletAllocation));
     }
 }

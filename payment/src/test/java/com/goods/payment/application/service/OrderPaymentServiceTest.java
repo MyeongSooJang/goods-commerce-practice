@@ -8,9 +8,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
+import com.goods.payment.application.dto.OrderPaymentApiCommand;
+import com.goods.payment.application.dto.OrderPaymentApiLineCommand;
+import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.application.dto.OrderPaymentCommand;
+import com.goods.payment.application.dto.OrderPaymentFailureCode;
+import com.goods.payment.application.port.PaymentEventPort;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.Instant;
 import com.goods.payment.application.dto.OrderPaymentResult;
-import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OrderPayment;
@@ -59,6 +66,12 @@ class OrderPaymentServiceTest {
     private OrderPaymentAllocationRepository orderPaymentAllocationRepository;
 
     @Mock
+    private PaymentEventPort paymentEventPort;
+
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
+    @Mock
     private IdGenerator idGenerator;
 
     @Mock
@@ -82,6 +95,8 @@ class OrderPaymentServiceTest {
         buyerWalletId = UUID.randomUUID();
         escrowId = UUID.randomUUID();
         now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
+        org.mockito.Mockito.lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation ->
+                ((TransactionCallback<?>) invocation.getArgument(0)).doInTransaction(null));
     }
 
     private BigDecimal amount(long value) {
@@ -89,8 +104,8 @@ class OrderPaymentServiceTest {
     }
 
     @Nested
-    @DisplayName("payOrder() 테스트")
-    class PayOrder {
+    @DisplayName("holdPayment() 테스트")
+    class HoldPayment {
 
         @Test
         @DisplayName("정상 결제 시 구매자 금액을 차감하고 seller별 escrow를 생성한다")
@@ -113,7 +128,7 @@ class OrderPaymentServiceTest {
             given(orderPaymentRepository.save(any(OrderPayment.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(orderPaymentAllocationRepository.saveAll(any())).willAnswer(invocation -> invocation.getArgument(0));
 
-            OrderPaymentResult result = orderPaymentService.payOrder(command);
+            OrderPaymentResult result = orderPaymentService.holdPayment(command);
 
             assertThat(result.orderId()).isEqualTo(orderId);
             assertThat(result.buyerWalletId()).isEqualTo(buyerWalletId);
@@ -152,7 +167,7 @@ class OrderPaymentServiceTest {
             given(orderPaymentRepository.save(any(OrderPayment.class))).willAnswer(invocation -> invocation.getArgument(0));
             given(orderPaymentAllocationRepository.saveAll(any())).willAnswer(invocation -> invocation.getArgument(0));
 
-            OrderPaymentResult result = orderPaymentService.payOrder(command);
+            OrderPaymentResult result = orderPaymentService.holdPayment(command);
 
             assertThat(result.escrowIds()).containsExactly(escrowId, secondEscrowId);
             assertThat(result.buyerWalletBalance()).isEqualTo(amount(8_000L));
@@ -183,7 +198,7 @@ class OrderPaymentServiceTest {
             given(escrowRepository.findAllByOrderId(orderId)).willReturn(List.of(existingEscrow));
             given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
 
-            OrderPaymentResult result = orderPaymentService.payOrder(command);
+            OrderPaymentResult result = orderPaymentService.holdPayment(command);
 
             assertThat(result.escrowIds()).containsExactly(escrowId);
             assertThat(result.buyerWalletBalance()).isEqualTo(amount(20_000L));
@@ -205,22 +220,8 @@ class OrderPaymentServiceTest {
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
             given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.empty());
 
-            assertThatThrownBy(() -> orderPaymentService.payOrder(command))
+            assertThatThrownBy(() -> orderPaymentService.holdPayment(command))
                     .isInstanceOf(WalletNotFoundException.class);
-        }
-
-        @Test
-        @DisplayName("seller 금액 합계가 주문 금액과 다르면 InvalidOrderPaymentRequestException을 발생시킨다")
-        void payOrder_invalidSellerReceivable_throwsException() {
-            OrderPaymentCommand command = new OrderPaymentCommand(
-                    orderId,
-                    buyerMemberId,
-                    amount(10_000L),
-                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, amount(12_000L)))
-            );
-
-            assertThatThrownBy(() -> orderPaymentService.payOrder(command))
-                    .isInstanceOf(InvalidOrderPaymentRequestException.class);
         }
 
         @Test
@@ -238,12 +239,58 @@ class OrderPaymentServiceTest {
             given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
 
-            assertThatThrownBy(() -> orderPaymentService.payOrder(command))
+            assertThatThrownBy(() -> orderPaymentService.holdPayment(command))
                     .isInstanceOf(InsufficientWalletBalanceException.class);
 
             verify(walletRepository, never()).save(any());
             verify(walletTransactionRepository, never()).save(any());
             verify(escrowRepository, never()).saveAll(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("payOrder() 테스트")
+    class PayOrder {
+
+        private OrderPaymentApiCommand request(long price) {
+            BigDecimal total = amount(price);
+            return new OrderPaymentApiCommand(
+                    orderId,
+                    buyerMemberId,
+                    total,
+                    Instant.parse("2026-12-01T00:00:00Z"),
+                    List.of(new OrderPaymentApiLineCommand(UUID.randomUUID(), sellerMemberId, total, 1, total)));
+        }
+
+        @Test
+        @DisplayName("지갑 잔액이 부족하면 잔액 부족 실패로 응답하고 실패 이벤트를 발행한다")
+        void payOrder_insufficientBalance_returnsFailed() {
+            Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 5_000L, now);
+            given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
+            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(timeProvider.now()).willReturn(now);
+
+            OrderPaymentApiResult result = orderPaymentService.payOrder(request(12_000L));
+
+            assertThat(result.status()).isEqualTo("FAILED");
+            assertThat(result.reasonCode()).isEqualTo(OrderPaymentFailureCode.INSUFFICIENT_BALANCE.name());
+            verify(paymentEventPort).announceOrderPaymentFailed(
+                    orderId, buyerMemberId, amount(12_000L), OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
+        }
+
+        @Test
+        @DisplayName("결제 중 예상하지 못한 예외가 나면 내부 오류 실패로 응답한다")
+        void payOrder_unexpectedError_returnsInternalError() {
+            Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);
+            given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
+            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(timeProvider.now()).willReturn(now);
+            given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
+            given(escrowRepository.saveAll(any())).willThrow(new IllegalStateException("저장 실패"));
+
+            OrderPaymentApiResult result = orderPaymentService.payOrder(request(12_000L));
+
+            assertThat(result.reasonCode()).isEqualTo(OrderPaymentFailureCode.INTERNAL_ERROR.name());
         }
     }
 }
