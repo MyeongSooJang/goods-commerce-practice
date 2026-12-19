@@ -40,6 +40,16 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] payment 엔티티 ID 통일 — PR #18: 엔티티 ID를 `id`로, `AssignedIdEntity`(`Persistable`)로 신규 저장 시 불필요한 SELECT 제거, `IdGenerator` 구체 클래스로 통합
 - [x] payment 지갑 생성 흐름 — PR #19: member outbox로 가입 이벤트 유실 방지(V121), payment `member-signed-up.dlq`, 지갑 지연 생성 `findOrCreateWallet`, 요청 검증 규칙 문서(`.claude/rules/request-validation.md`)
 - [x] payment 에스크로 — PR #12: `Escrow.hold/release/refund`(환불은 HELD에서 남은 금액 전체만), `OrderEscrows`, `Money`(BIGINT), `order_item_id` 유니크, `EscrowTransaction` 제거(이력 API는 `EscrowEvents`가 에스크로에서 구성), 반품 배송비 공제 삭제 (V112~V115). 아래 '에스크로 설계'와 다른 점: `refunded_at` 유지, `refunded_amount` 삭제, 환불은 항목 전액만
+- [x] settlement 정산 단일화 — PR #21(프론트 PR #20, 2026-12-19): 월 정산·부분 정산·`PENDING` 제거, 판매자 요청 기반 단일 정산, payment 내부 API Feign 지급, `Money`(BIGINT), 옛 Kafka 지급 경로·유형별 원장 유형 정리, 판매자 알림 복구 (V125~V128). 후속은 '다음 작업 순서'와 '2단계 2-2'
+
+## 다음 작업 순서 (2026-12-19 정리)
+
+1. **정산 입금 동시성 보강** (payment, 마이그레이션 1개): `SettlementPayoutService.deposit`가 조회 후 입금(`isAlreadyPaid`)이라 동시 요청을 막지 못한다. 지갑 조회가 락 없는 `findByMemberId`(락 조회 `findByMemberIdForUpdate`는 있는데 안 씀), `Wallet`에 `@Version` 없음, `wallet_transaction`에 `(reference_type, reference_id)` 유니크 인덱스 없음 → 같은 정산의 동시 입금이 이중으로 들어가거나, 같은 판매자의 서로 다른 정산 두 건이 동시에 입금되면 잔액이 덮어써질 수 있다(코드상 가능, 재현은 아직 안 함). 할 일: 입금 시 지갑 `ForUpdate` 락 → **락을 잡은 뒤** 중복 확인 → `WHERE reference_type = 'SETTLEMENT'` 부분 유니크 인덱스(로컬의 같은 정산 중복 원장 1건 먼저 정리) → 동시 입금 통합 테스트(락을 빼면 실패하는지 확인) → 중복이면 예외 대신 로그(settlement가 응답을 못 받고 재시도해도 `COMPLETED`가 되도록 중복은 성공으로 응답해야 한다). 1-0의 T5, S2의 일부이므로 나머지 지갑 변경 경로의 락 통일은 T5에서 이어서 한다
+2. **보안 2건**: `SettlementOpsController`(`/api/settlements/failed-payout/manual-retry`)에 권한 검사가 없다(게이트웨이 차단 여부부터 확인). 출금 계좌 암호화 키 기본값 제거(비어 있으면 기동 실패, '출금 후속 보안')
+3. **게이트웨이·배포 설정 확인**: `/api/settlements/**` 라우팅과 프론트 연동, Jenkins·docker-compose의 settlement용 `SERVICES_PAYMENT_URL`. 서비스를 따로 띄워서만 검증했다
+4. **구매확정 → 에스크로 해제 경로(T4)**: 7일 자동 확정이 이벤트를 안 보내 정산 후보가 안 생기고, 수동 확정이 반품 중 항목까지 푼다. 설계는 D1. order + payment, 별도 PR
+5. **정산 후속 정리**(2단계 2-2 '남은 것'): 지급 실패 알림(정책 결정 필요), 알림 이벤트 계약, `hasPendingSettlement` 이름, 옛 정산 문서, 프론트 탭 이름, `settlement_year`·`settlement_month`
+6. **payment 마무리 큰 줄기**(1단계): 지갑 락 통일(T5), 환불 검증 순서(T3), 환불 서비스 정리, 충전·주문 결제 도메인화. 도메인 하나에 PR 하나
 
 ## 0단계: 시작 전 확인
 
@@ -239,7 +249,7 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - 수수료는 `registerSettlementItem`(item 등록)에서 한 번 계산하고 월·부분 정산 모두 item의 합계만 쓴다
 - `SettlementOpsController`(`/api/settlements/failed-payout/*`)는 `authenticatedMember`를 받고도 권한 검사를 하지 않는다. 게이트웨이에서 막는지 확인 필요(범위 밖, 별도로 다룬다)
 
-### 2-2. 작업 (2026-12-18 구현, 브랜치 `refactor/settlement-single-flow`, PR 대기)
+### 2-2. 작업 (2026-12-18 구현, PR #21 머지)
 
 - [x] 도메인: `Settlement.create(id, sellerId, SettlementItems, now)` 하나로 합치고 `PROCESSING`으로 생성. `SettlementItems`(일급 컬렉션)가 요청 가능 여부·합계·연결을, `Settlement`이 완료·실패·재시도 가능 여부를 맡는다. `SettlementFeePolicy`(수수료 10% 버림)와 `SettlementItem.create`로 수수료 계산 이동. 호출처 없던 `deduct`·`applyRefund`·`isDepleted` 등 삭제
 - [x] 월 집계 배치·`SettlementType`·`PENDING`·월 정산 인덱스(V39) 삭제(V125). 시드의 `PENDING` 정산은 정산 가능 item으로 바꿈
