@@ -271,9 +271,6 @@ flowchart TD
 | `payment.bid-fee.charge.succeeded` | 경매 예치금 처리 성공 알림 |
 | `payment.bid-fee.charge.failed` | 경매 예치금 처리 실패 알림 |
 
-DLQ:
-
-
 컨슈머 그룹:
 
 - `payment-service`
