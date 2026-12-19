@@ -4,7 +4,6 @@ import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -21,9 +20,9 @@ public class InMemoryWalletTransactionRepository implements WalletTransactionRep
     }
 
     @Override
-    public boolean existsByReferenceIdAndReferenceTypeIn(UUID referenceId, Collection<WalletTransactionReferenceType> referenceTypes) {
+    public boolean existsByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
         return saved.stream().anyMatch(transaction -> referenceId.equals(transaction.getReferenceId())
-                && referenceTypes.contains(transaction.getReferenceType()));
+                && referenceType == transaction.getReferenceType());
     }
 
     @Override

@@ -25,7 +25,7 @@ class SettlementPayoutInternalApiTest extends PaymentCharacterizationTest {
     }
 
     @Test
-    void 같은_정산의_입금_요청이_다시_와도_200이고_한_번만_입금된다() throws Exception {
+    void 같은_정산의_입금_요청이_다시_와도_200이고_한_번만_입금하고_알림_이벤트도_한_번만_발행한다() throws Exception {
         UUID sellerId = memberWithBalance(0);
         UUID settlementId = UUID.randomUUID();
         mockMvc.perform(post("/internal/payments/settlement-payouts")
@@ -39,6 +39,7 @@ class SettlementPayoutInternalApiTest extends PaymentCharacterizationTest {
                 .andExpect(status().isOk());
 
         assertThat(balanceOf(sellerId)).isEqualTo(50_000);
+        assertThat(outboxCount("SELLER_SETTLEMENT_PAYOUT_RESULT", settlementId.toString())).isEqualTo(1);
     }
 
     @Test

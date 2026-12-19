@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.application.dto.SettlementDepositCommand;
-import com.goods.payment.application.dto.SettlementPayoutCommand;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
@@ -42,16 +41,12 @@ public class SettlementPayoutService {
                                                                                  now);
         walletRepository.save(sellerWallet);
         walletTransactionRepository.save(settlementTransaction);
-    }
-
-    public void payout(SettlementPayoutCommand command) {
-        deposit(new SettlementDepositCommand(command.settlementId(), command.sellerMemberId(), command.payoutAmount()));
-        paymentEventPort.announceSettlementPayoutSucceeded(command, timeProvider.now());
+        paymentEventPort.announceSettlementPayoutSucceeded(command, now);
     }
 
     private boolean isAlreadyPaid(SettlementDepositCommand command) {
-        return walletTransactionRepository.existsByReferenceIdAndReferenceTypeIn(
+        return walletTransactionRepository.existsByReferenceIdAndReferenceType(
                 command.settlementId(),
-                WalletTransactionReferenceType.settlementTypes());
+                WalletTransactionReferenceType.SETTLEMENT);
     }
 }

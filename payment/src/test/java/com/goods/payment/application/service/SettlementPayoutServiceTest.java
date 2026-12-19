@@ -2,10 +2,11 @@ package com.goods.payment.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.any;
 
 import com.goods.payment.application.dto.SettlementDepositCommand;
-import com.goods.payment.application.dto.SettlementPayoutCommand;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.application.service.fake.InMemoryWalletRepository;
 import com.goods.payment.application.service.fake.InMemoryWalletTransactionRepository;
@@ -55,7 +56,18 @@ class SettlementPayoutServiceTest {
     }
 
     @Test
-    void 이미_입금한_정산의_요청이_다시_오면_잔액을_다시_늘리지_않는다() {
+    void 입금하면_판매자에게_알릴_정산_지급_결과를_발행한다() {
+        UUID sellerId = UUID.randomUUID();
+        walletRepository.save(WalletFixture.withBalance(UUID.randomUUID(), sellerId, 0L, NOW));
+        SettlementDepositCommand command = new SettlementDepositCommand(UUID.randomUUID(), sellerId, 5_000L);
+
+        settlementPayoutService.deposit(command);
+
+        verify(paymentEventPort).announceSettlementPayoutSucceeded(command, NOW);
+    }
+
+    @Test
+    void 이미_입금한_정산의_요청이_다시_오면_잔액을_늘리지도_알림을_다시_발행하지도_않는다() {
         UUID sellerId = UUID.randomUUID();
         walletRepository.save(WalletFixture.withBalance(UUID.randomUUID(), sellerId, 1_000L, NOW));
         SettlementDepositCommand command = new SettlementDepositCommand(UUID.randomUUID(), sellerId, 5_000L);
@@ -66,6 +78,7 @@ class SettlementPayoutServiceTest {
         Wallet sellerWallet = walletRepository.findByMemberId(sellerId).orElseThrow();
         assertThat(sellerWallet.getBalance()).isEqualTo(new Money(6_000L));
         assertThat(walletTransactionRepository.all()).hasSize(1);
+        verify(paymentEventPort, times(1)).announceSettlementPayoutSucceeded(any(), any());
     }
 
     @Test
@@ -76,18 +89,5 @@ class SettlementPayoutServiceTest {
 
         Wallet sellerWallet = walletRepository.findByMemberId(sellerId).orElseThrow();
         assertThat(sellerWallet.getBalance()).isEqualTo(new Money(5_000L));
-    }
-
-    @Test
-    void 옛_지급_요청_이벤트를_처리하면_입금하고_성공을_알린다() {
-        UUID sellerId = UUID.randomUUID();
-        walletRepository.save(WalletFixture.withBalance(UUID.randomUUID(), sellerId, 1_000L, NOW));
-        SettlementPayoutCommand command = new SettlementPayoutCommand(UUID.randomUUID(), UUID.randomUUID(), sellerId, 5_000L);
-
-        settlementPayoutService.payout(command);
-
-        Wallet sellerWallet = walletRepository.findByMemberId(sellerId).orElseThrow();
-        assertThat(sellerWallet.getBalance()).isEqualTo(new Money(6_000L));
-        verify(paymentEventPort).announceSettlementPayoutSucceeded(command, NOW);
     }
 }
