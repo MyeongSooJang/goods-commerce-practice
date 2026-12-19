@@ -10,8 +10,8 @@ import static org.mockito.Mockito.verify;
 
 import com.goods.payment.application.dto.ChargeCreateCommand;
 import com.goods.payment.application.dto.ChargeCreateResult;
-import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
+import com.goods.payment.application.service.fake.InMemoryWalletRepository;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
@@ -36,8 +36,7 @@ class CreateChargeServiceTest {
     @Mock
     private ChargeRepository chargeRepository;
 
-    @Mock
-    private WalletCreateService walletCreateService;
+    private final InMemoryWalletRepository walletRepository = new InMemoryWalletRepository();
 
     @Mock
     private TimeProvider timeProvider;
@@ -58,7 +57,7 @@ class CreateChargeServiceTest {
         chargeId = UUID.randomUUID();
         now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
         idGenerator = spy(new IdGenerator());
-        createChargeService = new CreateChargeService(chargeRepository, walletCreateService, idGenerator, timeProvider);
+        createChargeService = new CreateChargeService(chargeRepository, walletRepository, idGenerator, timeProvider);
     }
 
     private BigDecimal amount(long value) {
@@ -72,7 +71,7 @@ class CreateChargeServiceTest {
         Wallet existingWallet = WalletFixture.withBalance(walletId, memberId, 5_000L, now);
 
         given(timeProvider.now()).willReturn(now);
-        given(walletCreateService.findOrCreateWallet(new CreateWalletCommand(memberId, now))).willReturn(existingWallet);
+        walletRepository.save(existingWallet);
         willReturn(chargeId).given(idGenerator).generateUuid();
         given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
 

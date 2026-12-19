@@ -1,6 +1,5 @@
 package com.goods.payment.application.service;
 
-import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.domain.entity.Wallet;
@@ -21,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SettlementPayoutService {
 
-    private final WalletCreateService walletCreateService;
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final PaymentEventPort paymentEventPort;
@@ -29,12 +27,12 @@ public class SettlementPayoutService {
     private final TimeProvider timeProvider;
 
     public void deposit(SettlementDepositCommand command) {
+        LocalDateTime now = timeProvider.now();
+        Wallet newWallet = Wallet.create(idGenerator.generateUuid(), command.sellerMemberId(), now);
+        Wallet sellerWallet = walletRepository.findOrCreateByMemberIdForUpdate(newWallet);
         if (isAlreadyPaid(command)) {
             return;
         }
-        LocalDateTime now = timeProvider.now();
-        Wallet sellerWallet = walletCreateService.findOrCreateWallet(
-                new CreateWalletCommand(command.sellerMemberId(), now));
         WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
                                                                                  new Money(command.payoutAmount()),
                                                                                  command.settlementId(),

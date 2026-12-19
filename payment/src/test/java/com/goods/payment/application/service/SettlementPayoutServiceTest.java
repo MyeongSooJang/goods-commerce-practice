@@ -32,7 +32,6 @@ class SettlementPayoutServiceTest {
     private final TimeProvider timeProvider = () -> NOW;
 
     private final SettlementPayoutService settlementPayoutService = new SettlementPayoutService(
-            new WalletCreateService(walletRepository, idGenerator),
             walletRepository,
             walletTransactionRepository,
             paymentEventPort,

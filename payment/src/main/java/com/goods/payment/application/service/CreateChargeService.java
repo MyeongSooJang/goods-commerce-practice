@@ -2,11 +2,11 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.ChargeCreateCommand;
 import com.goods.payment.application.dto.ChargeCreateResult;
-import com.goods.payment.application.dto.CreateWalletCommand;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.repository.ChargeRepository;
+import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CreateChargeService {
 
     private final ChargeRepository chargeRepository;
-    private final WalletCreateService walletCreateService;
+    private final WalletRepository walletRepository;
     private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
@@ -38,7 +38,8 @@ public class CreateChargeService {
         validateCommand(command);
 
         LocalDateTime requestedAt = timeProvider.now();
-        Wallet wallet = walletCreateService.findOrCreateWallet(new CreateWalletCommand(command.memberId(), requestedAt));
+        Wallet wallet = walletRepository.findOrCreateByMemberId(
+                Wallet.create(idGenerator.generateUuid(), command.memberId(), requestedAt));
 
         // uuid를 이용하여 orderId를 생성하기 위한 과정
         UUID chargeId = idGenerator.generateUuid();
