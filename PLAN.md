@@ -253,6 +253,7 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 배포 순서: payment, db-migration V125~V128, settlement, member를 함께 배포한다(다른 환경이 없어 단계 배포를 하지 않았다). V125는 `PENDING` 정산이나 `PROCESSING` 항목이 남아 있으면 중단한다. settlement 배포 환경에 `SERVICES_PAYMENT_URL`이 있어야 기동한다(`.env-local`에는 있음).
 
 남은 것(후속):
+- [x] settlement 금액을 `Money`(BIGINT)로 전환(V126, 2026-12-19): 도메인 `Money`·`MoneyConverter`, 정산 후보 이벤트의 `grossAmount`는 consumer에서 원 단위 정수로 바꾸고 소수면 검증 실패로 DLQ, payment 호출은 `Money.amount()` 그대로, 결과·응답 DTO는 `long`. 정산 가능 항목 조회의 금액 비교 조건은 뺐다(생성 시점에 0 초과만 허용). V126은 소수 금액이 남아 있으면 중단
 - [x] 옛 Kafka 지급 경로·유형별 원장 유형 정리(2026-12-19, 다른 환경이 없어 같은 PR에서 함): payment의 지급 요청 consumer·요청 메시지·`SettlementPayoutCommand`·요청 DLQ 삭제, 원장 유형 `MONTHLY_SETTLEMENT`·`PARTIAL_SETTLEMENT` 삭제(V127이 기존 행을 `SETTLEMENT`로 변경), 안 쓰는 settlement 테이블 `outbox_events`·`settlement_refund_manual_action` 삭제(V128), settlement·payment README 갱신
 - [x] 판매자 알림: 새 입금 API가 알림용 `SELLER_SETTLEMENT_PAYOUT_RESULT`를 발행하지 않아 notification의 정산 지급 알림이 끊겨 있었다. 입금이 실제로 일어났을 때만 같은 트랜잭션 outbox로 발행하도록 복구(재요청에는 발행 안 함)
 - [ ] 지급 실패 알림: 지금도 성공 알림만 있다(이전에도 실패 알림 경로는 사실상 없었다). 실패를 판매자에게 알릴지 정책 결정 필요
