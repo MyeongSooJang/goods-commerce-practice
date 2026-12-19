@@ -1,10 +1,11 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CreateWalletCommand;
-import com.goods.payment.application.dto.SettlementPayoutCommand;
+import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -27,27 +28,25 @@ public class SettlementPayoutService {
     private final IdGenerator idGenerator;
     private final TimeProvider timeProvider;
 
-    public void payout(SettlementPayoutCommand command) {
-        LocalDateTime now = timeProvider.now();
+    public void deposit(SettlementDepositCommand command) {
         if (isAlreadyPaid(command)) {
-            paymentEventPort.announceSettlementPayoutSucceeded(command, now);
             return;
         }
+        LocalDateTime now = timeProvider.now();
         Wallet sellerWallet = walletCreateService.findOrCreateWallet(
                 new CreateWalletCommand(command.sellerMemberId(), now));
-        WalletTransaction settlementTransaction = sellerWallet.receiveSettlement(idGenerator.generateUuid(),
-                                                                                new Money(command.payoutAmount()),
-                                                                                command.settlementId(),
-                                                                                command.settlementType(),
-                                                                                now);
+        WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
+                                                                                 new Money(command.payoutAmount()),
+                                                                                 command.settlementId(),
+                                                                                 now);
         walletRepository.save(sellerWallet);
         walletTransactionRepository.save(settlementTransaction);
         paymentEventPort.announceSettlementPayoutSucceeded(command, now);
     }
 
-    private boolean isAlreadyPaid(SettlementPayoutCommand command) {
-        return walletTransactionRepository
-                .findByReferenceIdAndReferenceType(command.settlementId(), command.settlementType())
-                .isPresent();
+    private boolean isAlreadyPaid(SettlementDepositCommand command) {
+        return walletTransactionRepository.existsByReferenceIdAndReferenceType(
+                command.settlementId(),
+                WalletTransactionReferenceType.SETTLEMENT);
     }
 }

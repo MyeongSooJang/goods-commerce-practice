@@ -5,23 +5,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.goods.common.security.auth.dto.AuthenticatedMember;
+import com.goods.common.security.auth.enumtype.MemberRole;
 import com.goods.settlement.application.dto.PagedResult;
 import com.goods.settlement.application.dto.SellerSettlementDetailResult;
 import com.goods.settlement.application.dto.SellerSettlementListItemResult;
 import com.goods.settlement.application.service.SellerSettlementSearchService;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import com.goods.settlement.domain.enumtype.SettlementType;
 import com.goods.settlement.presentation.dto.response.ApiResponse;
 import com.goods.settlement.presentation.dto.response.PagedResponse;
 import com.goods.settlement.presentation.dto.response.SellerSettlementDetailResponse;
 import com.goods.settlement.presentation.dto.response.SellerSettlementListItemResponse;
-import com.goods.common.security.auth.dto.AuthenticatedMember;
-import com.goods.common.security.auth.enumtype.MemberRole;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -32,7 +29,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("SellerSettlementController 테스트")
 class SellerSettlementControllerTest {
 
     private static final AuthenticatedMember SELLER =
@@ -47,11 +43,9 @@ class SellerSettlementControllerTest {
     private SellerSettlementController sellerSettlementController;
 
     @Test
-    @DisplayName("판매자 정산 목록 조회 요청이 유효하면 200 응답을 반환한다")
-    void findSettlementsReturnsOk() {
+    void 판매자_정산_목록_조회가_유효하면_200과_목록을_반환한다() {
         when(sellerSettlementSearchService.findSettlements(
                 SELLER.memberId(),
-                SettlementType.MONTHLY,
                 SettlementStatus.COMPLETED,
                 2026,
                 3,
@@ -61,13 +55,12 @@ class SellerSettlementControllerTest {
                 List.of(new SellerSettlementListItemResult(
                         UUID.randomUUID(),
                         SELLER.memberId(),
-                        SettlementType.MONTHLY,
                         2026,
                         3,
-                        BigDecimal.valueOf(120000L),
-                        BigDecimal.valueOf(12000L),
-                        BigDecimal.valueOf(108000L),
-                        BigDecimal.valueOf(108000L),
+                        120000L,
+                        12000L,
+                        108000L,
+                        108000L,
                         SettlementStatus.COMPLETED,
                         LocalDateTime.now(),
                         null,
@@ -82,38 +75,26 @@ class SellerSettlementControllerTest {
         ));
 
         ResponseEntity<ApiResponse<PagedResponse<SellerSettlementListItemResponse>>> response =
-                sellerSettlementController.findSettlements(
-                        SELLER,
-                        SettlementType.MONTHLY,
-                        SettlementStatus.COMPLETED,
-                        2026,
-                        3,
-                        0,
-                        20
-                );
+                sellerSettlementController.findSettlements(SELLER, SettlementStatus.COMPLETED, 2026, 3, 0, 20);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().success()).isTrue();
-        assertThat(response.getBody().data()).isNotNull();
         assertThat(response.getBody().data().items()).hasSize(1);
     }
 
     @Test
-    @DisplayName("판매자 정산 상세 조회 요청이 유효하면 200 응답을 반환한다")
-    void findSettlementDetailReturnsOk() {
+    void 판매자_정산_상세_조회가_유효하면_200을_반환한다() {
         UUID settlementId = UUID.randomUUID();
         when(sellerSettlementSearchService.findSettlementDetail(SELLER.memberId(), settlementId))
                 .thenReturn(new SellerSettlementDetailResult(
                         settlementId,
                         SELLER.memberId(),
-                        SettlementType.MONTHLY,
                         2026,
                         3,
-                        BigDecimal.valueOf(120000L),
-                        BigDecimal.valueOf(12000L),
-                        BigDecimal.valueOf(108000L),
-                        BigDecimal.valueOf(108000L),
+                        120000L,
+                        12000L,
+                        108000L,
+                        108000L,
                         SettlementStatus.COMPLETED,
                         LocalDateTime.now(),
                         null,
@@ -126,23 +107,14 @@ class SellerSettlementControllerTest {
                 sellerSettlementController.findSettlementDetail(SELLER, settlementId);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().success()).isTrue();
         verify(sellerSettlementSearchService).findSettlementDetail(SELLER.memberId(), settlementId);
     }
 
     @Test
-    @DisplayName("판매자 권한이 아니면 403 예외를 던진다")
-    void findSettlementsThrowsWhenNotSeller() {
-        assertThatThrownBy(() -> sellerSettlementController.findSettlements(
-                USER,
-                null,
-                null,
-                null,
-                null,
-                0,
-                20
-        )).isInstanceOf(ResponseStatusException.class)
+    void 판매자_권한이_아니면_403을_던진다() {
+        assertThatThrownBy(() -> sellerSettlementController.findSettlements(USER, null, null, null, 0, 20))
+                .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("403 FORBIDDEN");
     }
 }

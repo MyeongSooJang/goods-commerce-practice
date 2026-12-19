@@ -1,7 +1,7 @@
 package com.goods.payment.application.port;
 
 import com.goods.payment.application.dto.OrderPaymentFailureCode;
-import com.goods.payment.application.dto.SettlementPayoutCommand;
+import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.PaymentRefund;
 import com.goods.payment.domain.enumtype.ConfirmationType;
@@ -28,9 +28,6 @@ public interface PaymentEventPort {
     /** settlement에 해제된 escrow를 정산 후보로 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void announceSettlementCandidateCreated(Escrow escrow, ConfirmationType confirmationType, LocalDateTime occurredAt);
 
-    /** settlement에 정산 지급이 판매자 지갑에 반영됐음을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceSettlementPayoutSucceeded(SettlementPayoutCommand command, LocalDateTime processedAt);
-
-    /** settlement에 판매자 지갑이 없어 지급할 수 없음을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceSettlementPayoutWalletNotFound(SettlementPayoutCommand command, LocalDateTime processedAt);
+    /** 판매자에게 알릴 정산 지급 결과를 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void announceSettlementPayoutSucceeded(SettlementDepositCommand command, LocalDateTime processedAt);
 }

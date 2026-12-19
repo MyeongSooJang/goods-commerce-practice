@@ -1,7 +1,6 @@
 package com.goods.payment.infrastructure.config;
 
 import com.goods.payment.common.exception.AuctionBidFeeEventValidationException;
-import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.infrastructure.messaging.kafka.KafkaConsumerGroups;
 import com.goods.payment.infrastructure.messaging.kafka.KafkaTopics;
 import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
@@ -173,51 +172,6 @@ public class KafkaConsumerConfig {
         return factory;
     }
 
-    /**
-     * 판매자 정산 지급 요청 이벤트용 ConsumerFactory
-     * <p>
-     * 이 이벤트는 다른 이벤트보다 실패 처리 정책이 중요하므로
-     * 별도 ListenerContainerFactory에서 에러 핸들러까지 연결한다.
-     */
-    @Bean
-    public ConsumerFactory<String, String> sellerSettlementPayoutRequestedConsumerFactory(
-            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers
-    ) {
-        return createConsumerFactory(bootstrapServers, KafkaConsumerGroups.PAYMENT_SERVICE, String.class);
-    }
-
-    /**
-     * 판매자 정산 지급 요청 이벤트 전용 ListenerContainerFactory
-     *
-     * 일반 이벤트와 다른 점
-     * - ConsumerFactory를 연결할 뿐 아니라
-     * - 공통 에러 핸들러(CommonErrorHandler)를 연결한다.
-     *
-     * 이 에러 핸들러는
-     * - 재시도
-     * - 재시도 간 대기 시간 증가(백오프)
-     * - 최종 실패 시 DLQ 발행
-     * 을 담당한다.
-     */
-    @Bean
-    public ConcurrentKafkaListenerContainerFactory<String, String>
-        sellerSettlementPayoutRequestedKafkaListenerContainerFactory(
-            ConsumerFactory<String, String> sellerSettlementPayoutRequestedConsumerFactory,
-            // DLQ로 메시지를 다시 발행할 때 사용할 KafkaTemplate
-            KafkaTemplate<String, String> kafkaTemplate
-    ) {
-        ConcurrentKafkaListenerContainerFactory<String, String> factory =
-                new ConcurrentKafkaListenerContainerFactory<>();
-        // 이 Listener가 사용할 ConsumerFactory 설정
-        factory.setConsumerFactory(sellerSettlementPayoutRequestedConsumerFactory);
-        // 공통 에러 핸들러 연결 (재시도 + DLQ 패턴 — common-messaging의 Factory 재사용)
-        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
-                kafkaTemplate,
-                KafkaTopics.SETTLEMENT_PAYOUT_REQUESTED_DLQ,
-                IllegalArgumentException.class,
-                WalletNotFoundException.class));
-        return factory;
-    }
 
     /**
      * 공통 ConsumerFactory 생성 메서드 (common-messaging의 KafkaConsumerProps 위임).

@@ -93,10 +93,9 @@ public class Wallet extends AssignedIdEntity {
                                                       returnedAt);
     }
 
-    public WalletTransaction receiveSettlement(UUID transactionId,
+    public WalletTransaction depositSettlement(UUID transactionId,
                                                Money amount,
                                                UUID settlementId,
-                                               WalletTransactionReferenceType settlementType,
                                                LocalDateTime paidAt)
     {
         increaseBalance(amount, paidAt);
@@ -105,7 +104,6 @@ public class Wallet extends AssignedIdEntity {
                                         amount,
                                         balance,
                                         settlementId,
-                                        settlementType,
                                         paidAt);
     }
 

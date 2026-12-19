@@ -169,6 +169,13 @@ public class MemberWithdrawalCheckFeignAdapter implements MemberWithdrawalCheckP
                         "처리 중인 정산 건이 있어 탈퇴할 수 없습니다."
                 );
             }
+            if (data.hasFailedSettlement()) {
+                throw new MemberWithdrawalException(
+                        "MEMBER_WITHDRAWAL_FAILED_SETTLEMENT_EXISTS",
+                        HttpStatus.CONFLICT,
+                        "지급에 실패한 정산 건이 있어 탈퇴할 수 없습니다."
+                );
+            }
             if (data.hasPartialSettlementAvailable()) {
                 throw new MemberWithdrawalException(
                         "MEMBER_WITHDRAWAL_PARTIAL_SETTLEMENT_AVAILABLE",

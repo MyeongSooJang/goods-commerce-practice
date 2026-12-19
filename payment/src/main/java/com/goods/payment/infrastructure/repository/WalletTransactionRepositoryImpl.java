@@ -3,7 +3,6 @@ package com.goods.payment.infrastructure.repository;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,8 +23,8 @@ public class WalletTransactionRepositoryImpl implements WalletTransactionReposit
     }
 
     @Override
-    public Optional<WalletTransaction> findByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
-        return walletTransactionJpaRepository.findByReferenceIdAndReferenceType(referenceId, referenceType);
+    public boolean existsByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
+        return walletTransactionJpaRepository.existsByReferenceIdAndReferenceType(referenceId, referenceType);
     }
 
     @Override

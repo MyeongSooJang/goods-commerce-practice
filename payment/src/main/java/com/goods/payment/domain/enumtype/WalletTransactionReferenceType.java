@@ -6,6 +6,5 @@ public enum WalletTransactionReferenceType {
     ORDER,
     AUCTION_BID,
     WITHDRAW_REQUEST,
-    MONTHLY_SETTLEMENT,
-    PARTIAL_SETTLEMENT
+    SETTLEMENT
 }

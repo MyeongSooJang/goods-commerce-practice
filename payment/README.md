@@ -87,7 +87,7 @@ flowchart TD
     T --> U[환불 원장 저장]
     U --> V[payment.order-refund-result 발행]
 
-    W[settlement.seller-payout-requested] --> X[판매자 Wallet 적립]
+    W[settlement 내부 API 입금 요청] --> X[판매자 Wallet 적립]
     X --> Y[payment.seller-payout-result 발행]
 
     Z[경매 예치금 요청] --> AA[새 최고 입찰자 보증금 차감]
@@ -226,10 +226,10 @@ flowchart TD
 
 ### 4.8 판매자 정산금 적립
 
-- `settlement.seller-payout-requested` 이벤트를 소비합니다.
-- 판매자 wallet에 정산금을 적립합니다.
-- `settlementType` 에 따라 `MONTHLY_SETTLEMENT` 또는 `PARTIAL_SETTLEMENT` 거래 원장을 남깁니다.
-- 처리 결과를 `payment.seller-payout-result` 로 발행합니다.
+- settlement가 `POST /internal/payments/settlement-payouts`로 입금을 요청합니다(게이트웨이에 노출되지 않는 내부 API).
+- 판매자 wallet에 정산금을 적립합니다. 지갑이 없으면 만들어서 적립합니다.
+- 거래 원장은 `SETTLEMENT` 유형으로 남기고, 같은 정산 ID는 한 번만 적립합니다.
+- 적립이 일어났을 때만 판매자 알림용 결과를 `payment.seller-payout-result` 로 발행합니다.
 
 ## 5. 조회 API 요약
 
@@ -257,7 +257,6 @@ flowchart TD
 |---|---|
 | `member-signed-up` | 회원 생성 시 wallet 생성 |
 | `order.purchase-confirmed` | 구매 확정 이후 escrow release |
-| `settlement.seller-payout-requested` | 판매자 정산금 적립 요청 |
 | `auction.bid-fee.charge.requested` | 경매 예치금 처리 요청 |
 
 ### 6.2 발행하는 토픽
@@ -271,10 +270,6 @@ flowchart TD
 | `payment.card-confirm-result` | 카드 결제 승인 결과 전달 |
 | `payment.bid-fee.charge.succeeded` | 경매 예치금 처리 성공 알림 |
 | `payment.bid-fee.charge.failed` | 경매 예치금 처리 실패 알림 |
-
-DLQ:
-
-- `settlement.seller-payout-requested.dlq`
 
 컨슈머 그룹:
 
@@ -350,6 +345,6 @@ DLQ:
 
 | 항목 | 값 |
 |---|---|
-| payout 요청 수신 토픽 | `settlement.seller-payout-requested` |
-| 지급 구분 | `SettlementPayoutType.MONTHLY`, `SettlementPayoutType.PARTIAL` |
-| 거래 원장 referenceType | `MONTHLY_SETTLEMENT`, `PARTIAL_SETTLEMENT` |
+| 입금 요청 수신 | `POST /internal/payments/settlement-payouts` |
+| 알림용 결과 토픽 | `payment.seller-payout-result` |
+| 거래 원장 referenceType | `SETTLEMENT` |

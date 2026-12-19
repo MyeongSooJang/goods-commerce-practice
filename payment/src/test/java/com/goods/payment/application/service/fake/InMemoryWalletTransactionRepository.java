@@ -5,7 +5,6 @@ import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -21,8 +20,9 @@ public class InMemoryWalletTransactionRepository implements WalletTransactionRep
     }
 
     @Override
-    public Optional<WalletTransaction> findByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
-        throw new UnsupportedOperationException();
+    public boolean existsByReferenceIdAndReferenceType(UUID referenceId, WalletTransactionReferenceType referenceType) {
+        return saved.stream().anyMatch(transaction -> referenceId.equals(transaction.getReferenceId())
+                && referenceType == transaction.getReferenceType());
     }
 
     @Override

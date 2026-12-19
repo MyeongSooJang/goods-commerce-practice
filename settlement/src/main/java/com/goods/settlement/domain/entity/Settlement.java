@@ -1,21 +1,28 @@
 package com.goods.settlement.domain.entity;
 
+import com.goods.settlement.common.exception.CustomException;
+import com.goods.settlement.common.exception.ErrorCode;
+import com.goods.settlement.domain.enumtype.PayoutFailureReason;
 import com.goods.settlement.domain.enumtype.SettlementStatus;
-import com.goods.settlement.domain.enumtype.SettlementType;
+import com.goods.settlement.domain.model.Money;
+import com.goods.settlement.domain.model.MoneyConverter;
+import com.goods.settlement.domain.model.SettlementItems;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
+
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-//변경감지
+
 @Getter
 @Entity
 @Table(name = "settlement")
@@ -29,27 +36,27 @@ public class Settlement {
     @Column(name = "seller_id", nullable = false)
     private UUID sellerId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "settlement_type", nullable = false)
-    private SettlementType settlementType;
-
     @Column(name = "settlement_year", nullable = false)
     private Integer settlementYear;
 
     @Column(name = "settlement_month", nullable = false)
     private Integer settlementMonth;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "total_sales_amount", nullable = false)
-    private BigDecimal totalSalesAmount;
+    private Money totalSalesAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "fee_amount", nullable = false)
-    private BigDecimal feeAmount;
+    private Money feeAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "final_settlement_amount", nullable = false)
-    private BigDecimal finalSettlementAmount;
+    private Money finalSettlementAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "settled_amount", nullable = false)
-    private BigDecimal settledAmount;
+    private Money settledAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "settlement_status", nullable = false)
@@ -70,199 +77,89 @@ public class Settlement {
     private Settlement(
             UUID settlementId,
             UUID sellerId,
-            SettlementType settlementType,
-            Integer settlementYear,
-            Integer settlementMonth,
-            BigDecimal totalSalesAmount,
-            BigDecimal feeAmount,
-            BigDecimal finalSettlementAmount,
-            BigDecimal settledAmount,
-            SettlementStatus settlementStatus,
-            LocalDateTime settledAt,
-            String lastFailureReason,
-            LocalDateTime requestedAt,
-            LocalDateTime updatedAt
+            SettlementItems items,
+            LocalDateTime requestedAt
     ) {
         this.settlementId = Objects.requireNonNull(settlementId);
         this.sellerId = Objects.requireNonNull(sellerId);
-        this.settlementType = Objects.requireNonNull(settlementType);
-        this.settlementYear = Objects.requireNonNull(settlementYear);
-        this.settlementMonth = Objects.requireNonNull(settlementMonth);
-        this.totalSalesAmount = Objects.requireNonNull(totalSalesAmount);
-        this.feeAmount = Objects.requireNonNull(feeAmount);
-        this.finalSettlementAmount = Objects.requireNonNull(finalSettlementAmount);
-        this.settledAmount = Objects.requireNonNull(settledAmount);
-        this.settlementStatus = Objects.requireNonNull(settlementStatus);
-        this.settledAt = settledAt;
-        this.lastFailureReason = lastFailureReason;
-        this.requestedAt = Objects.requireNonNull(requestedAt);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+        this.settlementYear = requestedAt.getYear();
+        this.settlementMonth = requestedAt.getMonthValue();
+        this.totalSalesAmount = items.sumGrossAmount();
+        this.feeAmount = items.sumFeeAmount();
+        this.finalSettlementAmount = items.sumNetAmount();
+        this.settledAmount = Money.ZERO;
+        this.settlementStatus = SettlementStatus.PROCESSING;
+        this.requestedAt = requestedAt;
+        this.updatedAt = requestedAt;
     }
 
     public static Settlement create(
             UUID settlementId,
             UUID sellerId,
-            SettlementType settlementType,
-            Integer settlementYear,
-            Integer settlementMonth,
-            BigDecimal totalSalesAmount,
-            BigDecimal feeAmount,
-            BigDecimal finalSettlementAmount,
-            BigDecimal settledAmount,
-            SettlementStatus settlementStatus,
-            LocalDateTime settledAt,
-            String lastFailureReason,
-            LocalDateTime requestedAt,
-            LocalDateTime updatedAt
-    ) {
-        return new Settlement(
-                settlementId,
-                sellerId,
-                settlementType,
-                settlementYear,
-                settlementMonth,
-                totalSalesAmount,
-                feeAmount,
-                finalSettlementAmount,
-                settledAmount,
-                settlementStatus,
-                settledAt,
-                lastFailureReason,
-                requestedAt,
-                updatedAt
-        );
-    }
-
-    public static Settlement createMonthlyPending(
-            UUID settlementId,
-            UUID sellerId,
-            Integer settlementYear,
-            Integer settlementMonth,
-            BigDecimal totalSalesAmount,
-            BigDecimal feeAmount,
-            BigDecimal finalSettlementAmount,
+            SettlementItems items,
             LocalDateTime requestedAt
     ) {
-        LocalDateTime now = Objects.requireNonNull(requestedAt);
-        return new Settlement(
-                settlementId,
-                sellerId,
-                SettlementType.MONTHLY,
-                settlementYear,
-                settlementMonth,
-                validateNonNegative(totalSalesAmount, "totalSalesAmount"),
-                validateNonNegative(feeAmount, "feeAmount"),
-                validateNonNegative(finalSettlementAmount, "finalSettlementAmount"),
-                BigDecimal.ZERO,
-                SettlementStatus.PENDING,
-                null,
-                null,
-                now,
-                now
-        );
+        Objects.requireNonNull(requestedAt);
+        items.validateRequestableBy(sellerId);
+        return new Settlement(settlementId, sellerId, items, requestedAt);
     }
 
-    public static Settlement createPartialPending(
-            UUID settlementId,
-            UUID sellerId,
-            Integer settlementYear,
-            Integer settlementMonth,
-            BigDecimal totalSalesAmount,
-            BigDecimal feeAmount,
-            BigDecimal finalSettlementAmount,
-            LocalDateTime requestedAt
-    ) {
-        LocalDateTime now = Objects.requireNonNull(requestedAt);
-        return new Settlement(
-                settlementId,
-                sellerId,
-                SettlementType.PARTIAL,
-                settlementYear,
-                settlementMonth,
-                validateNonNegative(totalSalesAmount, "totalSalesAmount"),
-                validateNonNegative(feeAmount, "feeAmount"),
-                validateNonNegative(finalSettlementAmount, "finalSettlementAmount"),
-                BigDecimal.ZERO,
-                SettlementStatus.PENDING,
-                null,
-                null,
-                now,
-                now
-        );
-    }
-
-    public void accumulate(
-            BigDecimal salesAmount,
-            BigDecimal feeAmount,
-            BigDecimal finalSettlementAmount,
-            LocalDateTime updatedAt
-    ) {
-        this.totalSalesAmount = this.totalSalesAmount.add(validateNonNegative(salesAmount, "salesAmount"));
-        this.feeAmount = this.feeAmount.add(validateNonNegative(feeAmount, "feeAmount"));
-        this.finalSettlementAmount = this.finalSettlementAmount.add(validateNonNegative(finalSettlementAmount, "finalSettlementAmount"));
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-    }
-
-    public void deduct(
-            BigDecimal salesAmount,
-            BigDecimal feeAmount,
-            BigDecimal finalSettlementAmount,
-            LocalDateTime updatedAt
-    ) {
-        BigDecimal validatedSalesAmount = validateNonNegative(salesAmount, "salesAmount");
-        BigDecimal validatedFeeAmount = validateNonNegative(feeAmount, "feeAmount");
-        BigDecimal validatedFinalSettlementAmount = validateNonNegative(finalSettlementAmount, "finalSettlementAmount");
-
-        if (validatedSalesAmount.compareTo(this.totalSalesAmount) > 0) {
-            throw new IllegalArgumentException("salesAmount exceeds totalSalesAmount.");
+    public void complete(LocalDateTime now) {
+        if (settlementStatus == SettlementStatus.COMPLETED) {
+            return;
         }
-        if (validatedFeeAmount.compareTo(this.feeAmount) > 0) {
-            throw new IllegalArgumentException("feeAmount exceeds feeAmount.");
-        }
-        if (validatedFinalSettlementAmount.compareTo(this.finalSettlementAmount) > 0) {
-            throw new IllegalArgumentException("finalSettlementAmount exceeds finalSettlementAmount.");
-        }
-
-        this.totalSalesAmount = this.totalSalesAmount.subtract(validatedSalesAmount);
-        this.feeAmount = this.feeAmount.subtract(validatedFeeAmount);
-        this.finalSettlementAmount = this.finalSettlementAmount.subtract(validatedFinalSettlementAmount);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-    }
-
-    public void complete(BigDecimal settledAmount, LocalDateTime settledAt, LocalDateTime updatedAt) {
-        this.settledAmount = Objects.requireNonNull(settledAmount);
-        this.settledAt = Objects.requireNonNull(settledAt);
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+        this.settledAmount = finalSettlementAmount;
+        this.settledAt = Objects.requireNonNull(now);
+        this.updatedAt = now;
+        this.lastFailureReason = null;
         this.settlementStatus = SettlementStatus.COMPLETED;
     }
 
-    public void markPayoutRequested(LocalDateTime updatedAt) {
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-        this.settlementStatus = SettlementStatus.PROCESSING;
-    }
-
-    public void fail(String failureReason, LocalDateTime updatedAt) {
-        this.lastFailureReason = failureReason;
-        this.updatedAt = Objects.requireNonNull(updatedAt);
+    public void fail(PayoutFailureReason reason, LocalDateTime now) {
+        if (settlementStatus == SettlementStatus.COMPLETED) {
+            return;
+        }
+        this.lastFailureReason = Objects.requireNonNull(reason).name();
+        this.updatedAt = Objects.requireNonNull(now);
         this.settlementStatus = SettlementStatus.FAILED;
     }
 
-    /**
-     * RETRYABLE 실패 정산건을 재지급 요청 대상으로 되돌린다.
-     * <p>
-     * 실패 사유를 초기화하고 상태를 PENDING으로 복귀시켜
-     * settlement 오케스트레이션이 재요청을 발행할 수 있게 한다.
-     */
-    public void requeueForPayout(LocalDateTime updatedAt) {
-        this.lastFailureReason = null;
-        this.updatedAt = Objects.requireNonNull(updatedAt);
-        this.settlementStatus = SettlementStatus.PENDING;
+    public boolean isAutoRetryable() {
+        return settlementStatus == SettlementStatus.FAILED
+                && findFailureReason().map(PayoutFailureReason::isRetryable).orElse(false);
     }
 
-    private static BigDecimal validateNonNegative(BigDecimal amount, String fieldName) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException(fieldName + " must not be negative.");
+    public boolean isManualRetryable() {
+        return settlementStatus == SettlementStatus.FAILED && !isAutoRetryable();
+    }
+
+    public void retryAutomatically(LocalDateTime now) {
+        if (!isAutoRetryable()) {
+            throw new CustomException(
+                    ErrorCode.INVALID_SETTLEMENT_STATE,
+                    "자동 재지급할 수 없는 정산입니다. settlementId=" + settlementId
+            );
         }
-        return amount;
+        restartPayout(now);
+    }
+
+    public void retryManually(LocalDateTime now) {
+        if (!isManualRetryable()) {
+            throw new CustomException(
+                    ErrorCode.MANUAL_RETRY_NOT_ALLOWED,
+                    "수동 재지급할 수 없는 정산입니다. settlementId=" + settlementId
+            );
+        }
+        restartPayout(now);
+    }
+
+    private void restartPayout(LocalDateTime now) {
+        this.lastFailureReason = null;
+        this.updatedAt = Objects.requireNonNull(now);
+        this.settlementStatus = SettlementStatus.PROCESSING;
+    }
+
+    private Optional<PayoutFailureReason> findFailureReason() {
+        return PayoutFailureReason.find(lastFailureReason);
     }
 }

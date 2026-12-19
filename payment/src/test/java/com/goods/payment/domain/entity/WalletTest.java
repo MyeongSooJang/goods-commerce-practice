@@ -101,17 +101,17 @@ class WalletTest {
         }
 
         @Test
-        void 정산금을_받으면_잔액이_늘고_받은_정산_유형으로_원장이_남는다() {
+        void 정산금을_받으면_잔액이_늘고_정산_원장이_남는다() {
             Wallet wallet = walletWithBalance(10_000);
 
-            WalletTransaction transaction = wallet.receiveSettlement(
-                    UUID.randomUUID(), won(7_000), referenceId, WalletTransactionReferenceType.MONTHLY_SETTLEMENT, later);
+            WalletTransaction transaction = wallet.depositSettlement(
+                    UUID.randomUUID(), won(7_000), referenceId, later);
 
             assertThat(wallet.getBalance()).isEqualTo(won(17_000));
             assertThat(transaction.getTransactionType()).isEqualTo(WalletTransactionType.SETTLEMENT);
             assertThat(transaction.getAmount()).isEqualTo(7000L);
             assertThat(transaction.getBalanceAfter()).isEqualTo(new Money(17000L));
-            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.MONTHLY_SETTLEMENT);
+            assertThat(transaction.getReferenceType()).isEqualTo(WalletTransactionReferenceType.SETTLEMENT);
             assertThat(transaction.getDescription()).isEqualTo("정산 지급");
         }
 

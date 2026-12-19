@@ -7,6 +7,15 @@ spring:
   application:
     name: settlement-service
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          payment-settlement-client:
+            connectTimeout: 2000
+            readTimeout: 10000
+            loggerLevel: basic
+
   # --- 데이터베이스 설정 (로컬 기본값) ---
   datasource:
     driver-class-name: org.postgresql.Driver
@@ -45,13 +54,14 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
 
+services:
+  payment:
+    url: ${SERVICES_PAYMENT_URL}
+
 # --- Settlement Batch 설정 (로컬 기본값) ---
 settlement:
   batch:
-    monthly-aggregation:
-      cron: "0 5 3 1 * *"
-      zone: Asia/Seoul
-    retryable-failed-payout:
+    payout-recovery:
       cron: "0 */10 * * * *"
       zone: Asia/Seoul
 

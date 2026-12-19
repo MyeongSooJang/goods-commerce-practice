@@ -28,6 +28,8 @@ dependencies {
     // Web
     implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation project(':common-messaging')
+    // Feign
+    implementation 'org.springframework.cloud:spring-cloud-starter-openfeign'
     // JPA
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // Lombok
