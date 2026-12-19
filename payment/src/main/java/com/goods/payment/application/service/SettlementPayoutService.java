@@ -11,6 +11,7 @@ import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -30,22 +31,30 @@ public class SettlementPayoutService {
 
     public void deposit(SettlementDepositCommand command) {
         LocalDateTime now = timeProvider.now();
-        Wallet newWallet = Wallet.create(idGenerator.generateUuid(), command.sellerMemberId(), now);
-        Wallet sellerWallet = walletRepository.findOrCreateForUpdate(newWallet);
-        if (isAlreadyDeposited(command)) {
+        Wallet sellerWallet = findOrCreateWalletForUpdate(command.sellerMemberId(), now);
+        if (validateDuplicateDeposit(command)) {
             log.info("[SettlementAlreadyDeposited] settlementId={}", command.settlementId());
             return;
         }
+        depositToWallet(sellerWallet, command, now);
+        paymentEventPort.announceSettlementPayoutSucceeded(command, now);
+    }
+
+    private Wallet findOrCreateWalletForUpdate(UUID sellerMemberId, LocalDateTime now) {
+        Wallet newWallet = Wallet.create(idGenerator.generateUuid(), sellerMemberId, now);
+        return walletRepository.findOrCreateForUpdate(newWallet);
+    }
+
+    private void depositToWallet(Wallet sellerWallet, SettlementDepositCommand command, LocalDateTime now) {
         WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
                                                                                  new Money(command.payoutAmount()),
                                                                                  command.settlementId(),
                                                                                  now);
         walletRepository.save(sellerWallet);
         walletTransactionRepository.save(settlementTransaction);
-        paymentEventPort.announceSettlementPayoutSucceeded(command, now);
     }
 
-    private boolean isAlreadyDeposited(SettlementDepositCommand command) {
+    private boolean validateDuplicateDeposit(SettlementDepositCommand command) {
         return walletTransactionRepository.existsByReferenceIdAndReferenceType(
                 command.settlementId(),
                 WalletTransactionReferenceType.SETTLEMENT);
