@@ -22,7 +22,7 @@ public interface WalletRepository {
         return findByMemberId(newWallet.getMemberId()).orElseThrow(WalletNotFoundException::new);
     }
 
-    default Wallet findOrCreateByMemberIdForUpdate(Wallet newWallet) {
+    default Wallet findOrCreateForUpdate(Wallet newWallet) {
         createIfAbsent(newWallet);
         return findByMemberIdForUpdate(newWallet.getMemberId()).orElseThrow(WalletNotFoundException::new);
     }

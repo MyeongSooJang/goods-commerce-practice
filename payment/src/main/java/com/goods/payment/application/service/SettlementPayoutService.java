@@ -12,9 +12,11 @@ import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @Transactional
 @RequiredArgsConstructor
@@ -29,8 +31,9 @@ public class SettlementPayoutService {
     public void deposit(SettlementDepositCommand command) {
         LocalDateTime now = timeProvider.now();
         Wallet newWallet = Wallet.create(idGenerator.generateUuid(), command.sellerMemberId(), now);
-        Wallet sellerWallet = walletRepository.findOrCreateByMemberIdForUpdate(newWallet);
-        if (isAlreadyPaid(command)) {
+        Wallet sellerWallet = walletRepository.findOrCreateForUpdate(newWallet);
+        if (isAlreadyDeposited(command)) {
+            log.info("[SettlementAlreadyDeposited] settlementId={}", command.settlementId());
             return;
         }
         WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
@@ -42,7 +45,7 @@ public class SettlementPayoutService {
         paymentEventPort.announceSettlementPayoutSucceeded(command, now);
     }
 
-    private boolean isAlreadyPaid(SettlementDepositCommand command) {
+    private boolean isAlreadyDeposited(SettlementDepositCommand command) {
         return walletTransactionRepository.existsByReferenceIdAndReferenceType(
                 command.settlementId(),
                 WalletTransactionReferenceType.SETTLEMENT);

@@ -96,15 +96,15 @@ public class Wallet extends AssignedIdEntity {
     public WalletTransaction depositSettlement(UUID transactionId,
                                                Money amount,
                                                UUID settlementId,
-                                               LocalDateTime paidAt)
+                                               LocalDateTime depositedAt)
     {
-        increaseBalance(amount, paidAt);
+        increaseBalance(amount, depositedAt);
         return WalletTransaction.settle(transactionId,
                                         id,
                                         amount,
                                         balance,
                                         settlementId,
-                                        paidAt);
+                                        depositedAt);
     }
 
     public WalletTransaction payOrder(UUID transactionId,
