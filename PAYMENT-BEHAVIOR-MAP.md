@@ -34,12 +34,12 @@
 | 6 | N3 | **이미 결제된 주문에 카드 승인이 오면 실제 이중 결제가 난다.** 지갑으로 결제된 주문에 `/card/confirm`이 오면 Toss 승인(실제 돈) → 커밋 때 `order_payment` 유니크 위반 → 전부 롤백, 보상 취소 없음. P8 때문에 성공 메시지는 이미 나간다. | `svc/CardPaymentConfirmService.java:51-87`, V34 `uq_order_payment_order_id` | 코드 확인 |
 | 6 | P8 | **카드 결과 이벤트를 outbox 없이 보낸다.** 트랜잭션 안에서 비트랜잭션 Kafka로 보내 성공 메시지는 커밋 전에 나가고, 롤백돼도 실패 메시지가 나간다. | `svc/CardPaymentConfirmService.java:34,87,97-101`, `kafka/KafkaCardConfirmResultEventPublisher.java:72` | 코드 확인 |
 | 7 | P5 | **Toss 취소 멱등키가 결제마다 고정**(`paymentKey + "-cancel"`). 같은 카드 결제의 두 번째 부분취소가 첫 응답을 다시 받을 수 있다. 금액이 같으면 실제 취소 없이 성공으로 기록된다. | `infrastructure/client/TossPaymentGatewayImpl.java:100`, 대조 `PaymentRefundService.java:797-801` | 코드 확인, Toss 멱등 동작은 추정 |
-| 8 | N4 | **주문 결제 성공 통지가 실패하면 결제 실패로 둔갑한다.** 성공 통지(`:45`)가 `try` 안이라, 지갑 차감이 커밋된 뒤 통지가 실패하면 catch가 FAILED를 order로 보낸다. | `svc/OrderPaymentApiService.java:41-56` | 코드 확인 |
+| 8 | N4 | **주문 결제 성공 통지가 실패하면 결제 실패로 둔갑한다.** 성공 통지(`:45`)가 `try` 안이라, 지갑 차감이 커밋된 뒤 통지가 실패하면 catch가 FAILED를 order로 보낸다. | `svc/OrderPaymentService.java:41-56` | 코드 확인 |
 | 8 | P9 | 같은 충전의 동시 확정. `Charge` 조회에 잠금이 없어 지갑에 두 번 입금될 수 있다. | `svc/ConfirmChargeService.java:51-54`, Toss 승인 키 `orderId`(`TossPaymentGatewayImpl.java:49`) | 잠금 없음 확인, 두 번째 Toss 성공 응답은 추정 |
 | 8 | P10 | 정산 지급 중복 방지가 조회 후 삽입. 원장 `(reference_type, reference_id)` 유니크가 없다. | `kafka/SellerSettlementPayoutRequestedEventConsumer.java:86-94` | 마이그레이션 grep 확인 |
 | 8 | P14 | 회원가입·구매확정 리스너에 DLQ 에러 핸들러가 없다. 반복 실패 시 넘어가면 지갑 미생성, 에스크로 미해제. | `infrastructure/config/KafkaConsumerConfig.java:55-65,88-96` | 설정 확인, 기본 핸들러 동작은 추정 |
 | 8 | P15 | 5회 실패한 outbox 이벤트를 되살릴 경로가 없다. 정산 후보 통지가 조용히 멈출 수 있다. | `OutboxJpaRepository.java:39`, `ent/OutboxEvent.java:107-110` | 코드 확인 |
-| 8 | P16 | 주문 결제 중복·통지 불일치: (a) 동시 중복 지갑 결제의 패자가 INTERNAL_ERROR 실패 통지를 보냄, (b) 결제와 결과 통지가 따로 커밋됨, (c) 카드 결제는 중복 확인 없이 Toss 승인 후 유니크 위반(N3), (d) 요청 검증 실패만 실패 통지 없이 400. | `svc/OrderPaymentApiService.java:26-27,37,52-55`, `PaymentEventPort.java:18-22` | 코드 확인 |
+| 8 | P16 | 주문 결제 중복·통지 불일치: (a) 동시 중복 지갑 결제의 패자가 INTERNAL_ERROR 실패 통지를 보냄, (b) 결제와 결과 통지가 따로 커밋됨, (c) 카드 결제는 중복 확인 없이 Toss 승인 후 유니크 위반(N3), (d) 요청 검증 실패만 실패 통지 없이 400. | `svc/OrderPaymentService.java:26-27,37,52-55`, `PaymentEventPort.java:18-22` | 코드 확인 |
 | 8 | P19 | **반품 배송비 6,000원이 반품 항목마다 공제된다.** order가 항목마다 따로 요청하므로 공제액은 항목 수 × 6,000원이다. 남는 금액(6,000원 미만 항목은 전액)은 HELD로 남아 정산되지 않고 판매자 탈퇴 검사를 영구히 막는다. | `svc/PaymentRefundService.java:60,213,248-264`, order `ReturnInspectService.java:87-92` | 코드 확인 |
 
 ### 1-2. 돈 흐름에는 영향이 없는 것 (설계 작업에서 함께 고침)
@@ -49,7 +49,7 @@
 | P3 | 결제 상태 갱신이 이번 환불을 빼고 합산해 상태 표시가 한 번 늦는다. 이 상태를 읽어 돈을 움직이는 곳은 없다. | `svc/PaymentRefundService.java:143,149,846-860` | O6 |
 | P13 | 환불 완료 통지 두 경로 모두 받는 쪽이 없다(order에 없는 엔드포인트 Feign 호출, 구독자 없는 토픽). | `svc/PaymentRefundService.java:862-892`, `OrderClient.java:25` | R6 |
 | P17 | 실패한 환불은 같은 취소 요청 ID로 다시 시도할 수 없다. | `svc/PaymentRefundService.java:94-97,102-105` | R3 |
-| P18 | 실패 코드 매핑이 `IllegalArgumentException`을 모두 잔액 부족으로 본다. | `svc/OrderPaymentApiService.java:50-51` | O4 |
+| P18 | 실패 코드 매핑이 `IllegalArgumentException`을 모두 잔액 부족으로 본다. | `svc/OrderPaymentService.java:50-51` | O4 |
 | P20 | 카드 결제 승인 때 `remainingAmount`에 0을 넣는다. 읽는 곳은 없다. | `svc/CardPaymentConfirmService.java:71-76` | K4 |
 ---
 
@@ -57,7 +57,7 @@
 
 | 진입점 | 호출 | 바뀌는 것 |
 |---|---|---|
-| `POST /api/payments/orders` (order Feign) | `OrderPaymentApiService` → `OrderPaymentService.payOrder` | 지갑 차감·원장, 항목별 에스크로 HELD, `EscrowTransaction`(HOLD), `OrderPayment`(WALLET)+배분, outbox 결과 |
+| `POST /api/payments/orders` (order Feign) | `OrderPaymentService.payOrder` → `holdPayment` | 지갑 차감·원장, 항목별 에스크로 HELD, `EscrowTransaction`(HOLD), `OrderPayment`(WALLET)+배분, outbox 결과 |
 | `POST /card/confirm` | `CardPaymentConfirmService` | order Feign 검증, 항목별 `CardTransaction`, Toss 승인, 에스크로 HELD(HOLD 기록 없음), `OrderPayment`(CARD)+배분, Kafka 직접 발행 |
 | `POST /charge`, `/charge/fail`, `/confirm` | `CreateChargeService`, `ConfirmChargeFailureService`, `ConfirmChargeService` | `Charge` 생성·리다이렉트 실패·Toss 승인 후 지갑 입금 |
 | `POST /withdrawals`, 관리자 `complete`/`fail` | `WithdrawService` | 출금 요청, 지갑 차감/환급 |
@@ -106,7 +106,7 @@
 ### 3-3. 주문 결제 (`OrderPayment`, 배분)
 - **행동**: 주문 하나를 누가, 얼마를, 어떤 수단으로 냈는지 기록하고 환불 누적으로 상태를 바꾼다. **환불이 돈을 어디로 돌려줄지의 근거**인데 지금 환불은 이걸 읽지 않고 카드 거래 개수로 추측한다(`PaymentRefundService.java:351-372`).
 - **어긋난 것**: 중복 결제를 에스크로 존재로 판단(`OrderPaymentService.java:59-63`), 누적 환불을 Service가 합산(P3), `REQUESTED`/`FAILED`/`MIXED` 생성 경로 없음, 배분 두 테이블은 쓰기만 함(조회 메서드·getter main 0), 결제 기록 생성이 지갑·카드 경로에 한 벌씩.
-- **새 객체**: **결제 항목 묶음**(`PaymentLines` 가칭) — 비어 있지 않음, 항목 중복 없음, 판매자 필수, 금액 > 0, 합계 = 총액. 지금 세 곳에 중복(`OrderPaymentApiService.java:108-134`, `OrderPaymentService.java:144-164`, `CardPaymentConfirmService.java:132-157`). 에스크로 목록 생성도 맡는다.
+- **새 객체**: **결제 항목 묶음**(`PaymentLines` 가칭) — 비어 있지 않음, 항목 중복 없음, 판매자 필수, 금액 > 0, 합계 = 총액. 지금 세 곳에 중복(`OrderPaymentService.java`(검증·보유 두 곳), `CardPaymentConfirmService.java:132-157`). 에스크로 목록 생성도 맡는다.
 - **행동 후보**: `OrderPayment`가 배분과 함께 생성, `refund(Money, now)`로 누적, `refundMethod()`, 구매자 확인.
 
 ### 3-4. 충전 (`Charge`)

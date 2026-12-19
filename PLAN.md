@@ -41,10 +41,11 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] payment 지갑 생성 흐름 — PR #19: member outbox로 가입 이벤트 유실 방지(V121), payment `member-signed-up.dlq`, 지갑 지연 생성 `findOrCreateWallet`, 요청 검증 규칙 문서(`.claude/rules/request-validation.md`)
 - [x] payment 에스크로 — PR #12: `Escrow.hold/release/refund`(환불은 HELD에서 남은 금액 전체만), `OrderEscrows`, `Money`(BIGINT), `order_item_id` 유니크, `EscrowTransaction` 제거(이력 API는 `EscrowEvents`가 에스크로에서 구성), 반품 배송비 공제 삭제 (V112~V115). 아래 '에스크로 설계'와 다른 점: `refunded_at` 유지, `refunded_amount` 삭제, 환불은 항목 전액만
 - [x] settlement 정산 단일화 — PR #21(프론트 PR #20, 2026-12-19): 월 정산·부분 정산·`PENDING` 제거, 판매자 요청 기반 단일 정산, payment 내부 API Feign 지급, `Money`(BIGINT), 옛 Kafka 지급 경로·유형별 원장 유형 정리, 판매자 알림 복구 (V125~V128). 후속은 '다음 작업 순서'와 '2단계 2-2'
+- [x] 정산 입금 동시성 보강 + payment Service 간 호출 제거(2026-12-19): `SettlementPayoutService`가 지갑 `ForUpdate` 락 뒤에 중복을 확인, V129 `wallet_transaction(reference_id)` 부분 유니크 인덱스(`reference_type='SETTLEMENT'`), 동시 입금 통합 테스트. `OrderPaymentApiService`를 `OrderPaymentService`에 합치고(`holdPayment`만 `TransactionTemplate`), 카드 승인은 검증 게이트웨이 직접 호출, 지갑 find-or-create는 `WalletRepository` default 메서드로. **배포 전 확인**: 운영 DB에 같은 정산의 중복 `SETTLEMENT` 원장이 있으면 V129가 실패하므로 `GROUP BY reference_id HAVING COUNT(*)>1`로 먼저 조회. **알려진 간헐 실패**: `OrderPaymentRollbackTest`(전체 실행 1회 실패, 원인 미확정), `CardPaymentCharacterizationTest`(변경 전에도 발생)
 
 ## 다음 작업 순서 (2026-12-19 정리)
 
-1. **정산 입금 동시성 보강** (payment, 마이그레이션 1개): `SettlementPayoutService.deposit`가 조회 후 입금(`isAlreadyPaid`)이라 동시 요청을 막지 못한다. 지갑 조회가 락 없는 `findByMemberId`(락 조회 `findByMemberIdForUpdate`는 있는데 안 씀), `Wallet`에 `@Version` 없음, `wallet_transaction`에 `(reference_type, reference_id)` 유니크 인덱스 없음 → 같은 정산의 동시 입금이 이중으로 들어가거나, 같은 판매자의 서로 다른 정산 두 건이 동시에 입금되면 잔액이 덮어써질 수 있다(코드상 가능, 재현은 아직 안 함). 할 일: 입금 시 지갑 `ForUpdate` 락 → **락을 잡은 뒤** 중복 확인 → `WHERE reference_type = 'SETTLEMENT'` 부분 유니크 인덱스(로컬의 같은 정산 중복 원장 1건 먼저 정리) → 동시 입금 통합 테스트(락을 빼면 실패하는지 확인) → 중복이면 예외 대신 로그(settlement가 응답을 못 받고 재시도해도 `COMPLETED`가 되도록 중복은 성공으로 응답해야 한다). 1-0의 T5, S2의 일부이므로 나머지 지갑 변경 경로의 락 통일은 T5에서 이어서 한다
+1. ~~**정산 입금 동시성 보강**~~ — 완료(2026-12-19, 아래 1단계 기록). 남은 지갑 변경 경로의 락 통일은 T5에서 잇는다
 2. **보안 2건**: `SettlementOpsController`(`/api/settlements/failed-payout/manual-retry`)에 권한 검사가 없다(게이트웨이 차단 여부부터 확인). 출금 계좌 암호화 키 기본값 제거(비어 있으면 기동 실패, '출금 후속 보안')
 3. **게이트웨이·배포 설정 확인**: `/api/settlements/**` 라우팅과 프론트 연동, Jenkins·docker-compose의 settlement용 `SERVICES_PAYMENT_URL`. 서비스를 따로 띄워서만 검증했다
 4. **구매확정 → 에스크로 해제 경로(T4)**: 7일 자동 확정이 이벤트를 안 보내 정산 후보가 안 생기고, 수동 확정이 반품 중 항목까지 푼다. 설계는 D1. order + payment, 별도 PR
@@ -306,7 +307,7 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - 서비스 호출부에서 `validateX` 다음에 `changeX`를 잇지 않는다. 검사는 변경하는 도메인 메서드 안에 둔다 (`OrderEscrows.refund`).
 - 마이그레이션이 컬럼을 지우면 개발 시드(`db/seed/dev_seed_*.sql`)도 같이 고친다.
 
-- 예외 타입을 바꾸면 그 예외를 `catch`해 결과 코드를 정하는 곳을 함께 고친다 (`OrderPaymentApiService` 사례).
+- 예외 타입을 바꾸면 그 예외를 `catch`해 결과 코드를 정하는 곳을 함께 고친다 (`OrderPaymentService.payOrder` 사례).
 - 상태를 없애거나 컬럼을 지우는 마이그레이션은 "남은 데이터가 있으면 중단"하는 검사를 먼저 두고, db-migration과 서비스를 함께 배포한다.
 - 서비스 사이 계약(API 경로, 이벤트 형식)을 바꿀 때는 서비스가 따로 배포되므로 받는 쪽이 옛 형식과 새 형식을 모두 받게 먼저 배포하고, 보내는 쪽을 바꾼 뒤, 옛 형식을 지운다.
 - 사실을 가진 서비스가 그 사실을 이벤트로 알린다. 다른 서비스의 규칙(예: order의 7일 자동 확정)을 받는 쪽에서 다시 계산하지 않는다.
