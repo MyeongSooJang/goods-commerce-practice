@@ -38,10 +38,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * 프론트 마이페이지에서 필요한 payment 조회 유스케이스를 담당한다.
- * 모든 조회는 인증 컨텍스트의 memberId 기준으로 본인 데이터만 반환한다.
- */
 @Service
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
@@ -56,9 +52,6 @@ public class PaymentSearchService {
     private final WithdrawRequestRepository withdrawRequestRepository;
     private final OrderPaymentRepository orderPaymentRepository;
 
-    /**
-     * 회원의 wallet 요약 정보를 조회한다.
-     */
     public WalletSummaryResult findWalletSummary(UUID memberId) {
         Wallet wallet = findWallet(memberId);
         return new WalletSummaryResult(
