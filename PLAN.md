@@ -274,7 +274,9 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 - [ ] 프론트 화면: 탭 이름 '월 정산 내역'·'부분 정산 가능'을 단일 정산 용어로, 전체 정산 버튼(지금은 '모두 선택 후 요청'으로 가능)
 - [ ] `SettlementOpsController`(`/api/settlements/failed-payout/manual-retry`)는 `authenticatedMember`를 받고도 권한 검사를 하지 않는다. 게이트웨이 차단 여부 확인
 - [ ] `settlement_year`·`settlement_month` 컬럼 정리(요청 시각과 중복)
-- [ ] payment 원장 `(reference_type, reference_id)` 부분 유니크(S2): 로컬에 같은 정산 ID의 원장이 두 줄인 테스트 데이터가 있어 추가 전에 정리가 필요하다(다른 환경은 확인하지 못함)
+- [x] payment 원장 `(reference_type, reference_id)` 부분 유니크(S2): V129로 추가(2026-12-19, 위 '정산 입금 동시성 보강' 기록). 운영 DB는 배포 전 중복 `SETTLEMENT` 원장 조회가 필요하다
+- [ ] 정산 입금 멱등 요청 검증: payment `SettlementPayoutService.deposit`은 같은 `settlementId`가 오면 금액이 달라도 조용히 성공 처리한다(중복 판단이 `settlementId`만 본다). 같은 요청일 때만 같은 결과를 주려면 기존 원장의 금액과 비교해 다르면 거절해야 한다. 지금은 settlement가 같은 정산의 금액을 바꿔 보내지 않아 문제가 없지만, 버그가 생겨도 알아채지 못한다. 기존 원장을 `Wallet`에 넘겨 비교하는 구조라 범위가 커서 후속으로 둔다
+- [ ] 정산 입금의 지갑 생성 위치: `deposit`이 `Wallet.create`로 객체를 매번 만든 뒤 `createIfAbsent`(`INSERT ... ON CONFLICT DO NOTHING`)를 부른다. 가입 이벤트 유실 대비(커밋 `0e3005f0`)라 유지하기로 했다(2026-12-19). 호출처(정산 입금, 충전, 가입 이벤트)가 같은 두 줄을 쓰므로, 지갑이 있으면 `SELECT FOR UPDATE`만 하고 없을 때만 생성하는 `Supplier<Wallet>` 방식으로 합칠지는 지갑(W1~W4) 정리 때 정한다
 
 ## 3단계: order
 
