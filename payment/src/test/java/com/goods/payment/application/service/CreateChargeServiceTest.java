@@ -86,9 +86,7 @@ class CreateChargeServiceTest {
     @Test
     @DisplayName("memberId가 null이면 InvalidChargeRequestException이 발생한다")
     void createCharge_nullMemberId_throwsException() {
-        ChargeCreateCommand command = new ChargeCreateCommand(null, amount(10_000L));
-
-        assertThatThrownBy(() -> createChargeService.createCharge(command))
+        assertThatThrownBy(() -> new ChargeCreateCommand(null, amount(10_000L)))
                 .isInstanceOf(InvalidChargeRequestException.class);
     }
 
@@ -96,6 +94,8 @@ class CreateChargeServiceTest {
     @DisplayName("amount가 0이면 InvalidChargeRequestException이 발생한다")
     void createCharge_zeroAmount_throwsException() {
         ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(0L));
+        given(timeProvider.now()).willReturn(now);
+        willReturn(chargeId).given(idGenerator).generateUuid();
 
         assertThatThrownBy(() -> createChargeService.createCharge(command))
                 .isInstanceOf(InvalidChargeRequestException.class);
@@ -105,6 +105,8 @@ class CreateChargeServiceTest {
     @DisplayName("amount가 음수이면 InvalidChargeRequestException이 발생한다")
     void createCharge_negativeAmount_throwsException() {
         ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(-1_000L));
+        given(timeProvider.now()).willReturn(now);
+        willReturn(chargeId).given(idGenerator).generateUuid();
 
         assertThatThrownBy(() -> createChargeService.createCharge(command))
                 .isInstanceOf(InvalidChargeRequestException.class);

@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,6 +25,8 @@ import lombok.NoArgsConstructor;
  * 요청 생성 이후 PENDING, SUCCESS, FAILED, CANCELLED 상태 전이를 스스로 보장한다.
  */
 public class Charge extends AssignedIdEntity {
+
+    private static final String DEFAULT_FAILURE_REASON = "Payment confirmation failed.";
 
     @Id
     @Column(name = "charge_id", nullable = false, updatable = false)
@@ -107,6 +110,9 @@ public class Charge extends AssignedIdEntity {
             String pgOrderId,
             LocalDateTime requestedAt
     ) {
+        if (requestedAmount != null && requestedAmount.signum() <= 0) {
+            throw new InvalidChargeRequestException("금액은 0보다 커야 합니다.");
+        }
         return new Charge(
                 id,
                 memberId,
@@ -125,6 +131,19 @@ public class Charge extends AssignedIdEntity {
     }
 
     /**
+     * PG 승인을 요청하기 전에 대기 상태이고 PG 주문 ID와 금액이 충전 요청과 일치하는지 검증한다.
+     */
+    public void validateConfirmable(String pgOrderId, BigDecimal amount) {
+        validatePendingStatus();
+        if (!Objects.equals(this.pgOrderId, pgOrderId)) {
+            throw new InvalidChargeRequestException("PG 주문 ID가 충전 요청 정보와 일치하지 않습니다.");
+        }
+        if (requestedAmount.compareTo(amount) != 0) {
+            throw new InvalidChargeRequestException("승인 금액이 충전 요청 금액과 일치하지 않습니다.");
+        }
+    }
+
+    /**
      * PG 확인 완료 정보를 반영하고 charge를 SUCCESS 상태로 이행한다.
      */
     public void approve(BigDecimal approvedAmount, String pgPaymentKey, LocalDateTime approvedAt, String tossBankCode) {
@@ -139,10 +158,10 @@ public class Charge extends AssignedIdEntity {
     }
 
     // 충전 실패 리다이렉트 이유를 기록하고 charge를 REDIRECT_FAILED 상태로 이행한다.
-    public void failAtRedirect(String failureReason, LocalDateTime failedAt) {
+    public void failAtRedirect(String failureCode, String failureMessage, LocalDateTime failedAt) {
         validatePendingStatus();
         this.failedAt = Objects.requireNonNull(failedAt);
-        this.failureReason = Objects.requireNonNull(failureReason);
+        this.failureReason = formatRedirectFailureReason(failureCode, failureMessage);
         this.chargeStatus = ChargeStatus.REDIRECT_FAILED;
     }
 
@@ -152,7 +171,7 @@ public class Charge extends AssignedIdEntity {
     public void fail(String failureReason, LocalDateTime failedAt) {
         validatePendingStatus();
         this.failedAt = Objects.requireNonNull(failedAt);
-        this.failureReason = Objects.requireNonNull(failureReason);
+        this.failureReason = failureReason == null || failureReason.isBlank() ? DEFAULT_FAILURE_REASON : failureReason;
         this.chargeStatus = ChargeStatus.CONFIRM_FAILED;
     }
 
@@ -180,6 +199,13 @@ public class Charge extends AssignedIdEntity {
     // 현재 충전 상태가 확인 완료인지 확인한다.
     public boolean isSuccess() {
         return chargeStatus == ChargeStatus.CONFIRM_SUCCESS;
+    }
+
+    private String formatRedirectFailureReason(String failureCode, String failureMessage) {
+        if (failureCode == null || failureCode.isBlank()) {
+            return Objects.requireNonNull(failureMessage);
+        }
+        return "[%s] %s".formatted(failureCode, failureMessage);
     }
 
     /**

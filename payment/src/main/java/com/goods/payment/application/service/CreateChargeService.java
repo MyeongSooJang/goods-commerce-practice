@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.ChargeCreateCommand;
 import com.goods.payment.application.dto.ChargeCreateResult;
-import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.repository.ChargeRepository;
@@ -35,8 +34,6 @@ public class CreateChargeService {
      * 이 단계에서는 외부 PG를 호출하지 않으므로 금액은 아직 지갑에 반영되지 않는다.
      */
     public ChargeCreateResult createCharge(ChargeCreateCommand command) {
-        validateCommand(command);
-
         LocalDateTime requestedAt = timeProvider.now();
         Wallet wallet = walletRepository.findOrCreateByMemberId(
                 Wallet.create(idGenerator.generateUuid(), command.memberId(), requestedAt));
@@ -64,18 +61,5 @@ public class CreateChargeService {
                 charge.getRequestedAmount(),
                 charge.getChargeStatus()
         );
-    }
-
-    /**
-     * create 단계에서 필요한 최소 입력만 검증한다.
-     * charge 상태나 PG 응답 검증은 confirm 단계에서 이어서 처리한다.
-     */
-    private void validateCommand(ChargeCreateCommand command) {
-        if (command.memberId() == null) {
-            throw new InvalidChargeRequestException("회원 ID는 필수입니다.");
-        }
-        if (command.amount() == null || command.amount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
-            throw new InvalidChargeRequestException("금액은 0보다 커야 합니다.");
-        }
     }
 }

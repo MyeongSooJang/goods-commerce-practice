@@ -22,7 +22,6 @@ import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
-import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -57,7 +56,7 @@ class ConfirmChargeServiceTest {
     private IdGenerator idGenerator;
 
     @Mock
-    private TimeProvider timeProvider;
+    private ChargeFailureRecorder chargeFailureRecorder;
 
     @InjectMocks
     private ConfirmChargeService confirmChargeService;
@@ -244,20 +243,18 @@ class ConfirmChargeServiceTest {
         }
 
         @Test
-        @DisplayName("gateway failure marks charge failed only")
+        @DisplayName("gateway failure records failure in separate transaction only")
         void confirmCharge_tossGatewayFails_marksChargeFailedOnly() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong()))
                     .willThrow(new PaymentGatewayException("confirm rejected"));
-            given(timeProvider.now()).willReturn(now.plusMinutes(3));
-            given(chargeRepository.save(any(Charge.class))).willAnswer(invocation -> invocation.getArgument(0));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
                     .isInstanceOf(PaymentGatewayException.class)
                     .hasMessageContaining("confirm rejected");
 
-            assertThat(pendingCharge.getChargeStatus()).isEqualTo(ChargeStatus.CONFIRM_FAILED);
+            verify(chargeFailureRecorder).recordConfirmFailure(chargeId, "confirm rejected");
             verify(walletRepository, never()).save(any());
             verify(walletTransactionRepository, never()).save(any());
         }
@@ -265,18 +262,14 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("null charge id throws invalid request")
         void confirmCharge_nullChargeId_throwsException() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(null, "payKey-001", pgOrderId, amount(10_000L));
-
-            assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
+            assertThatThrownBy(() -> new ChargeConfirmCommand(null, "payKey-001", pgOrderId, amount(10_000L)))
                     .isInstanceOf(InvalidChargeRequestException.class);
         }
 
         @Test
         @DisplayName("blank payment key throws invalid request")
         void confirmCharge_blankPaymentKey_throwsException() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "  ", pgOrderId, amount(10_000L));
-
-            assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
+            assertThatThrownBy(() -> new ChargeConfirmCommand(chargeId, "  ", pgOrderId, amount(10_000L)))
                     .isInstanceOf(InvalidChargeRequestException.class);
         }
 

@@ -7,19 +7,14 @@ import com.goods.payment.application.dto.ChargeConfirmResult;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
-import com.goods.payment.common.exception.ChargeConfirmationMismatchException;
 import com.goods.payment.common.exception.ChargeNotFoundException;
-import com.goods.payment.common.exception.InvalidChargeRequestException;
-import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
-import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.domain.model.Money;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,32 +34,16 @@ public class ConfirmChargeService {
     private final WalletTransactionRepository walletTransactionRepository;
     private final TossPaymentGateway tossPaymentGateway;
     private final IdGenerator idGenerator;
-    private final TimeProvider timeProvider;
+    private final ChargeFailureRecorder chargeFailureRecorder;
 
     /**
      * charge 요청 정보와 PG 승인 응답을 대조한 뒤 wallet 잔액을 증가시킨다.
      * PG 호출이 실패하면 charge만 FAILED로 기록하고 wallet 변경은 수행하지 않는다.
      */
     public ChargeConfirmResult confirmCharge(ChargeConfirmCommand command) {
-        validateCommand(command);
-
-        // 충전 내역을 조회하여 PENDING 상태인지, PG 승인 정보와 일치하는지 검증한다.
         Charge charge = chargeRepository.findById(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
-
-        if (!charge.isPending()) {
-            throw new IllegalStateException("Charge is not pending.");
-        }
-        // 데이터 무결성 검사를 위하여 PG 승인 응답과 charge 요청 정보를 대조한다.
-        if (!Objects.equals(charge.getPgOrderId(), command.pgOrderId())) {
-            throw new InvalidChargeRequestException("PG 주문 ID가 충전 요청 정보와 일치하지 않습니다.");
-        }
-        // 금액 검증은 pg 요청에서 온 금액과 기록된 금액을 모두 비교
-        if (charge.getRequestedAmount() == null
-                || command.amount() == null
-                || charge.getRequestedAmount().compareTo(command.amount()) != 0) {
-            throw new InvalidChargeRequestException("승인 금액이 충전 요청 금액과 일치하지 않습니다.");
-        }
+        charge.validateConfirmable(command.pgOrderId(), command.amount());
 
         TossPaymentConfirmation confirmation;
         try {
@@ -73,14 +52,11 @@ public class ConfirmChargeService {
                     command.pgOrderId(),
                     command.amount().longValueExact()
             );
-            validateConfirmation(command, confirmation);
-        } catch (PaymentGatewayException e) {
-            failCharge(charge, e.getMessage());
-            throw e;
         } catch (RuntimeException e) {
-            failCharge(charge, e.getMessage());
+            chargeFailureRecorder.recordConfirmFailure(charge.getId(), e.getMessage());
             throw e;
         }
+        confirmation.validateChargeConfirmation(command.paymentKey(), command.pgOrderId(), command.amount());
         // 지갑을 조회
         Wallet wallet = walletRepository.findByWalletId(charge.getWalletId())
                 .orElseThrow(WalletNotFoundException::new);
@@ -89,7 +65,7 @@ public class ConfirmChargeService {
                 BigDecimal.valueOf(confirmation.approvedAmount()),
                 confirmation.paymentKey(),
                 confirmation.approvedAt(),
-                resolveTossBankCode(confirmation)
+                confirmation.resolveBankCode()
         );
 
         Money approvedAmount = new Money(confirmation.approvedAmount());
@@ -111,61 +87,5 @@ public class ConfirmChargeService {
                 BigDecimal.valueOf(wallet.getBalance().amount()),
                 charge.getApprovedAt()
         );
-    }
-
-    private void validateCommand(ChargeConfirmCommand command) {
-        if (command.chargeId() == null) {
-            throw new InvalidChargeRequestException("충전 ID는 필수입니다.");
-        }
-        if (command.paymentKey() == null || command.paymentKey().isBlank()) {
-            throw new InvalidChargeRequestException("paymentKey는 필수입니다.");
-        }
-        if (command.pgOrderId() == null || command.pgOrderId().isBlank()) {
-            throw new InvalidChargeRequestException("PG 주문 ID는 필수입니다.");
-        }
-        if (command.amount() == null || command.amount().compareTo(java.math.BigDecimal.ZERO) <= 0) {
-            throw new InvalidChargeRequestException("금액은 0보다 커야 합니다.");
-        }
-    }
-
-    private void validateConfirmation(
-            ChargeConfirmCommand command,
-            TossPaymentConfirmation confirmation
-    ) {
-        if (!Objects.equals(confirmation.paymentKey(), command.paymentKey())) {
-            throw new ChargeConfirmationMismatchException("Toss 승인 응답의 paymentKey가 충전 요청과 일치하지 않습니다.");
-        }
-        if (!Objects.equals(confirmation.orderId(), command.pgOrderId())) {
-            throw new ChargeConfirmationMismatchException("Toss 승인 응답의 orderId가 충전 요청과 일치하지 않습니다.");
-        }
-        if (command.amount().compareTo(BigDecimal.valueOf(confirmation.approvedAmount())) != 0) {
-            throw new ChargeConfirmationMismatchException("Toss 승인 금액이 충전 요청 금액과 일치하지 않습니다.");
-        }
-    }
-
-    /**
-     * PG 승인 실패를 charge 이력에 남긴다.
-     * wallet 반영 이전 단계에서만 호출되므로 실패 기록과 지갑 변경이 섞이지 않는다.
-     */
-    private void failCharge(Charge charge, String failureReason) {
-        charge.fail(resolveFailureReason(failureReason), timeProvider.now());
-        chargeRepository.save(charge);
-    }
-
-    private String resolveFailureReason(String failureReason) {
-        if (failureReason == null || failureReason.isBlank()) {
-            return "Payment confirmation failed.";
-        }
-        return failureReason;
-    }
-
-    private String resolveTossBankCode(TossPaymentConfirmation confirmation) {
-        if (!"계좌이체".equals(confirmation.method())) {
-            return null;
-        }
-        if (confirmation.transferBankCode() == null || confirmation.transferBankCode().isBlank()) {
-            throw new PaymentGatewayException("토스 계좌이체 응답에 bankCode가 없습니다.");
-        }
-        return confirmation.transferBankCode();
     }
 }
