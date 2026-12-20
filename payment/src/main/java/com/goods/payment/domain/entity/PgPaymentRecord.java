@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -122,5 +123,17 @@ public class PgPaymentRecord extends AssignedIdEntity {
                 exception.getHttpStatus(),
                 exception.getResponseBody(),
                 recordedAt);
+    }
+
+    public static Optional<PgPaymentRecord> createIfResponded(UUID id,
+                                                              String paymentKey,
+                                                              String orderId,
+                                                              PaymentGatewayException exception,
+                                                              LocalDateTime recordedAt)
+    {
+        if (!exception.hasResponse()) {
+            return Optional.empty();
+        }
+        return Optional.of(create(id, paymentKey, orderId, exception, recordedAt));
     }
 }

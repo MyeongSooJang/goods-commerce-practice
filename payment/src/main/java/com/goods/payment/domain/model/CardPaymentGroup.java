@@ -75,6 +75,10 @@ public class CardPaymentGroup {
         }
     }
 
+    public boolean isSupersededBy(List<CardTransaction> orderPayments) {
+        return findApproved(orderPayments).isPresent();
+    }
+
     public boolean isPending() {
         return transactions.stream().allMatch(CardTransaction::isPending);
     }

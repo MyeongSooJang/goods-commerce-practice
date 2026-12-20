@@ -10,6 +10,7 @@ import com.goods.payment.domain.entity.OrderPaymentAllocation;
 import com.goods.payment.domain.entity.PgPaymentRecord;
 import com.goods.payment.domain.enumtype.CardTransactionStatus;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
+import com.goods.payment.domain.model.CardFailureReason;
 import com.goods.payment.domain.model.CardPaymentGroup;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.OrderEscrows;
@@ -40,8 +41,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class CardPaymentConfirmService {
-
-    private static final String DEFAULT_FAILURE_REASON = "카드 결제 승인 처리에 실패했습니다.";
 
     private final CardTransactionRepository cardTransactionRepository;
     private final EscrowRepository escrowRepository;
@@ -77,14 +76,10 @@ public class CardPaymentConfirmService {
         if (!group.isPending()) {
             return;
         }
-        CardPaymentConfirmCommand command = new CardPaymentConfirmCommand(
-                group.findBuyerId(),
-                group.findOrderId(),
-                group.findPaymentKey(),
-                group.findRequestedAmount().amount());
+        CardPaymentConfirmCommand command = CardPaymentConfirmCommand.restore(group);
 
         List<CardTransaction> orderPayments = cardTransactionRepository.findPaymentsByPgOrderId(command.orderId().toString());
-        if (CardPaymentGroup.findApproved(orderPayments).isPresent()) {
+        if (group.isSupersededBy(orderPayments)) {
             log.warn("같은 주문의 다른 카드 결제가 이미 승인되어 대기 결제를 실패 처리합니다. transactionGroupId={}", groupId);
             failPayment(groupId);
             return;
@@ -177,15 +172,13 @@ public class CardPaymentConfirmService {
     }
 
     private void saveRejectionRecord(CardPaymentConfirmCommand command, PaymentGatewayException exception) {
-        if (!exception.hasResponse()) {
-            return;
-        }
-        savePgRecord(PgPaymentRecord.create(
-                idGenerator.generateUuid(),
-                command.paymentKey(),
-                command.orderId().toString(),
-                exception,
-                timeProvider.now()));
+        PgPaymentRecord.createIfResponded(
+                        idGenerator.generateUuid(),
+                        command.paymentKey(),
+                        command.orderId().toString(),
+                        exception,
+                        timeProvider.now())
+                .ifPresent(this::savePgRecord);
     }
 
     private void savePgRecord(PgPaymentRecord record) {
@@ -252,14 +245,7 @@ public class CardPaymentConfirmService {
     }
 
     private String resolveFailureReason(Exception exception) {
-        return resolveFailureReason(exception.getMessage());
-    }
-
-    private String resolveFailureReason(String failureReason) {
-        if (failureReason == null || failureReason.isBlank()) {
-            return DEFAULT_FAILURE_REASON;
-        }
-        return failureReason;
+        return new CardFailureReason(exception.getMessage()).value();
     }
 
     private void saveOrderPaymentRecords(
