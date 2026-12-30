@@ -19,7 +19,6 @@ import com.goods.payment.application.dto.OrderPaymentApiResult;
 import com.goods.payment.presentation.dto.response.WalletSummaryResponse;
 import com.goods.common.security.auth.dto.AuthenticatedMember;
 import com.goods.common.security.auth.enumtype.MemberRole;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -117,20 +116,20 @@ class PaymentControllerTest {
         OrderPaymentApiCommand request = new OrderPaymentApiCommand(
                 orderId,
                 buyerId,
-                BigDecimal.valueOf(12000L),
+                12000L,
                 Instant.parse("2026-04-01T10:00:00Z"),
                 List.of(new OrderPaymentApiLineCommand(
                         UUID.randomUUID(),
                         UUID.randomUUID(),
-                        BigDecimal.valueOf(12000L),
+                        12000L,
                         1,
-                        BigDecimal.valueOf(12000L)
+                        12000L
                 ))
         );
         given(orderPaymentService.payOrder(request)).willReturn(new OrderPaymentApiResult(
                 orderId,
                 buyerId,
-                BigDecimal.valueOf(12000L),
+                12000L,
                 "SUCCESS",
                 null
         ));

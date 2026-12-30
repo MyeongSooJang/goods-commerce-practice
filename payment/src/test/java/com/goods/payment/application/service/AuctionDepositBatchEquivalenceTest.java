@@ -12,7 +12,6 @@ import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.WalletFixture;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -89,7 +88,7 @@ class AuctionDepositBatchEquivalenceTest {
             Map<UUID, String> held = new HashMap<>();
             deposits.all().values().stream().filter(AuctionDeposit::isHeld).forEach(deposit ->
                     held.put(deposit.getAuctionId(), deposit.getBidId()
-                            + "/" + deposit.getDepositAmount().stripTrailingZeros()
+                            + "/" + deposit.getDepositAmount().amount()
                             + "/" + holdBalanceAfter(deposit)));
             return held;
         }
@@ -104,7 +103,7 @@ class AuctionDepositBatchEquivalenceTest {
     }
 
     private AuctionDepositCommand bid(UUID auctionId, UUID bidderId, long fee) {
-        return new AuctionDepositCommand(UUID.randomUUID(), auctionId, bidderId, BigDecimal.valueOf(fee));
+        return new AuctionDepositCommand(UUID.randomUUID(), auctionId, bidderId, fee);
     }
 
     private Map<UUID, Long> balances(long a, long b, long c) {

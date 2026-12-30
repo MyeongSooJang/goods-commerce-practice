@@ -42,7 +42,7 @@ public class OrderEscrows {
                         orderId,
                         orderItem.orderItemId(),
                         orderItem.sellerId(),
-                        new Money(orderItem.lineAmount().longValueExact()),
+                        new Money(orderItem.lineAmount()),
                         now
                 ))
                 .toList();

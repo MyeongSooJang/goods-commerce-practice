@@ -1,6 +1,5 @@
 package com.goods.payment.application.dto;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -11,7 +10,7 @@ import java.util.UUID;
 public record OrderPaymentApiResult(
         UUID orderId,
         UUID buyerMemberId,
-        BigDecimal amount,
+        long amount,
         String status,
         String reasonCode
 ) {

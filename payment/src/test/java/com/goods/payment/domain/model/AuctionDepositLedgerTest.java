@@ -9,7 +9,6 @@ import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
 import com.goods.payment.domain.service.IdGenerator;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -29,8 +28,8 @@ class AuctionDepositLedgerTest {
         return WalletFixture.withBalance(UUID.randomUUID(), memberId, balance, NOW);
     }
 
-    private BigDecimal won(long value) {
-        return BigDecimal.valueOf(value);
+    private Money won(long value) {
+        return new Money(value);
     }
 
     @Test

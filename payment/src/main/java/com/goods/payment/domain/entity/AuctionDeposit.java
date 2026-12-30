@@ -2,13 +2,14 @@ package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.AuctionDepositStatus;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -35,8 +36,9 @@ public class AuctionDeposit extends AssignedIdEntity {
     @Column(name = "bidder_id", nullable = false, updatable = false)
     private UUID bidderId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "deposit_amount", nullable = false)
-    private BigDecimal depositAmount;
+    private Money depositAmount;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -59,7 +61,7 @@ public class AuctionDeposit extends AssignedIdEntity {
             UUID bidId,
             UUID auctionId,
             UUID bidderId,
-            BigDecimal depositAmount,
+            Money depositAmount,
             AuctionDepositStatus status,
             UUID holdWalletTransactionId,
             UUID refundWalletTransactionId,
@@ -83,7 +85,7 @@ public class AuctionDeposit extends AssignedIdEntity {
             UUID bidId,
             UUID auctionId,
             UUID bidderId,
-            BigDecimal depositAmount,
+            Money depositAmount,
             UUID holdWalletTransactionId,
             LocalDateTime createdAt
     ) {
@@ -111,7 +113,7 @@ public class AuctionDeposit extends AssignedIdEntity {
             throw new IllegalArgumentException("예치금을 건 입찰자의 지갑이 아닙니다.");
         }
         WalletTransaction refundTransaction = wallet.returnAuctionDeposit(refundTransactionId,
-                                                                          new Money(depositAmount.longValueExact()),
+                                                                          depositAmount,
                                                                           auctionId,
                                                                           refundedAt);
         refund(refundTransaction.getId(), refundedAt);
@@ -135,8 +137,8 @@ public class AuctionDeposit extends AssignedIdEntity {
         }
     }
 
-    private static BigDecimal validatePositiveAmount(BigDecimal amount) {
-        if (Objects.requireNonNull(amount).compareTo(BigDecimal.ZERO) <= 0) {
+    private static Money validatePositiveAmount(Money amount) {
+        if (!Objects.requireNonNull(amount).isPositive()) {
             throw new IllegalArgumentException("depositAmount는 0보다 커야 합니다.");
         }
         return amount;

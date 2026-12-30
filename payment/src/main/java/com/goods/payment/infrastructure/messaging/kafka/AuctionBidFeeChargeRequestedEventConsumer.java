@@ -14,7 +14,6 @@ import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeChargeFai
 import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeChargeRequestMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.BidFeeChargeSucceededMessage;
 import com.goods.common.event.contract.EventEnvelope;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -248,7 +247,7 @@ public class AuctionBidFeeChargeRequestedEventConsumer {
         if (event.highestBidderId() == null) {
             throw new AuctionBidFeeEventValidationException(ErrorCode.AUCTION_BID_FEE_HIGHEST_BIDDER_REQUIRED);
         }
-        if (event.highestBidderFee() == null || event.highestBidderFee().compareTo(BigDecimal.ZERO) <= 0) {
+        if (event.highestBidderFee() == null || event.highestBidderFee() <= 0) {
             throw new AuctionBidFeeEventValidationException(ErrorCode.AUCTION_BID_FEE_HIGHEST_FEE_INVALID);
         }
     }

@@ -4,7 +4,6 @@ import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -18,17 +17,15 @@ public record OrderPaymentApiLineCommand(
         @NotNull(message = "판매자 ID는 필수입니다.")
         UUID sellerId,
 
-        @NotNull(message = "주문 시점 단가는 필수입니다.")
         @Positive(message = "주문 시점 단가는 0보다 커야 합니다.")
-        BigDecimal unitPriceSnapshot,
+        long unitPriceSnapshot,
 
         @NotNull(message = "수량은 필수입니다.")
         @Positive(message = "수량은 0보다 커야 합니다.")
         Integer quantity,
 
-        @NotNull(message = "주문 항목 총액은 필수입니다.")
         @Positive(message = "주문 항목 총액은 0보다 커야 합니다.")
-        BigDecimal lineTotalPrice
+        long lineTotalPrice
 ) {
 
     public OrderPaymentValidationItemData createPaymentLine() {

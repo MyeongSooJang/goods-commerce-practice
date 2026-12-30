@@ -1,6 +1,5 @@
 package com.goods.payment.application.dto;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -12,7 +11,7 @@ public record OrderPaymentResult(
         UUID orderId,
         UUID buyerWalletId,
         List<UUID> escrowIds,
-        BigDecimal paidAmount,
-        BigDecimal buyerWalletBalance
+        long paidAmount,
+        long buyerWalletBalance
 ) {
 }

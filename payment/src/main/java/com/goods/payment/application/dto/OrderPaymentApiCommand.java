@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -23,9 +22,8 @@ public record OrderPaymentApiCommand(
         @NotNull(message = "구매자 ID는 필수입니다.")
         UUID buyerId,
 
-        @NotNull(message = "총 결제 금액은 필수입니다.")
         @Positive(message = "총 결제 금액은 0보다 커야 합니다.")
-        BigDecimal totalPrice,
+        long totalPrice,
 
         @NotNull(message = "요청 시각은 필수입니다.")
         Instant requestedAt,

@@ -22,7 +22,7 @@ public class OrderPaymentValidationGatewayImpl implements OrderPaymentValidation
     }
 
     @Override
-    public OrderPaymentValidationData validate(UUID orderId, UUID buyerId, java.math.BigDecimal amount) {
+    public OrderPaymentValidationData validate(UUID orderId, UUID buyerId, long amount) {
         try {
             var response = orderClient.validatePayment(
                     orderId,

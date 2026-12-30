@@ -27,7 +27,6 @@ import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.TossPaymentCancellation;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -596,7 +595,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
     private void orderValidatesAs(UUID orderId, UUID buyerId, List<PaymentLineFixture> lines) {
         List<OrderPaymentValidationItemData> items = lines.stream()
                 .map(line -> new OrderPaymentValidationItemData(
-                        line.orderItemId(), line.sellerId(), BigDecimal.valueOf(line.amount())))
+                        line.orderItemId(), line.sellerId(), line.amount()))
                 .toList();
         given(orderPaymentValidationGateway.validate(eq(orderId), eq(buyerId), any()))
                 .willReturn(new OrderPaymentValidationData(items));

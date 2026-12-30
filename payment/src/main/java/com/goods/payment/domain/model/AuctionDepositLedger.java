@@ -7,7 +7,6 @@ import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.service.IdGenerator;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,7 +24,7 @@ import java.util.UUID;
  */
 public class AuctionDepositLedger {
 
-    public record HeldBid(UUID bidId, UUID auctionId, UUID bidderId, BigDecimal amount, WalletTransaction holdTransaction) {
+    public record HeldBid(UUID bidId, UUID auctionId, UUID bidderId, Money amount, WalletTransaction holdTransaction) {
     }
 
     public record OpeningRefund(AuctionDeposit deposit, WalletTransaction refundTransaction) {
@@ -39,7 +38,7 @@ public class AuctionDepositLedger {
     }
 
     /** 경매의 현재 HELD. openingDeposit이 있으면 묶음 시작 전부터 DB에 있던 보증금이다. */
-    private record CurrentHold(UUID bidId, UUID bidderId, BigDecimal amount, WalletTransaction holdTransaction,
+    private record CurrentHold(UUID bidId, UUID bidderId, Money amount, WalletTransaction holdTransaction,
                                AuctionDeposit openingDeposit) {
     }
 
@@ -67,26 +66,25 @@ public class AuctionDepositLedger {
         return new AuctionDepositLedger(wallets, openingHeldDeposits, idGenerator);
     }
 
-    public BidFeeOutcome place(UUID bidId, UUID auctionId, UUID bidderId, BigDecimal fee, LocalDateTime now) {
+    public BidFeeOutcome place(UUID bidId, UUID auctionId, UUID bidderId, Money fee, LocalDateTime now) {
         CurrentHold previous = holdByAuctionId.get(auctionId);
         Wallet previousWallet = previous == null ? null : walletsByMemberId.get(previous.bidderId());
         Wallet bidderWallet = walletsByMemberId.get(bidderId);
         if ((previous != null && previousWallet == null) || bidderWallet == null) {
             return failed(bidId, auctionId, new WalletNotFoundException());
         }
-        Money holdAmount = new Money(fee.longValueExact());
-        Money pendingRefund = isRefundedToBidder(previous, bidderId) ? new Money(previous.amount().longValueExact()) : Money.ZERO;
-        if (!bidderWallet.canCover(holdAmount, pendingRefund)) {
+        Money pendingRefund = isRefundedToBidder(previous, bidderId) ? previous.amount() : Money.ZERO;
+        if (!bidderWallet.canCover(fee, pendingRefund)) {
             return failed(bidId, auctionId, new InsufficientWalletBalanceException());
         }
 
         if (previous != null) {
             WalletTransaction refundTransaction = previousWallet.returnAuctionDeposit(
-                    idGenerator.generateUuid(), new Money(previous.amount().longValueExact()), auctionId, now);
+                    idGenerator.generateUuid(), previous.amount(), auctionId, now);
             recordOpeningRefund(previous, refundTransaction);
         }
         WalletTransaction holdTransaction = bidderWallet.holdAuctionDeposit(
-                idGenerator.generateUuid(), holdAmount, auctionId, now);
+                idGenerator.generateUuid(), fee, auctionId, now);
         holdByAuctionId.put(auctionId, new CurrentHold(bidId, bidderId, fee, holdTransaction, null));
         return new BidFeeOutcome(bidId, auctionId, null);
     }

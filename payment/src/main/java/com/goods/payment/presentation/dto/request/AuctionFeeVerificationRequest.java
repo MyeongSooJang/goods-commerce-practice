@@ -1,9 +1,7 @@
 package com.goods.payment.presentation.dto.request;
 
-import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
-import java.math.BigDecimal;
+import jakarta.validation.constraints.Positive;
 import java.util.UUID;
 
 public record AuctionFeeVerificationRequest(
@@ -15,16 +13,14 @@ public record AuctionFeeVerificationRequest(
 
         UUID previousBidderId,
 
-        @Digits(integer = 19, fraction = 2, message = "previousBidderPaidFee 형식이 올바르지 않습니다.")
-        @DecimalMin(value = "0.01", message = "previousBidderPaidFee는 0보다 커야 합니다.")
-        BigDecimal previousBidderPaidFee,
+        @Positive(message = "previousBidderPaidFee는 0보다 커야 합니다.")
+        Long previousBidderPaidFee,
 
         @NotNull(message = "highestBidderId는 필수입니다.")
         UUID highestBidderId,
 
         @NotNull(message = "highestBidderFee는 필수입니다.")
-        @Digits(integer = 19, fraction = 2, message = "highestBidderFee 형식이 올바르지 않습니다.")
-        @DecimalMin(value = "0.01", message = "highestBidderFee는 0보다 커야 합니다.")
-        BigDecimal highestBidderFee
+        @Positive(message = "highestBidderFee는 0보다 커야 합니다.")
+        Long highestBidderFee
 ) {
 }

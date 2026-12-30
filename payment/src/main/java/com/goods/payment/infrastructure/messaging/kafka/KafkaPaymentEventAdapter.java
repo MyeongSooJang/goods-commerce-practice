@@ -19,7 +19,6 @@ import com.goods.payment.infrastructure.messaging.kafka.contract.OrderRefundResu
 import com.goods.payment.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultMessage;
 import com.goods.payment.infrastructure.messaging.kafka.contract.SellerSettlementPayoutResultStatus;
 import com.goods.payment.infrastructure.messaging.kafka.contract.SettlementCandidateCreatedMessage;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -57,7 +56,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
 
     @Override
     @Transactional
-    public void announceOrderPaymentSucceeded(UUID orderId, UUID buyerMemberId, BigDecimal amount) {
+    public void announceOrderPaymentSucceeded(UUID orderId, UUID buyerMemberId, long amount) {
         saveOrderPaymentResult(new OrderPaymentResultMessage(
                 UUID.randomUUID(),
                 orderId,
@@ -74,7 +73,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
     public void announceOrderPaymentFailed(
             UUID orderId,
             UUID buyerMemberId,
-            BigDecimal amount,
+            long amount,
             OrderPaymentFailureCode reason
     ) {
         saveOrderPaymentResult(new OrderPaymentResultMessage(
@@ -150,7 +149,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
                                 escrow.getOrderId(),
                                 escrow.getId(),
                                 escrow.getSellerMemberId(),
-                                BigDecimal.valueOf(escrow.getAmount().amount()),
+                                escrow.getAmount().amount(),
                                 escrow.getReleasedAt().atZone(KOREA_ZONE_ID).toInstant(),
                                 confirmationType,
                                 occurredAt.atZone(KOREA_ZONE_ID).toInstant()
@@ -167,7 +166,7 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
                 null,
                 command.settlementId(),
                 command.sellerMemberId(),
-                BigDecimal.valueOf(command.payoutAmount()),
+                command.payoutAmount(),
                 SellerSettlementPayoutResultStatus.SUCCESS,
                 null,
                 processedAt

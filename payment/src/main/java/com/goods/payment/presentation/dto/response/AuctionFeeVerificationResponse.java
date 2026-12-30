@@ -1,7 +1,6 @@
 package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.AuctionDepositResult;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 public record AuctionFeeVerificationResponse(

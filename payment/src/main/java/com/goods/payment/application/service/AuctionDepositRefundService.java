@@ -56,6 +56,6 @@ public class AuctionDepositRefundService {
         auctionDepositRepository.save(deposit);
 
         log.info("낙관락 실패 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",
-                bidId, deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount());
+                bidId, deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount().amount());
     }
 }

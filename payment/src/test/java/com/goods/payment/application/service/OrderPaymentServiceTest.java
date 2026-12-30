@@ -32,7 +32,6 @@ import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -99,10 +98,6 @@ class OrderPaymentServiceTest {
                 ((TransactionCallback<?>) invocation.getArgument(0)).doInTransaction(null));
     }
 
-    private BigDecimal amount(long value) {
-        return BigDecimal.valueOf(value);
-    }
-
     @Nested
     @DisplayName("holdPayment() 테스트")
     class HoldPayment {
@@ -113,8 +108,8 @@ class OrderPaymentServiceTest {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     orderId,
                     buyerMemberId,
-                    amount(12_000L),
-                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, amount(12_000L)))
+                    12_000L,
+                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, 12_000L))
             );
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);
 
@@ -133,8 +128,8 @@ class OrderPaymentServiceTest {
             assertThat(result.orderId()).isEqualTo(orderId);
             assertThat(result.buyerWalletId()).isEqualTo(buyerWalletId);
             assertThat(result.escrowIds()).containsExactly(escrowId);
-            assertThat(result.paidAmount()).isEqualTo(amount(12_000L));
-            assertThat(result.buyerWalletBalance()).isEqualTo(amount(8_000L));
+            assertThat(result.paidAmount()).isEqualTo(12_000L);
+            assertThat(result.buyerWalletBalance()).isEqualTo(8_000L);
             verify(walletRepository).save(any(Wallet.class));
             verify(walletTransactionRepository).save(any());
             verify(escrowRepository).saveAll(any());
@@ -148,10 +143,10 @@ class OrderPaymentServiceTest {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     orderId,
                     buyerMemberId,
-                    amount(12_000L),
+                    12_000L,
                     List.of(
-                            new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, amount(7_000L)),
-                            new OrderPaymentValidationItemData(UUID.randomUUID(), secondSellerId, amount(5_000L))
+                            new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, 7_000L),
+                            new OrderPaymentValidationItemData(UUID.randomUUID(), secondSellerId, 5_000L)
                     )
             );
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);
@@ -170,7 +165,7 @@ class OrderPaymentServiceTest {
             OrderPaymentResult result = orderPaymentService.holdPayment(command);
 
             assertThat(result.escrowIds()).containsExactly(escrowId, secondEscrowId);
-            assertThat(result.buyerWalletBalance()).isEqualTo(amount(8_000L));
+            assertThat(result.buyerWalletBalance()).isEqualTo(8_000L);
             verify(walletTransactionRepository).save(any());
             verify(escrowRepository).saveAll(any());
         }
@@ -181,8 +176,8 @@ class OrderPaymentServiceTest {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     orderId,
                     buyerMemberId,
-                    amount(12_000L),
-                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, amount(12_000L)))
+                    12_000L,
+                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, 12_000L))
             );
             Escrow existingEscrow = Escrow.hold(
                     escrowId,
@@ -201,7 +196,7 @@ class OrderPaymentServiceTest {
             OrderPaymentResult result = orderPaymentService.holdPayment(command);
 
             assertThat(result.escrowIds()).containsExactly(escrowId);
-            assertThat(result.buyerWalletBalance()).isEqualTo(amount(20_000L));
+            assertThat(result.buyerWalletBalance()).isEqualTo(20_000L);
             verify(walletRepository, never()).save(any());
             verify(walletTransactionRepository, never()).save(any());
             verify(escrowRepository, never()).saveAll(any());
@@ -213,8 +208,8 @@ class OrderPaymentServiceTest {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     orderId,
                     buyerMemberId,
-                    amount(12_000L),
-                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, amount(12_000L)))
+                    12_000L,
+                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, 12_000L))
             );
 
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
@@ -230,8 +225,8 @@ class OrderPaymentServiceTest {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     orderId,
                     buyerMemberId,
-                    amount(12_000L),
-                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, amount(12_000L)))
+                    12_000L,
+                    List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, 12_000L))
             );
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 5_000L, now);
 
@@ -253,7 +248,7 @@ class OrderPaymentServiceTest {
     class PayOrder {
 
         private OrderPaymentApiCommand request(long price) {
-            BigDecimal total = amount(price);
+            long total = price;
             return new OrderPaymentApiCommand(
                     orderId,
                     buyerMemberId,
@@ -275,7 +270,7 @@ class OrderPaymentServiceTest {
             assertThat(result.status()).isEqualTo("FAILED");
             assertThat(result.reasonCode()).isEqualTo(OrderPaymentFailureCode.INSUFFICIENT_BALANCE.name());
             verify(paymentEventPort).announceOrderPaymentFailed(
-                    orderId, buyerMemberId, amount(12_000L), OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
+                    orderId, buyerMemberId, 12_000L, OrderPaymentFailureCode.INSUFFICIENT_BALANCE);
         }
 
         @Test

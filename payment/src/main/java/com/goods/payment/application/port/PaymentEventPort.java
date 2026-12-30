@@ -5,7 +5,6 @@ import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.PaymentRefund;
 import com.goods.payment.domain.enumtype.ConfirmationType;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -17,10 +16,10 @@ import java.util.UUID;
 public interface PaymentEventPort {
 
     /** order에 주문 결제 성공을 알린다. 호출한 트랜잭션(없으면 새 트랜잭션)에서 outbox로 저장된다. */
-    void announceOrderPaymentSucceeded(UUID orderId, UUID buyerMemberId, BigDecimal amount);
+    void announceOrderPaymentSucceeded(UUID orderId, UUID buyerMemberId, long amount);
 
     /** order에 주문 결제 실패와 사유를 알린다. 호출한 트랜잭션(없으면 새 트랜잭션)에서 outbox로 저장된다. */
-    void announceOrderPaymentFailed(UUID orderId, UUID buyerMemberId, BigDecimal amount, OrderPaymentFailureCode reason);
+    void announceOrderPaymentFailed(UUID orderId, UUID buyerMemberId, long amount, OrderPaymentFailureCode reason);
 
     /** order에 환불 완료를 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void announceOrderRefundSucceeded(PaymentRefund paymentRefund, List<UUID> orderItemIds);

@@ -1,6 +1,5 @@
 package com.goods.payment.infrastructure.messaging.kafka.contract;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -17,7 +16,7 @@ public record SellerSettlementPayoutResultMessage(
         UUID requestEventId,
         UUID settlementId,
         UUID sellerMemberId,
-        BigDecimal payoutAmount,
+        long payoutAmount,
         SellerSettlementPayoutResultStatus resultStatus,
         PayoutFailureReason failureReason,
         LocalDateTime processedAt

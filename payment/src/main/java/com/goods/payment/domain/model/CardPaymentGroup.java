@@ -51,7 +51,7 @@ public class CardPaymentGroup {
                         buyerId,
                         orderId.toString(),
                         paymentKey,
-                        new Money(orderItem.lineAmount().longValueExact()),
+                        new Money(orderItem.lineAmount()),
                         requestedAt))
                 .toList();
         return new CardPaymentGroup(pendingTransactions);

@@ -2,7 +2,6 @@ package com.goods.payment.domain.model;
 
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
-import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -16,8 +15,8 @@ public class OrderPaymentLines {
         this.lines = lines;
     }
 
-    public void validatePayableAmount(BigDecimal orderAmount) {
-        if (orderAmount == null || orderAmount.signum() <= 0) {
+    public void validatePayableAmount(long orderAmount) {
+        if (orderAmount <= 0) {
             throw new InvalidOrderPaymentRequestException("주문 금액은 0보다 커야 합니다.");
         }
         if (lines == null || lines.isEmpty()) {
@@ -25,13 +24,13 @@ public class OrderPaymentLines {
         }
 
         Set<UUID> orderItemIds = new HashSet<>();
-        BigDecimal totalLineAmount = BigDecimal.ZERO;
+        Money totalLineAmount = Money.ZERO;
         for (OrderPaymentValidationItemData line : lines) {
             validateLine(line, orderItemIds);
-            totalLineAmount = totalLineAmount.add(line.lineAmount());
+            totalLineAmount = totalLineAmount.plus(new Money(line.lineAmount()));
         }
 
-        if (totalLineAmount.compareTo(orderAmount) != 0) {
+        if (totalLineAmount.amount() != orderAmount) {
             throw new InvalidOrderPaymentRequestException("주문 항목 금액 합계와 주문 금액이 일치해야 합니다.");
         }
     }
@@ -49,7 +48,7 @@ public class OrderPaymentLines {
         if (line.sellerId() == null) {
             throw new InvalidOrderPaymentRequestException("판매자 회원 ID는 필수입니다.");
         }
-        if (line.lineAmount() == null || line.lineAmount().signum() <= 0) {
+        if (line.lineAmount() == null || line.lineAmount() <= 0) {
             throw new InvalidOrderPaymentRequestException("주문 항목 금액은 0보다 커야 합니다.");
         }
     }

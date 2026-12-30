@@ -24,7 +24,6 @@ import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -81,7 +80,7 @@ public class OrderPaymentService {
                 .orElseThrow(WalletNotFoundException::new);
 
         LocalDateTime now = timeProvider.now();
-        Money orderAmount = new Money(command.orderAmount().longValueExact());
+        Money orderAmount = new Money(command.orderAmount());
         WalletTransaction purchaseTransaction = buyerWallet.payOrder(
                 idGenerator.generateUuid(),
                 orderAmount,
@@ -103,7 +102,7 @@ public class OrderPaymentService {
                 buyerWallet.getId(),
                 heldEscrows.findEscrowIds(),
                 command.orderAmount(),
-                BigDecimal.valueOf(buyerWallet.getBalance().amount()));
+                buyerWallet.getBalance().amount());
     }
 
     private OrderPaymentResult findExistingResult(OrderPaymentCommand command, OrderEscrows existingEscrows) {
@@ -115,7 +114,7 @@ public class OrderPaymentService {
                 buyerWallet.getId(),
                 existingEscrows.findEscrowIds(),
                 command.orderAmount(),
-                BigDecimal.valueOf(buyerWallet.getBalance().amount()));
+                buyerWallet.getBalance().amount());
     }
 
     private OrderPaymentApiResult succeed(OrderPaymentApiCommand request) {
@@ -156,7 +155,7 @@ public class OrderPaymentService {
     }
 
     private void saveOrderPaymentRecords(OrderPaymentCommand command, UUID walletTransactionId, LocalDateTime paidAt) {
-        Money paidAmount = new Money(command.orderAmount().longValueExact());
+        Money paidAmount = new Money(command.orderAmount());
         OrderPayment orderPayment = OrderPayment.createSucceeded(
                 idGenerator.generateUuid(),
                 command.orderId(),

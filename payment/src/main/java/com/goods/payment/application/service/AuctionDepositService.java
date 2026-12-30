@@ -13,7 +13,6 @@ import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +38,7 @@ public class AuctionDepositService {
         LocalDateTime now = timeProvider.now();
         AuctionDeposit previousHeldAuctionDeposit = lockPreviousHeldAuctionDeposit(command.auctionId());
 
-        BigDecimal refundedAmount = BigDecimal.ZERO;
+        Money refundedAmount = Money.ZERO;
         UUID previousBidderId = null;
         if (previousHeldAuctionDeposit != null) {
             previousBidderId = previousHeldAuctionDeposit.getBidderId();
@@ -54,7 +53,7 @@ public class AuctionDepositService {
 
         WalletTransaction holdWalletTransaction = highestBidderWallet.holdAuctionDeposit(
                 idGenerator.generateUuid(),
-                new Money(command.highestBidderFee().longValueExact()),
+                new Money(command.highestBidderFee()),
                 command.auctionId(),
                 now
         );
@@ -66,7 +65,7 @@ public class AuctionDepositService {
                 command.bidId(),
                 command.auctionId(),
                 command.highestBidderId(),
-                command.highestBidderFee(),
+                new Money(command.highestBidderFee()),
                 holdWalletTransaction.getId(),
                 now
         );
@@ -78,7 +77,7 @@ public class AuctionDepositService {
                 command.highestBidderId(),
                 command.highestBidderFee(),
                 previousBidderId,
-                refundedAmount
+                refundedAmount.amount()
         );
 
         return new AuctionDepositResult(
@@ -87,11 +86,11 @@ public class AuctionDepositService {
                 command.highestBidderId(),
                 command.highestBidderFee(),
                 previousBidderId,
-                refundedAmount
+                refundedAmount.amount()
         );
     }
 
-    private BigDecimal refundPreviousBidDeposit(
+    private Money refundPreviousBidDeposit(
             AuctionDeposit previousAuctionDeposit,
             LocalDateTime occurredAt
     ) {
@@ -118,7 +117,7 @@ public class AuctionDepositService {
         if (command.highestBidderId() == null) {
             throw new InvalidAuctionBidFeeRequestException("최고 입찰자 ID가 없어 예치금 처리를 진행할 수 없습니다.");
         }
-        if (command.highestBidderFee() == null || command.highestBidderFee().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.highestBidderFee() <= 0) {
             throw new InvalidAuctionBidFeeRequestException("최고 입찰자 예치금은 0보다 커야 합니다.");
         }
     }

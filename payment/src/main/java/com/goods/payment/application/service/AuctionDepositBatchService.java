@@ -7,6 +7,7 @@ import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.model.AuctionDepositLedger;
 import com.goods.payment.domain.model.AuctionDepositLedger.BidFeeOutcome;
 import com.goods.payment.domain.model.AuctionDepositLedger.HeldBid;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.AuctionDepositLedger.OpeningRefund;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
@@ -47,7 +48,7 @@ public class AuctionDepositBatchService {
 
         List<BidFeeOutcome> outcomes = commands.stream()
                 .map(command -> ledger.place(command.bidId(), command.auctionId(),
-                        command.highestBidderId(), command.highestBidderFee(), now))
+                        command.highestBidderId(), new Money(command.highestBidderFee()), now))
                 .toList();
 
         saveOpeningRefunds(ledger.openingRefunds(), now);

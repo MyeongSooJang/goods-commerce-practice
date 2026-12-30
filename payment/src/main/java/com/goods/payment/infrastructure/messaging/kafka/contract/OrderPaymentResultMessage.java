@@ -1,6 +1,5 @@
 package com.goods.payment.infrastructure.messaging.kafka.contract;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -11,7 +10,7 @@ public record OrderPaymentResultMessage(
         UUID eventId,
         UUID orderId,
         UUID buyerMemberId,
-        BigDecimal amount,
+        long amount,
         OrderPaymentResultStatus status,
         OrderPaymentFailureReason reasonCode,
         Instant occurredAt

@@ -1,6 +1,5 @@
 package com.goods.payment.infrastructure.messaging.kafka.contract;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -10,6 +9,6 @@ public record BidFeeChargeRequestMessage(
         UUID bidId,
         UUID auctionId,
         UUID highestBidderId,
-        BigDecimal highestBidderFee
+        Long highestBidderFee
 ) {
 }

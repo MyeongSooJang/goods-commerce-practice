@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.service.AuctionDepositService;
 import com.goods.payment.infrastructure.messaging.kafka.AuctionBidFeeRefundRequestedEventConsumer;
-import java.math.BigDecimal;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -52,7 +51,7 @@ class AuctionDepositRefundCharacterizationTest extends PaymentCharacterizationTe
 
     private void holdDeposit(UUID bidId, UUID auctionId, UUID bidderId, long amount) {
         auctionDepositService.processAuctionDeposit(
-                new AuctionDepositCommand(bidId, auctionId, bidderId, BigDecimal.valueOf(amount)));
+                new AuctionDepositCommand(bidId, auctionId, bidderId, amount));
         assertThat(balanceOf(bidderId)).isEqualTo(10_000 - amount);
     }
 

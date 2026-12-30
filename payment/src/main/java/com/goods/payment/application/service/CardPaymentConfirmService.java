@@ -27,7 +27,6 @@ import com.goods.payment.domain.service.OrderPaymentValidationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -239,7 +238,7 @@ public class CardPaymentConfirmService {
 
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
         OrderPaymentValidationData validationData = orderPaymentValidationGateway.validate(
-                command.orderId(), command.buyerId(), BigDecimal.valueOf(command.amount()));
+                command.orderId(), command.buyerId(), command.amount());
         validationData.validatePayableAmount(command.amount());
         return validationData;
     }
