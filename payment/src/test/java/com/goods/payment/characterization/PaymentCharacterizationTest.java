@@ -92,7 +92,7 @@ abstract class PaymentCharacterizationTest {
                         {"orderItemId": "%s", "sellerId": "%s", "unitPriceSnapshot": %d, "quantity": 1, "lineTotalPrice": %d}
                         """.formatted(line.orderItemId(), line.sellerId(), line.amount(), line.amount()))
                 .toList());
-        mockMvc.perform(post("/api/payments/orders")
+        mockMvc.perform(post("/internal/payments/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

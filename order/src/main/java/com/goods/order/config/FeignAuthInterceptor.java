@@ -29,9 +29,6 @@ public class FeignAuthInterceptor {
     }
 
     private void forward(RequestTemplate template, HttpServletRequest request, String name) {
-        if (template.headers().containsKey(name)) {
-            return;
-        }
         String value = request.getHeader(name);
         if (value != null && !value.isBlank()) {
             template.header(name, value);

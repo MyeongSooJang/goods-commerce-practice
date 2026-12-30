@@ -74,16 +74,17 @@ class SellerReturnRefundCharacterizationTest extends PaymentCharacterizationTest
     }
 
     private ResultActions confirmReturn(UUID orderId, UUID sellerId, UUID orderItemId, UUID requestId) throws Exception {
-        return mockMvc.perform(asMember(post("/api/payments/seller/refunds/confirm"), sellerId, "SELLER")
+        return mockMvc.perform(post("/internal/payments/seller/refunds/confirm")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {
                           "orderId": "%s",
+                          "sellerMemberId": "%s",
                           "orderCancelRequestId": "%s",
                           "refundType": "PARTIAL",
                           "reason": "반품",
                           "items": [{"orderItemId": "%s"}]
                         }
-                        """.formatted(orderId, requestId, orderItemId)));
+                        """.formatted(orderId, sellerId, requestId, orderItemId)));
     }
 }

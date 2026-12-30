@@ -18,7 +18,6 @@ import com.goods.order.infrastructure.client.dto.request.ExternalSellerRefundReq
 import com.goods.order.infrastructure.client.dto.response.PaymentRefundResultResponse;
 import com.goods.order.infrastructure.client.dto.response.PaymentResultResponse;
 import com.goods.order.presentation.dto.response.ApiResponse;
-import com.goods.common.security.auth.enumtype.MemberRole;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,12 +54,7 @@ public class PaymentClientAdapter implements PaymentPort {
     @Override
     public PaymentRefundResult requestSellerRefund(SellerRefundRequest request) {
         ExternalSellerRefundRequest externalRequest = toExternalSellerRefundRequest(request);
-        return requestRefund(request.orderId(), () -> paymentClient.requestSellerRefund(
-                request.sellerMemberId(),
-                MemberRole.SELLER,
-                request.orderCancelRequestId(),
-                externalRequest
-        ));
+        return requestRefund(request.orderId(), () -> paymentClient.requestSellerRefund(externalRequest));
     }
 
     private PaymentRefundResult requestRefund(
@@ -91,6 +85,7 @@ public class PaymentClientAdapter implements PaymentPort {
     private ExternalSellerRefundRequest toExternalSellerRefundRequest(SellerRefundRequest request) {
         return new ExternalSellerRefundRequest(
                 request.orderId(),
+                request.sellerMemberId(),
                 request.orderCancelRequestId(),
                 request.refundType(),
                 request.reason(),
