@@ -597,7 +597,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
                 .map(line -> new OrderPaymentValidationItemData(
                         line.orderItemId(), line.sellerId(), line.amount()))
                 .toList();
-        given(orderPaymentValidationGateway.validate(eq(orderId), eq(buyerId), any()))
+        given(orderPaymentValidationGateway.validate(eq(orderId), eq(buyerId), anyLong()))
                 .willReturn(new OrderPaymentValidationData(items));
     }
 
