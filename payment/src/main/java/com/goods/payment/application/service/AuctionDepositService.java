@@ -2,7 +2,6 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.AuctionDepositCommand;
 import com.goods.payment.application.dto.AuctionDepositResult;
-import com.goods.payment.common.exception.InvalidAuctionBidFeeRequestException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
 import com.goods.payment.domain.entity.Wallet;
@@ -33,8 +32,6 @@ public class AuctionDepositService {
     private final TimeProvider timeProvider;
 
     public AuctionDepositResult processAuctionDeposit(AuctionDepositCommand command) {
-        validateCommand(command);
-
         LocalDateTime now = timeProvider.now();
         AuctionDeposit previousHeldAuctionDeposit = lockPreviousHeldAuctionDeposit(command.auctionId());
 
@@ -105,21 +102,6 @@ public class AuctionDepositService {
         walletTransactionRepository.save(refundWalletTransaction);
         auctionDepositRepository.save(previousAuctionDeposit);
         return previousAuctionDeposit.getDepositAmount();
-    }
-
-    private void validateCommand(AuctionDepositCommand command) {
-        if (command == null) {
-            throw new InvalidAuctionBidFeeRequestException("경매 입찰 수수료 요청이 비어 있습니다.");
-        }
-        if (command.auctionId() == null) {
-            throw new InvalidAuctionBidFeeRequestException("경매 ID가 없어 예치금 처리를 진행할 수 없습니다.");
-        }
-        if (command.highestBidderId() == null) {
-            throw new InvalidAuctionBidFeeRequestException("최고 입찰자 ID가 없어 예치금 처리를 진행할 수 없습니다.");
-        }
-        if (command.highestBidderFee() <= 0) {
-            throw new InvalidAuctionBidFeeRequestException("최고 입찰자 예치금은 0보다 커야 합니다.");
-        }
     }
 
     private AuctionDeposit lockPreviousHeldAuctionDeposit(UUID auctionId) {
