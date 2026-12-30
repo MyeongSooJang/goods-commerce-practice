@@ -64,7 +64,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 ### 1-0. 리팩터링 전: 안전망과 돈이 어긋나는 문제 (우선순위순)
 
 - [x] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer) — PR #11 머지(1326fa5c). `payment/src/test/.../characterization`, 17개. 결과(잔액·에스크로·응답·outbox)만 검증
-- [ ] T2 (확인 2026-12-18: `/orders`, `/cancellations`, `/auctions/bid-fees`가 아직 `/api/payments`에 있고, `/internal/payments`에는 `withdrawal-summary`뿐) 내부용 API가 로그인 사용자에게 열려 있음: `/orders`, `/cancellations`, `/auctions/bid-fees`가 body의 회원 ID를 믿는다. 판매자 반품 API를 직접 다건으로 부르면 에스크로 차감 없이 구매자 지갑 입금만 커밋된다 (P6, N1 → D4). 서비스 사이 호출 전용 API(`/orders`, `/cancellations`, `/seller/refunds/confirm`)를 `/internal/payments/...`로 옮기고, 호출자 없는 `/auctions/bid-fees`는 D12 확인 후 삭제한다. 순서: payment에 새 경로 추가(옛 경로 유지) → order Feign 경로 변경 배포 → payment 옛 경로 삭제
+- [x] T2 내부용 API를 사용자가 직접 부를 수 있던 문제 — PR #23(머지 대기, 2026-12-30): `/orders`, `/cancellations`, `/seller/refunds/confirm`을 `/internal/payments/...`로 옮기고 호출자 없는 `POST /auctions/bid-fees`는 삭제. 구매자가 `/cancellations`를 직접 불러 환불만 받고 주문은 `CONFIRMED`로 남는 것을 재현한 뒤 404로 막힌 것을 확인했다. 다른 환경이 없어 옛 경로를 남기지 않았으므로 payment와 order를 함께 배포한다. payment 포트(8082)가 바깥에 열려 있으면 게이트웨이를 거치지 않고 `/internal`에 닿으므로 배포 때 막아야 한다 (P6, N1 → D4)
 - [ ] T3 환불 검증이 돈 이동 뒤에 있고, 실패해도 그때까지 한 지갑 입금·Toss 취소가 커밋된다 (P2 → D3)
 - [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1). 순서: payment가 항목 ID 목록이 있는 이벤트와 없는 이벤트를 모두 받게 배포 → order가 자동 확정에서도 이벤트를 보내고 항목 ID 목록을 담게 배포 → payment의 옛 형식 처리 삭제
 - [ ] T5 지갑을 잠금 없이 바꾸는 4곳 (P4 → D2). `ConfirmChargeService`의 `findByWalletId`도 잠금 조회로
@@ -88,7 +88,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] D9 환불 완료 통지(2026-12-30 변경): order Feign 통지만 없애고 `payment.order-refund-result`는 살린다. 카드 취소 결과가 불명이면 order는 Feign 응답으로 최종 결과를 알 수 없어, 돈은 환불됐는데 주문은 취소되지 않는 문제가 있었다. payment는 성공·실패 모두 보내고(`orderCancelRequestId` 포함), order는 `CANCEL_PROCESSING`/`REFUND_PROCESSING`으로 두었다가 결과를 받아 확정하거나 되돌린다. 요청이 payment에 닿지 않은 경우는 order가 5분 뒤부터 같은 요청 ID로 다시 보낸다 (V132). 이전 결정(2026-12-14)은 두 경로 모두 제거였다
 - [ ] D10 보증금(2026-12-14 일부 결정): 원장 `reference_id`를 보증금 ID로 바꾸고 `AuctionDeposit`의 원장 ID 컬럼을 없앤다. **정책 보류**: 낙찰된 보증금을 낙찰가에서 빼는지 돌려주는지(auction 동작 확인 후 설명)
 - [x] D11 배분의 연결(2026-12-14): `OrderPaymentAllocation`·`PaymentRefundAllocation`이 지갑 원장·카드 결제를 가리키는 연결은 유지한다. 혼합 결제 환불이 "이 배분이 어느 거래였나"를 찾아가야 해서 역참조 규칙의 예외로 둔다
-- [ ] D12 **일부 확인**: 프론트(`beadv5_2_TodayLunchMenu_FE`)는 에스크로 이력 API를 쓰고(정산 페이지 거래 내역 서랍), `PendingSellerIncome.updatedAt`은 화면에 쓰지 않는다(2026-12-14). `bid-fees` API는 아직 확인하지 않았다
+- [x] D12 확인: 프론트(`beadv5_2_TodayLunchMenu_FE`)는 에스크로 이력 API를 쓰고(정산 페이지 거래 내역 서랍), `PendingSellerIncome.updatedAt`은 화면에 쓰지 않는다(2026-12-14). `bid-fees` API는 백엔드·프론트 어디에서도 부르지 않아 삭제했다(2026-12-30, T2)
 - [x] D13 에스크로 묶음(2026-12-14): 하나로 시작한다. D1로 구매확정도 받은 항목 단위가 되어, 풀기·환불 모두 "주문의 항목별 에스크로 목록"을 다룬다
 - [ ] D14 **확인 필요**: 운영 DB에 쓰지 않는 enum 값(`CANCELLED`, `REQUESTED`/`FAILED`, `ORDER`) 데이터가 있는지. 마이그레이션의 "남아 있으면 중단" 검사로도 잡힌다
 
@@ -282,7 +282,7 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 
 - [ ] `OrderCancelService`, `ReturnInspectService`, `OrderConfirmService`: 상태 판단·소유자 확인을 엔티티로 (payment 환불 정리 이후)
 - [ ] payment T4의 order 쪽 원인: `OrderAutoConfirmScheduler`가 구매확정 이벤트를 보내지 않음, `OrderConfirmService`가 반품 중 항목이 있어도 판매자별 이벤트를 보냄. D1대로 자동 확정도 `AUTO` 이벤트를 보내고, 이벤트에 확정된 주문 항목 ID 목록을 담는다 (돈 문제라 3단계를 기다리지 않는다)
-- [ ] payment T2에 맞춰 order `PaymentClient`의 Feign 경로를 `/internal/payments`로 변경
+- [x] payment T2에 맞춰 order `PaymentClient`의 Feign 경로를 `/internal/payments`로 변경 — PR #23(머지 대기)
 
 ## 4단계: auction, product
 
