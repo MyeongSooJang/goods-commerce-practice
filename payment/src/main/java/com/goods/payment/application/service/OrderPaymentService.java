@@ -49,7 +49,7 @@ public class OrderPaymentService {
     private final TransactionTemplate transactionTemplate;
 
     public OrderPaymentApiResult payOrder(OrderPaymentApiCommand request) {
-        validateRequest(request);
+        new OrderPaymentLines(request.createPaymentLines()).validatePayableAmount(request.totalPrice());
         try {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     request.orderId(),
@@ -139,19 +139,6 @@ public class OrderPaymentService {
                 request.totalPrice(),
                 FAILED_STATUS,
                 reason.name());
-    }
-
-    private void validateRequest(OrderPaymentApiCommand request) {
-        if (request == null) {
-            throw new InvalidOrderPaymentRequestException("주문 결제 API 요청은 필수입니다.");
-        }
-        if (request.orderId() == null) {
-            throw new InvalidOrderPaymentRequestException("주문 ID는 필수입니다.");
-        }
-        if (request.buyerId() == null) {
-            throw new InvalidOrderPaymentRequestException("구매자 ID는 필수입니다.");
-        }
-        new OrderPaymentLines(request.createPaymentLines()).validatePayableAmount(request.totalPrice());
     }
 
     private void saveOrderPaymentRecords(OrderPaymentCommand command, UUID walletTransactionId, LocalDateTime paidAt) {
