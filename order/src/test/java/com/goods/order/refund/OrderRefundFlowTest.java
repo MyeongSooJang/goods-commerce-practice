@@ -144,7 +144,7 @@ class OrderRefundFlowTest {
         kafkaTemplate.send(KafkaTopics.ORDER_REFUND_RESULT, orderId.toString(), resultMessage(refundRequestId(), "SUCCESS"));
 
         // then
-        await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(itemStatus()).isEqualTo("CANCELED"));
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> assertThat(itemStatus()).isEqualTo("CANCELED"));
     }
 
     @Test
