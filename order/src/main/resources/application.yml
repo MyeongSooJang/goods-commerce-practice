@@ -28,6 +28,7 @@ spring:
       port: ${REDIS_PORT}
 
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:

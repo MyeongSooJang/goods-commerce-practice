@@ -10,8 +10,8 @@ import com.goods.order.application.port.dto.response.PaymentRefundResult;
 import com.goods.order.application.port.dto.response.PaymentResult;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.Order;
-import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.enumtype.PaymentRefundType;
 import com.goods.order.domain.enumtype.PaymentStatus;
 import lombok.RequiredArgsConstructor;
@@ -53,38 +53,47 @@ public class PaymentProcessor {
         );
     }
 
-    public PaymentRefundResult refund(Order order, List<OrderItem> canceledItems, String reason) {
-        PaymentRefundRequest request = toPaymentRefundRequest(order, canceledItems, reason);
-        return paymentPort.requestRefund(request);
+    public PaymentRefundResult refund(UUID refundRequestId, List<Claim> claims) {
+        Claim firstClaim = claims.getFirst();
+        if (firstClaim.isCancel()) {
+            return paymentPort.requestRefund(createCancelRefundRequest(refundRequestId, claims, firstClaim));
+        }
+        return paymentPort.requestSellerRefund(createSellerRefundRequest(refundRequestId, claims, firstClaim));
     }
 
-    public PaymentRefundResult sellerRefund(Order order, List<OrderItem> returnedItems, UUID orderCancelRequestId, String reason) {
-        boolean isFullRefund = returnedItems.size() == order.getItems().size();
-        PaymentRefundType refundType = isFullRefund ? PaymentRefundType.FULL : PaymentRefundType.PARTIAL;
-        SellerRefundRequest request = new SellerRefundRequest(
-                order.getOrderId(),
-                orderCancelRequestId,
-                refundType,
-                reason,
-                returnedItems.stream().map(OrderItem::getOrderItemId).toList()
-        );
-        return paymentPort.requestSellerRefund(request);
-    }
-
-    private PaymentRefundRequest toPaymentRefundRequest(Order order, List<OrderItem> canceledItems, String reason) {
-        boolean isFullRefund = canceledItems.size() == order.getItems().size();
-        PaymentRefundType refundType = isFullRefund ? PaymentRefundType.FULL : PaymentRefundType.PARTIAL;
-        List<PaymentRefundLineRequest> refundLines = canceledItems.stream()
+    private PaymentRefundRequest createCancelRefundRequest(UUID refundRequestId, List<Claim> claims, Claim firstClaim) {
+        Order order = firstClaim.getOrderItem().getOrder();
+        List<PaymentRefundLineRequest> refundLines = claims.stream()
+                .map(Claim::getOrderItem)
                 .map(PaymentRefundLineRequest::from)
                 .toList();
-
         return new PaymentRefundRequest(
                 order.getOrderId(),
                 order.getBuyerId(),
-                refundType,
-                reason,
+                refundRequestId,
+                findRefundType(order, claims),
+                firstClaim.getReason(),
                 refundLines
         );
+    }
+
+    private SellerRefundRequest createSellerRefundRequest(UUID refundRequestId, List<Claim> claims, Claim firstClaim) {
+        Order order = firstClaim.getOrderItem().getOrder();
+        List<UUID> orderItemIds = claims.stream()
+                .map(claim -> claim.getOrderItem().getOrderItemId())
+                .toList();
+        return new SellerRefundRequest(
+                order.getOrderId(),
+                firstClaim.getSellerId(),
+                refundRequestId,
+                findRefundType(order, claims),
+                firstClaim.getReason(),
+                orderItemIds
+        );
+    }
+
+    private PaymentRefundType findRefundType(Order order, List<Claim> claims) {
+        return claims.size() == order.getItems().size() ? PaymentRefundType.FULL : PaymentRefundType.PARTIAL;
     }
 
     private void validate(Order order, PaymentResult result) {

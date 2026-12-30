@@ -1,5 +1,6 @@
 package com.goods.order.domain.repository;
 
+import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import org.springframework.data.domain.Page;
@@ -16,7 +17,9 @@ public interface ReturnRequestRepository {
 
     boolean existsActiveByOrderItemId(UUID orderItemId);
 
-    Optional<ReturnRequest> findById(UUID returnRequestId);
+    Optional<ReturnRequest> findByIdForUpdate(UUID returnRequestId);
+
+    List<ReturnRequest> findAllByClaims(List<Claim> claims);
 
     List<ReturnRequest> findByStatusAndPickedUpAtBefore(ReturnRequestStatus status, LocalDateTime threshold);
 

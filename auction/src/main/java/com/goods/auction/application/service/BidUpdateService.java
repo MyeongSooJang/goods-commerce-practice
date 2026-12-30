@@ -30,7 +30,9 @@ public class BidUpdateService {
     private final AuctionEventPort auctionEventPort;
 
 
-    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 3, backoff = @Backoff(delay = 50, multiplier = 2))
+    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class,
+               maxAttempts = 3,
+               backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
     public void activate(UUID bidId) {
         Bid bid = bidRepository.findById(bidId).orElseThrow(BidNotFoundException::new);

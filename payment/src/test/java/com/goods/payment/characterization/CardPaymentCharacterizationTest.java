@@ -372,6 +372,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         // then
         assertThat(refundStatusOf(orderId)).isEqualTo("FAILED");
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(refundResultStatus(orderId)).isEqualTo("FAILED");
     }
 
     @Test
@@ -390,6 +391,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         // then
         assertThat(refundStatusOf(orderId)).isEqualTo("PROCESSING");
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+        assertThat(outboxCount("ORDER_REFUND_RESULT", orderId.toString())).isZero();
     }
 
     @Test
@@ -463,6 +465,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         // then
         assertThat(refundStatusOf(orderId)).isEqualTo("SUCCEEDED");
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
+        assertThat(refundResultStatus(orderId)).isEqualTo("SUCCESS");
     }
 
     @Test
@@ -481,6 +484,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         // then
         assertThat(refundStatusOf(orderId)).isEqualTo("FAILED");
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(refundResultStatus(orderId)).isEqualTo("FAILED");
     }
 
     @Test

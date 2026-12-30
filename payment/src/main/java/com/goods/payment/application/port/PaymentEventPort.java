@@ -4,6 +4,7 @@ import com.goods.payment.application.dto.OrderPaymentFailureCode;
 import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.PaymentRefund;
+import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.ConfirmationType;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,8 +22,8 @@ public interface PaymentEventPort {
     /** order에 주문 결제 실패와 사유를 알린다. 호출한 트랜잭션(없으면 새 트랜잭션)에서 outbox로 저장된다. */
     void announceOrderPaymentFailed(UUID orderId, UUID buyerMemberId, long amount, OrderPaymentFailureCode reason);
 
-    /** order에 환불 완료를 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceOrderRefundSucceeded(PaymentRefund paymentRefund, List<UUID> orderItemIds);
+    /** order에 끝난 환불의 성공·실패를 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void announceOrderRefundResult(PaymentRefund paymentRefund, List<PaymentRefundItem> refundItems);
 
     /** settlement에 해제된 escrow를 정산 후보로 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void announceSettlementCandidateCreated(Escrow escrow, ConfirmationType confirmationType, LocalDateTime occurredAt);

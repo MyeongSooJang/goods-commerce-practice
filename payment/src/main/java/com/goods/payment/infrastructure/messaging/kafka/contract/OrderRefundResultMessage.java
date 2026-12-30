@@ -8,7 +8,9 @@ public record OrderRefundResultMessage(
         UUID eventId,
         UUID refundId,
         UUID orderId,
+        UUID orderCancelRequestId,
         List<UUID> orderItemIds,
+        long totalRefundAmount,
         OrderRefundResultStatus status,
         String reasonCode,
         Instant occurredAt

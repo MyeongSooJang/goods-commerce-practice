@@ -32,11 +32,17 @@ public class SettlementPayoutService {
     public void deposit(SettlementDepositCommand command) {
         LocalDateTime now = timeProvider.now();
         Wallet sellerWallet = findOrCreateWalletForUpdate(command.sellerMemberId(), now);
-        if (validateDuplicateDeposit(command)) {
+        if (existsSettlementDeposit(command.settlementId())) {
             log.info("[SettlementAlreadyDeposited] settlementId={}", command.settlementId());
             return;
         }
-        depositToWallet(sellerWallet, command, now);
+        Money payoutAmount = new Money(command.payoutAmount());
+        WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
+                                                                                 payoutAmount,
+                                                                                 command.settlementId(),
+                                                                                 now);
+
+        saveDepositRecords(sellerWallet, settlementTransaction);
         paymentEventPort.announceSettlementPayoutSucceeded(command, now);
     }
 
@@ -45,18 +51,14 @@ public class SettlementPayoutService {
         return walletRepository.findOrCreateForUpdate(newWallet);
     }
 
-    private void depositToWallet(Wallet sellerWallet, SettlementDepositCommand command, LocalDateTime now) {
-        WalletTransaction settlementTransaction = sellerWallet.depositSettlement(idGenerator.generateUuid(),
-                                                                                 new Money(command.payoutAmount()),
-                                                                                 command.settlementId(),
-                                                                                 now);
-        walletRepository.save(sellerWallet);
-        walletTransactionRepository.save(settlementTransaction);
+    private boolean existsSettlementDeposit(UUID settlementId) {
+        return walletTransactionRepository.existsByReferenceIdAndReferenceType(
+                settlementId,
+                WalletTransactionReferenceType.SETTLEMENT);
     }
 
-    private boolean validateDuplicateDeposit(SettlementDepositCommand command) {
-        return walletTransactionRepository.existsByReferenceIdAndReferenceType(
-                command.settlementId(),
-                WalletTransactionReferenceType.SETTLEMENT);
+    private void saveDepositRecords(Wallet sellerWallet, WalletTransaction settlementTransaction) {
+        walletRepository.save(sellerWallet);
+        walletTransactionRepository.save(settlementTransaction);
     }
 }

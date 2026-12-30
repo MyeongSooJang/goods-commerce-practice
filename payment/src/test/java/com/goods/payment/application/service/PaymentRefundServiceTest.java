@@ -27,7 +27,6 @@ import com.goods.payment.domain.repository.PaymentRefundRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
-import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.application.port.PaymentEventPort;
@@ -82,9 +81,6 @@ class PaymentRefundServiceTest {
 
     @Mock
     private OrderPaymentRepository orderPaymentRepository;
-
-    @Mock
-    private OrderRefundNotificationGateway orderRefundNotificationGateway;
 
     @Mock
     private PaymentEventPort paymentEventPort;

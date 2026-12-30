@@ -168,6 +168,10 @@ public class PaymentRefund extends AssignedIdEntity {
         return refundStatus == PaymentRefundStatus.PROCESSING;
     }
 
+    public boolean isSucceeded() {
+        return refundStatus == PaymentRefundStatus.SUCCEEDED;
+    }
+
     public LocalDateTime findProcessedAt() {
         return completedAt == null ? updatedAt : completedAt;
     }
