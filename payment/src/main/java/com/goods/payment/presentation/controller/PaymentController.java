@@ -7,31 +7,18 @@ import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmFailureCommand;
 import com.goods.payment.application.dto.ChargeCreateCommand;
-import com.goods.payment.application.dto.AuctionDepositCommand;
-import com.goods.payment.application.dto.OrderPaymentApiCommand;
-import com.goods.payment.application.dto.OrderPaymentApiResult;
-import com.goods.payment.application.dto.PaymentRefundCommand;
-import com.goods.payment.application.dto.PaymentRefundItemCommand;
-import com.goods.payment.application.dto.SellerRefundCommand;
 import com.goods.payment.application.dto.WithdrawCommand;
-import com.goods.payment.application.service.AuctionDepositService;
 import com.goods.payment.application.service.CardPaymentConfirmService;
 import com.goods.payment.application.service.ConfirmChargeFailureService;
 import com.goods.payment.application.service.ConfirmChargeService;
 import com.goods.payment.application.service.CreateChargeService;
-import com.goods.payment.application.service.OrderPaymentService;
-import com.goods.payment.application.service.PaymentRefundService;
 import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.application.service.WithdrawService;
 import com.goods.payment.presentation.dto.request.CardPaymentConfirmRequest;
 import com.goods.payment.presentation.dto.request.ChargeConfirmFailureRequest;
 import com.goods.payment.presentation.dto.request.ChargeConfirmRequest;
 import com.goods.payment.presentation.dto.request.ChargeCreateRequest;
-import com.goods.payment.presentation.dto.request.AuctionFeeVerificationRequest;
-import com.goods.payment.presentation.dto.request.PaymentCancellationRequest;
-import com.goods.payment.presentation.dto.request.SellerRefundConfirmRequest;
 import com.goods.payment.presentation.dto.response.ApiResponse;
-import com.goods.payment.presentation.dto.response.AuctionFeeVerificationResponse;
 import com.goods.payment.presentation.dto.response.CardPaymentConfirmResponse;
 import com.goods.payment.presentation.dto.response.ChargeConfirmFailureResponse;
 import com.goods.payment.presentation.dto.response.ChargeConfirmResponse;
@@ -41,7 +28,6 @@ import com.goods.payment.presentation.dto.response.ChargeListItemResponse;
 import com.goods.payment.presentation.dto.response.EscrowTransactionItemResponse;
 import com.goods.payment.presentation.dto.response.OrderPaymentDetailResponse;
 import com.goods.payment.presentation.dto.response.PagedResponse;
-import com.goods.payment.presentation.dto.response.PaymentRefundResponse;
 import com.goods.payment.presentation.dto.response.PendingSellerIncomeItemResponse;
 import com.goods.payment.presentation.dto.response.WalletSummaryResponse;
 import com.goods.payment.presentation.dto.response.WalletTransactionItemResponse;
@@ -68,52 +54,27 @@ import org.springframework.web.server.ResponseStatusException;
 @Tag(name = "Payment", description = "충전/지갑/환불 API")
 public class PaymentController {
 
-    private final AuctionDepositService auctionDepositService;
     private final CreateChargeService createChargeService;
     private final ConfirmChargeService confirmChargeService;
     private final CardPaymentConfirmService cardPaymentConfirmService;
     private final ConfirmChargeFailureService confirmChargeFailureService;
-    private final PaymentRefundService paymentRefundService;
     private final PaymentSearchService paymentSearchService;
-    private final OrderPaymentService orderPaymentService;
     private final WithdrawService withdrawService;
 
     public PaymentController(
-            AuctionDepositService auctionDepositService,
             CreateChargeService createChargeService,
             ConfirmChargeService confirmChargeService,
             CardPaymentConfirmService cardPaymentConfirmService,
             ConfirmChargeFailureService confirmChargeFailureService,
-            PaymentRefundService paymentRefundService,
             PaymentSearchService paymentSearchService,
-            OrderPaymentService orderPaymentService,
             WithdrawService withdrawService
     ) {
-        this.auctionDepositService = auctionDepositService;
         this.createChargeService = createChargeService;
         this.confirmChargeService = confirmChargeService;
         this.cardPaymentConfirmService = cardPaymentConfirmService;
         this.confirmChargeFailureService = confirmChargeFailureService;
-        this.paymentRefundService = paymentRefundService;
         this.paymentSearchService = paymentSearchService;
-        this.orderPaymentService = orderPaymentService;
         this.withdrawService = withdrawService;
-    }
-
-    @PostMapping("/auctions/bid-fees")
-    @Operation(summary = "경매 예치금 차감 및 환불 처리")
-    public ResponseEntity<ApiResponse<AuctionFeeVerificationResponse>> verifyAuctionDeposit(
-            @Valid @RequestBody AuctionFeeVerificationRequest request
-    ) {
-        AuctionFeeVerificationResponse response = AuctionFeeVerificationResponse.success(
-                auctionDepositService.processAuctionDeposit(new AuctionDepositCommand(
-                        request.bidId(),
-                        request.auctionId(),
-                        request.highestBidderId(),
-                        request.highestBidderFee()
-                ))
-        );
-        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @GetMapping("/wallet")
@@ -313,50 +274,6 @@ public class PaymentController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    @PostMapping("/cancellations")
-    @Operation(summary = "주문 취소 요청")
-    public ResponseEntity<ApiResponse<PaymentRefundResponse>> requestOrderCancellation(
-            @Valid @RequestBody PaymentCancellationRequest request
-    ) {
-        PaymentRefundCommand command = new PaymentRefundCommand(
-                request.orderId(),
-                request.buyerMemberId(),
-                request.orderCancelRequestId(),
-                request.refundType(),
-                request.reason(),
-                request.items().stream()
-                       .map(item -> new PaymentRefundItemCommand(item.orderItemId(), item.refundAmount()))
-                       .toList()
-        );
-        PaymentRefundResponse response = PaymentRefundResponse.from(
-                paymentRefundService.requestCancellation(command));
-        return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
-    @PostMapping("/seller/refunds/confirm")
-    @Operation(summary = "판매자 반품 수령 확인 후 환불")
-    public ResponseEntity<ApiResponse<PaymentRefundResponse>> requestSellerRefundConfirm(
-            @CurrentMember AuthenticatedMember authenticatedMember,
-            @Valid @RequestBody SellerRefundConfirmRequest request
-    ) {
-        if (authenticatedMember.role() != MemberRole.SELLER) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "판매자 권한이 필요합니다.");
-        }
-
-        SellerRefundCommand command = new SellerRefundCommand(
-                request.orderId(),
-                authenticatedMember.memberId(),
-                request.orderCancelRequestId(),
-                request.refundType(),
-                request.reason(),
-                request.items().stream()
-                       .map(item -> item.orderItemId())
-                       .toList()
-        );
-        PaymentRefundResponse response = PaymentRefundResponse.from(paymentRefundService.requestSellerRefund(command));
-        return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
     @GetMapping("/orders/{orderId}")
     @Operation(summary = "주문 결제 정보 조회")
     public ResponseEntity<ApiResponse<OrderPaymentDetailResponse>> findOrderPayment(
@@ -367,14 +284,6 @@ public class PaymentController {
                 paymentSearchService.findOrderPayment(authenticatedMember.memberId(), orderId)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
-    @PostMapping("/orders")
-    @Operation(summary = "주문 결제")
-    public ResponseEntity<ApiResponse<OrderPaymentApiResult>> payOrder(
-            @Valid @RequestBody OrderPaymentApiCommand request
-    ) {
-        return ResponseEntity.ok(ApiResponse.success(orderPaymentService.payOrder(request)));
     }
 
     @PostMapping("/withdrawals")

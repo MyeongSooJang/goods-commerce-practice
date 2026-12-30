@@ -45,19 +45,18 @@
 | `POST` | `/api/payments/charge/fail` | 충전 실패 반영 |
 | `POST` | `/api/payments/confirm` | 충전 승인 확정 |
 | `POST` | `/api/payments/card/confirm` | 카드 결제 승인 확정 |
-| `POST` | `/api/payments/orders` | 주문 결제 |
-| `POST` | `/api/payments/cancellations` | 주문 취소 환불 |
-| `POST` | `/api/payments/seller/refunds/confirm` | 판매자 반품 확인 후 환불 |
+| `POST` | `/internal/payments/orders` | 주문 결제 |
+| `POST` | `/internal/payments/cancellations` | 주문 취소 환불 |
+| `POST` | `/internal/payments/seller/refunds/confirm` | 판매자 반품 확인 후 환불 |
 | `POST` | `/api/payments/withdrawals` | 예치금 출금 요청 |
-| `POST` | `/api/payments/auctions/bid-fees` | 경매 예치금 차감 및 환불 처리 |
 | `POST` | `/api/admin/payments/withdrawals/{withdrawRequestId}/complete` | 관리자 출금 송금 완료 처리 |
 | `POST` | `/api/admin/payments/withdrawals/{withdrawRequestId}/fail` | 관리자 출금 송금 실패 처리 |
 
 인증 특징:
 
 - `wallet`, `charges`, `transactions`, `withdrawals` 계열은 인증이 필요합니다.
-- `seller/orders/{orderId}/escrow-transactions` 와 `seller/refunds/confirm` 은 `SELLER` 권한이 필요합니다.
-- `POST /api/payments/confirm` 과 `POST /api/payments/orders` 는 인증 없이 호출되는 내부/콜백 성격 API입니다.
+- `seller/orders/{orderId}/escrow-transactions` 는 `SELLER` 권한이 필요합니다.
+- `/internal/payments/**` 는 서비스끼리만 호출합니다. 게이트웨이가 라우팅하지 않아 사용자는 부를 수 없고, 본인·판매자 확인은 호출하는 서비스(order)가 합니다.
 - `POST /api/payments/card/confirm` 은 로그인한 구매자 기준으로 처리됩니다.
 - `/api/admin/payments/**` 는 `ADMIN` 권한이 필요합니다.
 
@@ -131,7 +130,7 @@ flowchart TD
 
 ### 4.3 주문 결제와 에스크로
 
-- 엔드포인트: `POST /api/payments/orders`
+- 엔드포인트: `POST /internal/payments/orders`
 - 구매자 지갑에서 결제 금액을 차감합니다.
 - 주문 라인 기준으로 판매자별 에스크로를 생성합니다.
 - 결과는 HTTP 응답과 `payment.order-payment-result` 이벤트로 함께 전달합니다.
@@ -161,8 +160,8 @@ flowchart TD
 
 환불은 `PaymentRefund` 기준으로 처리됩니다.
 
-- 주문 취소 환불: `POST /api/payments/cancellations`
-- 판매자 반품 확인 후 환불: `POST /api/payments/seller/refunds/confirm`
+- 주문 취소 환불: `POST /internal/payments/cancellations`
+- 판매자 반품 확인 후 환불: `POST /internal/payments/seller/refunds/confirm`
 
 처리 방식:
 
@@ -213,16 +212,11 @@ flowchart TD
 
 ### 4.7 경매 예치금
 
-- 엔드포인트: `POST /api/payments/auctions/bid-fees`
+- 진입: Kafka `auction.bid-fee.charge.requested`
 - 새 최고 입찰자의 예치금을 차감합니다.
 - 이전 최고 입찰자가 있으면 기존 예치금을 환불합니다.
 - 내부적으로 `AuctionDeposit` 과 `WalletTransaction` 을 함께 기록합니다.
 - 결과는 성공/실패 이벤트로 발행됩니다.
-
-요청 특징:
-
-- `bidId`, `auctionId`, `highestBidderId`, `highestBidderFee` 가 핵심 필드입니다.
-- 첫 입찰이 아니면 `previousBidderId`, `previousBidderPaidFee` 가 함께 와야 합니다.
 
 ### 4.8 판매자 정산금 적립
 

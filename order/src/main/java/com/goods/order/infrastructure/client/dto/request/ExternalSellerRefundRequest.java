@@ -7,6 +7,7 @@ import java.util.UUID;
 
 public record ExternalSellerRefundRequest(
         UUID orderId,
+        UUID sellerMemberId,
         UUID orderCancelRequestId,
         PaymentRefundType refundType,
         String reason,

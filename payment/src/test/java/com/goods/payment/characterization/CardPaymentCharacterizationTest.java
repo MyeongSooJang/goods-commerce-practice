@@ -310,7 +310,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
                 .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 22_000L, FIXED_AT, "{}"));
 
         // when
-        mockMvc.perform(post("/api/payments/cancellations")
+        mockMvc.perform(post("/internal/payments/cancellations")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -577,7 +577,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
             PaymentLineFixture line,
             long amount
     ) {
-        return post("/api/payments/cancellations")
+        return post("/internal/payments/cancellations")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
                         {

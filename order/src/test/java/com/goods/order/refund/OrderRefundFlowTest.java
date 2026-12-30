@@ -44,7 +44,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -197,7 +196,7 @@ class OrderRefundFlowTest {
     void 반품_환불_결과를_모르면_처리_중으로_두고_성공_이벤트로_완료한다() {
         // given
         UUID returnRequestId = receivedReturnRequestId();
-        given(paymentClient.requestSellerRefund(eq(sellerId), any(), any(), any())).willReturn(response("PROCESSING"));
+        given(paymentClient.requestSellerRefund(any())).willReturn(response("PROCESSING"));
 
         // when
         ReturnInspectResult result = passInspection(returnRequestId);
@@ -216,7 +215,7 @@ class OrderRefundFlowTest {
     void 반품_환불이_실패한_뒤_다시_검수하면_새_요청_ID로_환불할_수_있다() {
         // given
         UUID returnRequestId = receivedReturnRequestId();
-        given(paymentClient.requestSellerRefund(eq(sellerId), any(), any(), any()))
+        given(paymentClient.requestSellerRefund(any()))
                 .willReturn(response("FAILED"), response("SUCCEEDED"));
         assertThatThrownBy(() -> passInspection(returnRequestId)).isInstanceOf(CustomException.class);
         UUID failedRequestId = refundRequestId();

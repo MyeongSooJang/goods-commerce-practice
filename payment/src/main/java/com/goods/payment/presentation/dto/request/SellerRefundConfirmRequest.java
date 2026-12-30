@@ -11,6 +11,9 @@ public record SellerRefundConfirmRequest(
         @NotNull(message = "주문 ID는 필수입니다.")
         UUID orderId,
 
+        @NotNull(message = "판매자 회원 ID는 필수입니다.")
+        UUID sellerMemberId,
+
         @NotNull(message = "주문 취소 요청 ID는 필수입니다.")
         UUID orderCancelRequestId,
 

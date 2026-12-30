@@ -84,7 +84,7 @@ class WalletOrderPaymentCharacterizationTest extends PaymentCharacterizationTest
     }
 
     private void cancel(UUID orderId, UUID buyerId, UUID cancelRequestId, UUID itemId, long amount) throws Exception {
-        mockMvc.perform(post("/api/payments/cancellations")
+        mockMvc.perform(post("/internal/payments/cancellations")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

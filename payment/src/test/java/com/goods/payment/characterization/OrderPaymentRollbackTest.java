@@ -21,7 +21,7 @@ class OrderPaymentRollbackTest extends PaymentCharacterizationTest {
         UUID duplicateOrderId = UUID.randomUUID();
         PaymentLineFixture duplicateLine = new PaymentLineFixture(paidLine.orderItemId(), UUID.randomUUID(), 12_000);
 
-        mockMvc.perform(post("/api/payments/orders")
+        mockMvc.perform(post("/internal/payments/orders")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(orderPaymentJson(duplicateOrderId, buyerId, duplicateLine)))
                 .andExpect(status().isOk())

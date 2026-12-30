@@ -587,7 +587,7 @@ SweetTracker API를 통해 실시간 배송 추적 정보를 조회합니다.
 
 주문 생성 시 결제를 동기적으로 처리합니다.
 
-- **Endpoint**: `POST /api/payments/orders`
+- **Endpoint**: `POST /internal/payments/orders`
 - **Host**: `http://localhost:8082`
 - **요청**: 주문 및 주문 상품 정보
 - **응답**: 결제 상태(SUCCESS/FAILED) 및 결제 금액
