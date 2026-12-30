@@ -10,7 +10,9 @@ public interface ChargeRepository {
 
     Optional<Charge> findById(UUID chargeId);
 
-    Optional<Charge> findByPgOrderId(String pgOrderId);
+    Optional<Charge> findByIdForUpdate(UUID chargeId);
+
+    Optional<Charge> findByPgOrderIdForUpdate(String pgOrderId);
 
     Optional<Charge> findByIdAndMemberId(UUID chargeId, UUID memberId);
 

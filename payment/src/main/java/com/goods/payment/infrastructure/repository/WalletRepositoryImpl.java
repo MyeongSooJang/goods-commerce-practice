@@ -19,11 +19,6 @@ public class WalletRepositoryImpl implements WalletRepository {
     }
 
     @Override
-    public Optional<Wallet> findByWalletId(UUID walletId) {
-        return walletJpaRepository.findById(walletId);
-    }
-
-    @Override
     public Optional<Wallet> findByMemberId(UUID memberId) {
         return walletJpaRepository.findByMemberId(memberId);
     }

@@ -19,7 +19,7 @@ public class ConfirmChargeFailureService {
     private final TimeProvider timeProvider;
 
     public ChargeConfirmFailureResult confirmChargeFailure(ChargeConfirmFailureCommand command) {
-        Charge charge = chargeRepository.findByPgOrderId(command.orderId())
+        Charge charge = chargeRepository.findByPgOrderIdForUpdate(command.orderId())
                 .orElseThrow(ChargeNotFoundException::new);
 
         if (!charge.isRedirectFailed()) {
