@@ -1,5 +1,7 @@
 package com.goods.order.domain.entity;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.InspectionStatus;
 import com.goods.order.domain.enumtype.PickupType;
@@ -189,10 +191,40 @@ public class ReturnRequest {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void complete() {
+    public void startRefund(UUID refundRequestId, LocalDateTime now) {
+        validateInspectable();
+        claim.startRefund(refundRequestId, now);
+        this.inspectionStatus = InspectionStatus.COMPLETED;
+        this.inspectionResult = InspectionResult.PASS;
+        this.status = ReturnRequestStatus.REFUND_PROCESSING;
+        this.updatedAt = now;
+    }
+
+    public void completeRefund(LocalDateTime now) {
+        validateRefundProcessing();
         this.status = ReturnRequestStatus.COMPLETED;
-        this.returnCompletedAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        this.returnCompletedAt = now;
+        this.updatedAt = now;
+    }
+
+    public void failRefund(LocalDateTime now) {
+        validateRefundProcessing();
+        this.status = ReturnRequestStatus.RECEIVED;
+        this.inspectionStatus = InspectionStatus.PENDING;
+        this.inspectionResult = null;
+        this.updatedAt = now;
+    }
+
+    public void validateInspectable() {
+        if (this.status != ReturnRequestStatus.RECEIVED) {
+            throw new CustomException(ErrorCode.RETURN_NOT_INSPECTABLE);
+        }
+    }
+
+    private void validateRefundProcessing() {
+        if (this.status != ReturnRequestStatus.REFUND_PROCESSING) {
+            throw new IllegalStateException("환불 처리 중인 반품만 환불을 끝낼 수 있습니다.");
+        }
     }
 
     public void fail(String failReason) {

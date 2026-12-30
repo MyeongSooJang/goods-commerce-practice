@@ -1,9 +1,12 @@
 package com.goods.order.config;
 
+import com.goods.order.common.exception.CustomException;
 import com.goods.order.infrastructure.kafka.KafkaConsumerGroups;
+import com.goods.order.infrastructure.kafka.KafkaTopics;
 import com.goods.order.infrastructure.kafka.event.AuctionWonEvent;
 import com.goods.order.infrastructure.kafka.event.PaymentResultEvent;
 import com.goods.common.event.contract.EventEnvelope;
+import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
 import com.goods.common.messaging.kafka.KafkaConsumerProps;
 import java.util.Map;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -14,7 +17,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.serializer.JacksonJsonDeserializer;
+import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -45,6 +50,21 @@ public class KafkaConsumerConfig {
         ConcurrentKafkaListenerContainerFactory<String, EventEnvelope<PaymentResultEvent>> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(paymentResultConsumerFactory());
+        return factory;
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String> orderRefundResultListenerContainerFactory(
+            KafkaTemplate<String, String> kafkaTemplate
+    ) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(new DefaultKafkaConsumerFactory<>(commonProps()));
+        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
+                kafkaTemplate,
+                KafkaTopics.ORDER_REFUND_RESULT_DLQ,
+                JacksonException.class,
+                CustomException.class));
         return factory;
     }
 

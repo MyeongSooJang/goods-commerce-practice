@@ -17,13 +17,15 @@ import com.goods.order.infrastructure.client.dto.request.ExternalSellerRefundLin
 import com.goods.order.infrastructure.client.dto.request.ExternalSellerRefundRequest;
 import com.goods.order.infrastructure.client.dto.response.PaymentRefundResultResponse;
 import com.goods.order.infrastructure.client.dto.response.PaymentResultResponse;
+import com.goods.order.presentation.dto.response.ApiResponse;
+import com.goods.common.security.auth.enumtype.MemberRole;
+import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Slf4j
 @Component
@@ -46,32 +48,44 @@ public class PaymentClientAdapter implements PaymentPort {
 
     @Override
     public PaymentRefundResult requestRefund(PaymentRefundRequest request) {
-        try {
-            ExternalPaymentRefundRequest externalRequest = toExternalRefundRequest(request);
-            log.info("[requestRefund] payload orderId={}, buyerMemberId={}, refundType={}, items={}",
-                    externalRequest.orderId(), externalRequest.buyerMemberId(),
-                    externalRequest.refundType(), externalRequest.items());
-            PaymentRefundResultResponse response = paymentClient.requestRefund(externalRequest).data();
-            return toPaymentRefundResult(response);
-        } catch (feign.FeignException fe) {
-            log.error("[requestRefund] FeignException status={}, body={}",
-                    fe.status(), fe.contentUTF8(), fe);
-            throw new CustomException(ErrorCode.PAYMENT_FAILED);
-        } catch (Exception e) {
-            log.error("[requestRefund] failed", e);
-            throw new CustomException(ErrorCode.PAYMENT_FAILED);
-        }
+        ExternalPaymentRefundRequest externalRequest = createExternalRefundRequest(request);
+        return requestRefund(request.orderId(), () -> paymentClient.requestRefund(externalRequest));
     }
 
     @Override
     public PaymentRefundResult requestSellerRefund(SellerRefundRequest request) {
+        ExternalSellerRefundRequest externalRequest = toExternalSellerRefundRequest(request);
+        return requestRefund(request.orderId(), () -> paymentClient.requestSellerRefund(
+                request.sellerMemberId(),
+                MemberRole.SELLER,
+                request.orderCancelRequestId(),
+                externalRequest
+        ));
+    }
+
+    private PaymentRefundResult requestRefund(
+            UUID orderId,
+            Supplier<ApiResponse<PaymentRefundResultResponse>> refundCall
+    ) {
         try {
-            ExternalSellerRefundRequest externalRequest = toExternalSellerRefundRequest(request);
-            PaymentRefundResultResponse response = paymentClient.requestSellerRefund(externalRequest).data();
-            return toPaymentRefundResult(response);
-        } catch (Exception e) {
-            throw new CustomException(ErrorCode.PAYMENT_FAILED);
+            return refundCall.get().data().createRefundResult();
+        } catch (FeignException e) {
+            if (isRejected(e)) {
+                log.warn("payment가 환불 요청을 거절했습니다. orderId={}, status={}, body={}",
+                        orderId, e.status(), e.contentUTF8());
+                return PaymentRefundResult.createFailed(orderId);
+            }
+            log.error("환불 결과를 알 수 없어 처리 중으로 둡니다. orderId={}, status={}", orderId, e.status(), e);
+            return PaymentRefundResult.createProcessing(orderId);
+        } catch (RuntimeException e) {
+            log.error("환불 결과를 알 수 없어 처리 중으로 둡니다. orderId={}", orderId, e);
+            return PaymentRefundResult.createProcessing(orderId);
         }
+    }
+
+    private boolean isRejected(FeignException exception) {
+        int status = exception.status();
+        return status >= 400 && status < 500 && status != 408 && status != 429;
     }
 
     private ExternalSellerRefundRequest toExternalSellerRefundRequest(SellerRefundRequest request) {
@@ -113,50 +127,11 @@ public class PaymentClientAdapter implements PaymentPort {
         );
     }
 
-    private PaymentRefundResult toPaymentRefundResult(PaymentRefundResultResponse response) {
-        Instant canceledAt = response.processedAt() == null
-                ? null
-                : response.processedAt().atZone(ZoneId.systemDefault()).toInstant();
-        return new PaymentRefundResult(
-                response.orderId(),
-                response.totalRefundAmount(),
-                toPaymentStatus(response.refundStatus()),
-                canceledAt,
-                response.failReason()
-        );
-    }
-
-    private PaymentStatus toPaymentStatus(String refundStatus) {
-        if (refundStatus == null) {
-            log.error("환불 응답 status가 null. 실패로 처리합니다.");
-            return PaymentStatus.FAILED;
-        }
-
-        String upper = refundStatus.toUpperCase();
-
-        if ("SUCCEEDED".equals(upper)) {
-            return PaymentStatus.SUCCESS;
-        }
-
-        if ("FAILED".equals(upper)) {
-            return PaymentStatus.FAILED;
-        }
-
-        if ("PROCESSING".equals(upper) || "REQUESTED".equals(upper)) {
-            // PG 일시 장애 등으로 동기 응답이 처리 중인 케이스. 보수적으로 실패 처리하여 재시도 유도.
-            log.warn("환불이 처리 중 상태로 응답됨. 실패로 처리하여 재시도 유도. status={}", refundStatus);
-            return PaymentStatus.FAILED;
-        }
-
-        log.error("알 수 없는 환불 status. status={}", refundStatus);
-        return PaymentStatus.FAILED;
-    }
-
-    private ExternalPaymentRefundRequest toExternalRefundRequest(PaymentRefundRequest request) {
+    private ExternalPaymentRefundRequest createExternalRefundRequest(PaymentRefundRequest request) {
         return new ExternalPaymentRefundRequest(
                 request.orderId(),
                 request.buyerMemberId(),
-                UUID.randomUUID(),
+                request.orderCancelRequestId(),
                 request.refundType(),
                 request.reason(),
                 request.items().stream()

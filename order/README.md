@@ -140,6 +140,7 @@ order/
 | `PREPARING` | 상품 준비 중 |
 | `SHIPPING` | 배송 중 |
 | `DELIVERED` | 배송 완료 |
+| `CANCEL_PROCESSING` | 취소 처리 중 (환불 결과 대기) |
 | `CANCELED` | 취소됨 |
 
 ### ClaimType (클레임 유형)
@@ -156,6 +157,7 @@ order/
 |----|------|
 | `REQUESTED` | 요청됨 |
 | `APPROVED` | 승인됨 |
+| `REFUND_PROCESSING` | 환불 결과 대기 |
 | `REJECTED` | 반려됨 |
 | `COMPLETED` | 완료됨 |
 
@@ -414,7 +416,10 @@ order/
 {
   "orderId": "550e8400-e29b-41d4-a716-446655440010",
   "refundedAmount": 35000,
-  "canceledAt": "2024-01-15T10:35:00"
+  "refundStatus": "SUCCEEDED",
+  "canceledItemCount": 1,
+  "returnRequestedItemCount": 0,
+  "processedAt": "2024-01-15T10:35:00"
 }
 ```
 
@@ -422,7 +427,12 @@ order/
 |------|------|------|
 | orderId | UUID | 주문 ID |
 | refundedAmount | BigDecimal | 환불 금액 (반품 대상만 있을 경우 0) |
-| canceledAt | LocalDateTime | 취소 처리 시각 |
+| refundStatus | RefundStatus | `SUCCEEDED` / `PROCESSING`(환불 결과 대기) / `FAILED`. 취소한 항목이 없으면 null |
+| canceledItemCount | int | 취소했거나 취소 처리 중인 항목 수 |
+| returnRequestedItemCount | int | 반품 신청한 항목 수 |
+| processedAt | LocalDateTime | 처리 시각 |
+
+환불 결과를 바로 알 수 없으면 항목을 `CANCEL_PROCESSING`으로 두고 `PROCESSING`을 돌려준다. 이후 `payment.order-refund-result`를 받아 `CANCELED`로 확정하거나 원래 상태로 되돌린다. 5분 넘게 결과가 없으면 같은 요청 ID로 다시 요청한다.
 
 **취소 흐름**
 
@@ -667,6 +677,7 @@ SweetTracker API를 통해 실시간 배송 추적 정보를 조회합니다.
 | 토픽 | 이벤트 | 처리 내용 |
 |------|--------|-----------|
 | `payment.order-payment-result` | `PaymentResultEvent` | 결제 결과 수신 후 주문 상태 업데이트 및 배송 생성 |
+| `payment.order-refund-result` | `OrderRefundResultEvent` | 환불 결과 수신 후 취소·반품 확정 또는 되돌리기 |
 
 - **Consumer Group**: `order-group`
 - 결제 성공 시: 금액 검증 → 주문 확정(CONFIRMED) → Delivery 레코드 생성

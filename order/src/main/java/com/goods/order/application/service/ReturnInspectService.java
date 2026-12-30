@@ -2,31 +2,22 @@ package com.goods.order.application.service;
 
 import com.goods.order.application.dto.ReturnInspectCommand;
 import com.goods.order.application.dto.ReturnInspectResult;
-import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.application.port.dto.response.PaymentRefundResult;
-import com.goods.order.application.processor.PaymentProcessor;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Claim;
-import com.goods.order.domain.entity.Delivery;
-import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.OrderItemStatus;
-import com.goods.order.domain.enumtype.PaymentStatus;
-import com.goods.order.domain.enumtype.ReturnRequestStatus;
-import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.ReturnRequestRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -35,24 +26,16 @@ import java.util.UUID;
 public class ReturnInspectService {
 
     private final ReturnRequestRepository returnRequestRepository;
-    private final DeliveryRepository deliveryRepository;
-    private final PaymentProcessor paymentProcessor;
-    private final OrderEventPort orderEventPort;
+    private final OrderRefundService orderRefundService;
+    private final TransactionTemplate transactionTemplate;
 
-    @Transactional
     public ReturnInspectResult inspect(UUID returnRequestId, UUID sellerMemberId, ReturnInspectCommand command) {
         validateRequest(command);
 
-        ReturnRequest returnRequest = returnRequestRepository.findById(returnRequestId)
-                .orElseThrow(() -> new CustomException(ErrorCode.RETURN_REQUEST_NOT_FOUND));
-
-        validateSellerAuthority(returnRequest, sellerMemberId);
-        validateInspectable(returnRequest);
-
         if (command.inspectionResult() == InspectionResult.PASS) {
-            return processPass(returnRequest, command);
+            return processPass(returnRequestId, sellerMemberId, command);
         }
-        return processFail(returnRequest, command);
+        return transactionTemplate.execute(status -> processFail(returnRequestId, sellerMemberId, command));
     }
 
     private void validateRequest(ReturnInspectCommand command) {
@@ -71,50 +54,40 @@ public class ReturnInspectService {
         }
     }
 
-    private void validateInspectable(ReturnRequest returnRequest) {
-        if (returnRequest.getStatus() != ReturnRequestStatus.RECEIVED) {
-            throw new CustomException(ErrorCode.RETURN_NOT_INSPECTABLE);
-        }
+    private ReturnRequest findInspectableReturnRequest(UUID returnRequestId, UUID sellerMemberId) {
+        ReturnRequest returnRequest = returnRequestRepository.findByIdForUpdate(returnRequestId)
+                .orElseThrow(() -> new CustomException(ErrorCode.RETURN_REQUEST_NOT_FOUND));
+        validateSellerAuthority(returnRequest, sellerMemberId);
+        returnRequest.validateInspectable();
+        return returnRequest;
     }
 
-    private ReturnInspectResult processPass(ReturnRequest returnRequest, ReturnInspectCommand command) {
-        Claim claim = returnRequest.getClaim();
-        OrderItem orderItem = returnRequest.getOrderItem();
-        Order order = orderItem.getOrder();
-
-        claim.assignResponsibility(command.responsibilityType());
-
-        PaymentRefundResult refundResult = paymentProcessor.sellerRefund(
-                order,
-                List.of(orderItem),
-                claim.getClaimId(),
-                claim.getReason()
+    private ReturnInspectResult processPass(UUID returnRequestId, UUID sellerMemberId, ReturnInspectCommand command) {
+        UUID refundRequestId = UUID.randomUUID();
+        transactionTemplate.executeWithoutResult(
+                status -> startRefund(returnRequestId, sellerMemberId, command, refundRequestId)
         );
-        if (refundResult.status() != PaymentStatus.SUCCESS) {
+
+        PaymentRefundResult refundResult = orderRefundService.requestRefund(refundRequestId);
+        if (refundResult.isFailed()) {
             throw new CustomException(ErrorCode.REFUND_FAILED);
         }
-
-        orderItem.completeReturn();
-        deliveryRepository.findByOrderItemId(orderItem.getOrderItemId()).ifPresent(Delivery::cancel);
-        updateOrderStatus(order);
-
-        returnRequest.completeInspection(InspectionResult.PASS);
-        returnRequest.complete();
-        claim.complete();
-
-        orderEventPort.announceReturnCompleted(order, returnRequest, orderItem, refundResult.refundedAmount());
-        orderEventPort.announceReturnedItemCanceled(order, orderItem, refundResult.canceledAt());
-
-        return new ReturnInspectResult(
-                returnRequest.getReturnRequestId(),
-                returnRequest.getStatus(),
-                InspectionResult.PASS,
-                refundResult.refundedAmount(),
-                LocalDateTime.ofInstant(refundResult.canceledAt(), ZoneId.systemDefault())
-        );
+        return ReturnInspectResult.create(returnRequestId, refundResult);
     }
 
-    private ReturnInspectResult processFail(ReturnRequest returnRequest, ReturnInspectCommand command) {
+    private void startRefund(
+            UUID returnRequestId,
+            UUID sellerMemberId,
+            ReturnInspectCommand command,
+            UUID refundRequestId
+    ) {
+        ReturnRequest returnRequest = findInspectableReturnRequest(returnRequestId, sellerMemberId);
+        returnRequest.getClaim().assignResponsibility(command.responsibilityType());
+        returnRequest.startRefund(refundRequestId, LocalDateTime.now());
+    }
+
+    private ReturnInspectResult processFail(UUID returnRequestId, UUID sellerMemberId, ReturnInspectCommand command) {
+        ReturnRequest returnRequest = findInspectableReturnRequest(returnRequestId, sellerMemberId);
         Claim claim = returnRequest.getClaim();
         OrderItem orderItem = returnRequest.getOrderItem();
 
@@ -137,15 +110,5 @@ public class ReturnInspectService {
                 BigDecimal.ZERO,
                 LocalDateTime.now()
         );
-    }
-
-    private void updateOrderStatus(Order order) {
-        boolean hasRemaining = order.getItems().stream()
-                .anyMatch(i -> !isCanceled(i));
-        order.cancel(hasRemaining);
-    }
-
-    private boolean isCanceled(OrderItem item) {
-        return item.getStatus() == OrderItemStatus.CANCELED;
     }
 }

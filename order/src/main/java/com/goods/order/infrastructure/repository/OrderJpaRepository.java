@@ -3,9 +3,11 @@ package com.goods.order.infrastructure.repository;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -36,6 +38,10 @@ public interface OrderJpaRepository extends JpaRepository<Order, UUID> {
     Optional<Order> findByOrderIdAndBuyerId(UUID orderId, UUID buyerId);
 
     Optional<Order> findByOrderId(UUID orderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.orderId = :orderId")
+    Optional<Order> findByOrderIdForUpdate(@Param("orderId") UUID orderId);
 
     @Query("""
     select o from Order o

@@ -41,6 +41,11 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public Optional<Order> findByOrderIdForUpdate(UUID orderId) {
+        return orderJpaRepository.findByOrderIdForUpdate(orderId);
+    }
+
+    @Override
     public List<Order> findByStatusAndDeliveredAtBefore(OrderStatus status, LocalDateTime threshold) {
         return orderJpaRepository.findByStatusAndDeliveredAtBefore(status, threshold);
     }

@@ -1,0 +1,173 @@
+package com.goods.order.domain.entity;
+
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.enumtype.ClaimStatus;
+import com.goods.order.domain.enumtype.ClaimType;
+import com.goods.order.domain.enumtype.InspectionStatus;
+import com.goods.order.domain.enumtype.OrderItemStatus;
+import com.goods.order.domain.enumtype.OrderStatus;
+import com.goods.order.domain.enumtype.PickupType;
+import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.enumtype.ReturnRequestStatus;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ClaimTest {
+
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 1, 12, 0);
+
+    @Test
+    void 취소_환불을_시작하면_상품은_취소_처리_중이_되어_배송을_시작할_수_없다() {
+        // given
+        OrderItem item = preparingItem();
+
+        // when
+        cancelClaim(item).startRefund(UUID.randomUUID(), NOW);
+
+        // then
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCEL_PROCESSING);
+        assertThatThrownBy(item::startShip).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 배송_중인_상품은_취소_환불을_시작할_수_없다() {
+        // given
+        OrderItem item = preparingItem();
+        item.startShip();
+        Claim claim = cancelClaim(item);
+
+        // when & then
+        assertThatThrownBy(() -> claim.startRefund(UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REQUESTED);
+    }
+
+    @Test
+    void 결제된_상품의_취소_환불이_실패하면_상품_준비_중으로_돌아가고_클레임은_반려된다() {
+        // given
+        OrderItem item = preparingItem();
+        Claim claim = cancelClaim(item);
+        claim.startRefund(UUID.randomUUID(), NOW);
+
+        // when
+        claim.failRefund(NOW);
+
+        // then
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.PREPARING);
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REJECTED);
+    }
+
+    @Test
+    void 결제_전_상품의_취소_환불이_실패하면_주문_접수로_돌아간다() {
+        // given
+        OrderItem item = order().getItems().getFirst();
+        Claim claim = cancelClaim(item);
+        claim.startRefund(UUID.randomUUID(), NOW);
+
+        // when
+        claim.failRefund(NOW);
+
+        // then
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.PENDING);
+    }
+
+    @Test
+    void 이미_끝난_환불은_다시_실패로_바꿀_수_없다() {
+        // given
+        Claim claim = cancelClaim(preparingItem());
+        claim.startRefund(UUID.randomUUID(), NOW);
+        claim.completeRefund(NOW);
+
+        // when & then
+        assertThatThrownBy(() -> claim.failRefund(NOW)).isInstanceOf(IllegalStateException.class);
+        assertThat(claim.getOrderItem().getStatus()).isEqualTo(OrderItemStatus.CANCELED);
+    }
+
+    @Test
+    void 두_상품_중_하나만_취소되면_주문은_일부_취소가_된다() {
+        // given
+        Order order = paidOrder();
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "상품2", BigDecimal.valueOf(5_000), 1, null);
+        Claim claim = cancelClaim(order.getItems().getFirst());
+        claim.startRefund(UUID.randomUUID(), NOW);
+        claim.completeRefund(NOW);
+
+        // when
+        order.updateStatusAfterCancel(NOW);
+
+        // then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PARTIAL_CANCELED);
+    }
+
+    @Test
+    void 반품_환불이_실패하면_다시_검수할_수_있는_상태로_돌아간다() {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+        returnRequest.startRefund(UUID.randomUUID(), NOW);
+
+        // when
+        returnRequest.getClaim().failRefund(NOW);
+        returnRequest.failRefund(NOW);
+
+        // then
+        assertThat(returnRequest.getStatus()).isEqualTo(ReturnRequestStatus.RECEIVED);
+        assertThat(returnRequest.getInspectionStatus()).isEqualTo(InspectionStatus.PENDING);
+        assertThat(returnRequest.getClaim().getStatus()).isEqualTo(ClaimStatus.REQUESTED);
+        assertThat(returnRequest.getOrderItem().getStatus()).isEqualTo(OrderItemStatus.RETURN_REQUESTED);
+    }
+
+    @Test
+    void 환불_처리_중인_반품은_다시_환불을_시작할_수_없다() {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+        returnRequest.startRefund(UUID.randomUUID(), NOW);
+
+        // when & then
+        assertThatThrownBy(() -> returnRequest.startRefund(UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.RETURN_NOT_INSPECTABLE);
+    }
+
+    private ReturnRequest receivedReturnRequest() {
+        OrderItem item = preparingItem();
+        item.startShip();
+        item.deliver();
+        item.requestReturn();
+        Claim claim = Claim.create(item, item.getSellerId(), ClaimType.RETURN, "불량", null, RequesterType.BUYER, null);
+        ReturnRequest returnRequest = ReturnRequest.create(claim, item, item.getSellerId(), PickupType.PICKUP_REQUEST, "주소");
+        returnRequest.receive();
+        return returnRequest;
+    }
+
+    private Claim cancelClaim(OrderItem item) {
+        return Claim.create(item, item.getSellerId(), ClaimType.CANCEL, "단순 변심", null, RequesterType.BUYER, null);
+    }
+
+    private OrderItem preparingItem() {
+        OrderItem item = paidOrder().getItems().getFirst();
+        item.prepare();
+        return item;
+    }
+
+    private Order paidOrder() {
+        Order order = order();
+        order.confirm();
+        return order;
+    }
+
+    private Order order() {
+        Order order = Order.create("20260101000001", UUID.randomUUID(), "주소", "상세", "12345", "수령인", "01000000000", "상품", null, 1);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "상품", BigDecimal.valueOf(10_000), 1, null);
+        return order;
+    }
+}

@@ -27,6 +27,8 @@ import java.util.UUID;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Claim {
 
+    private static final String REFUND_FAILED_REASON = "환불에 실패해 취소되지 않았습니다.";
+
     @Id
     @Column(name = "claim_id", nullable = false, updatable = false)
     private UUID claimId;
@@ -62,6 +64,9 @@ public class Claim {
 
     @Column(name = "reject_reason", length = 500)
     private String rejectReason;
+
+    @Column(name = "refund_request_id")
+    private UUID refundRequestId;
 
     @Column(name = "requested_at", nullable = false)
     private LocalDateTime requestedAt;
@@ -140,10 +145,51 @@ public class Claim {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void complete() {
+    public void startRefund(UUID refundRequestId, LocalDateTime now) {
+        if (this.status != ClaimStatus.REQUESTED) {
+            throw new IllegalStateException("요청 상태의 클레임만 환불을 시작할 수 있습니다.");
+        }
+        if (isCancel()) {
+            orderItem.startCancel(now);
+        }
+        this.refundRequestId = Objects.requireNonNull(refundRequestId);
+        this.status = ClaimStatus.REFUND_PROCESSING;
+        this.updatedAt = now;
+    }
+
+    public void completeRefund(LocalDateTime now) {
+        validateRefundProcessing();
+        if (isCancel()) {
+            orderItem.completeCancel(now);
+        } else {
+            orderItem.completeReturn(now);
+        }
         this.status = ClaimStatus.COMPLETED;
-        this.completedAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        this.completedAt = now;
+        this.updatedAt = now;
+    }
+
+    public void failRefund(LocalDateTime now) {
+        validateRefundProcessing();
+        this.updatedAt = now;
+        if (!isCancel()) {
+            this.status = ClaimStatus.REQUESTED;
+            return;
+        }
+        orderItem.failCancel(now);
+        this.status = ClaimStatus.REJECTED;
+        this.rejectReason = REFUND_FAILED_REASON;
+        this.completedAt = now;
+    }
+
+    public boolean isCancel() {
+        return this.type == ClaimType.CANCEL;
+    }
+
+    private void validateRefundProcessing() {
+        if (this.status != ClaimStatus.REFUND_PROCESSING) {
+            throw new IllegalStateException("환불 처리 중인 클레임만 환불을 끝낼 수 있습니다.");
+        }
     }
 
     public void reject(String rejectReason) {

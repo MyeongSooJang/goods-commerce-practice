@@ -1,5 +1,6 @@
 package com.goods.order.infrastructure.repository;
 
+import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import com.goods.order.domain.repository.ReturnRequestRepository;
@@ -33,8 +34,13 @@ public class ReturnRequestRepositoryImpl implements ReturnRequestRepository {
     }
 
     @Override
-    public Optional<ReturnRequest> findById(UUID returnRequestId) {
-        return returnRequestJpaRepository.findById(returnRequestId);
+    public Optional<ReturnRequest> findByIdForUpdate(UUID returnRequestId) {
+        return returnRequestJpaRepository.findByIdForUpdate(returnRequestId);
+    }
+
+    @Override
+    public List<ReturnRequest> findAllByClaims(List<Claim> claims) {
+        return returnRequestJpaRepository.findAllByClaimIn(claims);
     }
 
     @Override

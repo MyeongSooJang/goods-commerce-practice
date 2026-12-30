@@ -237,19 +237,23 @@ public class Order {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void cancel(boolean hasRemainingItems) {
-        if (!hasRemainingItems) {
+    public void updateStatusAfterCancel(LocalDateTime now) {
+        this.updatedAt = now;
+        boolean allCanceled = this.items.stream()
+                .allMatch(item -> item.getStatus() == OrderItemStatus.CANCELED);
+        if (allCanceled) {
             this.status = OrderStatus.CANCELED;
-            this.updatedAt = LocalDateTime.now();
             return;
         }
         if (isFlowState(this.status)) {
             recomputeFlowStatus();
-            this.updatedAt = LocalDateTime.now();
             return;
         }
         this.status = OrderStatus.PARTIAL_CANCELED;
-        this.updatedAt = LocalDateTime.now();
+    }
+
+    public boolean isPaid() {
+        return this.status != OrderStatus.CREATED && this.status != OrderStatus.CANCELED;
     }
 
     private boolean isFlowState(OrderStatus status) {

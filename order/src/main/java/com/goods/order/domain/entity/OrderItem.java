@@ -1,5 +1,7 @@
 package com.goods.order.domain.entity;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -171,18 +173,30 @@ public class OrderItem {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public boolean cancel() {
-        if (this.status.equals(OrderItemStatus.PENDING)) {
-            this.status = OrderItemStatus.CANCELED;
-            return true;
+    public void startCancel(LocalDateTime now) {
+        if (!canCancel()) {
+            throw new CustomException(ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
         }
+        this.status = OrderItemStatus.CANCEL_PROCESSING;
+        this.updatedAt = now;
+    }
 
-        if (this.status.equals(OrderItemStatus.PREPARING)) {
-            this.status = OrderItemStatus.CANCELED;
-            return true;
+    public void completeCancel(LocalDateTime now) {
+        validateCancelProcessing();
+        this.status = OrderItemStatus.CANCELED;
+        this.updatedAt = now;
+    }
+
+    public void failCancel(LocalDateTime now) {
+        validateCancelProcessing();
+        this.status = order.isPaid() ? OrderItemStatus.PREPARING : OrderItemStatus.PENDING;
+        this.updatedAt = now;
+    }
+
+    private void validateCancelProcessing() {
+        if (this.status != OrderItemStatus.CANCEL_PROCESSING) {
+            throw new IllegalStateException("취소 처리 중인 상품만 취소를 끝낼 수 있습니다.");
         }
-
-        return false;
     }
 
     public boolean canCancel() {
@@ -194,8 +208,11 @@ public class OrderItem {
         return this.status == OrderItemStatus.DELIVERED;
     }
 
-    public void completeReturn() {
+    public void completeReturn(LocalDateTime now) {
+        if (this.status != OrderItemStatus.RETURN_REQUESTED) {
+            throw new IllegalStateException("반품 신청 상태에서만 반품을 완료할 수 있습니다.");
+        }
         this.status = OrderItemStatus.CANCELED;
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = now;
     }
 }

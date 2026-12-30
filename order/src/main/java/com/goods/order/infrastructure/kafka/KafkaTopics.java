@@ -3,6 +3,8 @@ package com.goods.order.infrastructure.kafka;
 public final class KafkaTopics {
 
     public static final String PAYMENT_RESULT = "payment.card-confirm-result";
+    public static final String ORDER_REFUND_RESULT = "payment.order-refund-result";
+    public static final String ORDER_REFUND_RESULT_DLQ = "payment.order-refund-result.dlq";
     public static final String ORDER_CANCELED = "order.canceled";
     public static final String ORDER_RETURN_REQUESTED = "order.return-requested";
     public static final String PAYMENT_FAILED = "order.payment-failed";
