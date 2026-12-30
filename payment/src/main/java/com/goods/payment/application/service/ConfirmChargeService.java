@@ -1,30 +1,26 @@
 package com.goods.payment.application.service;
 
-import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmResult;
+import com.goods.payment.common.exception.ChargeNotFoundException;
+import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
-import com.goods.payment.common.exception.ChargeNotFoundException;
-import com.goods.payment.common.exception.WalletNotFoundException;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
+import com.goods.payment.domain.service.TimeProvider;
+import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
-import com.goods.payment.domain.model.Money;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
-@Transactional
-/**
- * 충전 승인 유스케이스를 담당한다.
- * 요청 단계에서 생성된 PENDING charge를 기준으로 PG 승인 결과를 검증하고,
- * 승인 성공 시 charge와 wallet을 함께 반영한다.
- */
 @RequiredArgsConstructor
 public class ConfirmChargeService {
 
@@ -33,41 +29,52 @@ public class ConfirmChargeService {
     private final WalletTransactionRepository walletTransactionRepository;
     private final TossPaymentGateway tossPaymentGateway;
     private final IdGenerator idGenerator;
-    private final ChargeFailureRecorder chargeFailureRecorder;
+    private final TimeProvider timeProvider;
+    private final TransactionTemplate transactionTemplate;
 
-    /**
-     * charge 요청 정보와 PG 승인 응답을 대조한 뒤 wallet 잔액을 증가시킨다.
-     * PG 호출이 실패하면 charge만 FAILED로 기록하고 wallet 변경은 수행하지 않는다.
-     */
     public ChargeConfirmResult confirmCharge(ChargeConfirmCommand command) {
+        Charge charge = findConfirmableCharge(command);
+        TossPaymentConfirmation confirmation = confirmWithToss(command, charge.getId());
+        return transactionTemplate.execute(status -> approveCharge(command, confirmation));
+    }
+
+    private Charge findConfirmableCharge(ChargeConfirmCommand command) {
         Charge charge = chargeRepository.findById(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
         charge.validateConfirmable(command.pgOrderId(), new Money(command.amount()));
+        return charge;
+    }
 
-        TossPaymentConfirmation confirmation;
+    private TossPaymentConfirmation confirmWithToss(ChargeConfirmCommand command, UUID chargeId) {
         try {
-            confirmation = tossPaymentGateway.confirm(
-                    command.paymentKey(),
-                    command.pgOrderId(),
-                    command.amount()
-            );
-        } catch (RuntimeException e) {
-            chargeFailureRecorder.recordConfirmFailure(charge.getId(), e.getMessage());
-            throw e;
+            return tossPaymentGateway.confirm(command.paymentKey(), command.pgOrderId(), command.amount());
+        } catch (RuntimeException exception) {
+            transactionTemplate.executeWithoutResult(status -> failCharge(chargeId, exception.getMessage()));
+            throw exception;
         }
+    }
+
+    private void failCharge(UUID chargeId, String failureReason) {
+        Charge charge = chargeRepository.findById(chargeId)
+                .orElseThrow(ChargeNotFoundException::new);
+        charge.fail(failureReason, timeProvider.now());
+        chargeRepository.save(charge);
+    }
+
+    private ChargeConfirmResult approveCharge(ChargeConfirmCommand command, TossPaymentConfirmation confirmation) {
+        Charge charge = chargeRepository.findById(command.chargeId())
+                .orElseThrow(ChargeNotFoundException::new);
         confirmation.validateChargeConfirmation(command.paymentKey(), command.pgOrderId(), command.amount());
-        // 지갑을 조회
         Wallet wallet = walletRepository.findByWalletId(charge.getWalletId())
                 .orElseThrow(WalletNotFoundException::new);
+
         Money approvedAmount = new Money(confirmation.approvedAmount());
-        // 승인 결과 db에 반영
         charge.approve(
                 approvedAmount,
                 confirmation.paymentKey(),
                 confirmation.approvedAt(),
                 confirmation.resolveBankCode()
         );
-
         WalletTransaction walletTransaction = wallet.charge(
                 idGenerator.generateUuid(),
                 approvedAmount,

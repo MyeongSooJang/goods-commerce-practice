@@ -6,14 +6,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmResult;
+import com.goods.payment.common.exception.ChargeConfirmationMismatchException;
 import com.goods.payment.common.exception.ChargeNotFoundException;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
+import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletFixture;
@@ -22,10 +25,12 @@ import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
+import com.goods.payment.domain.service.TimeProvider;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -35,6 +40,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("ConfirmChargeService 테스트")
@@ -56,7 +64,10 @@ class ConfirmChargeServiceTest {
     private IdGenerator idGenerator;
 
     @Mock
-    private ChargeFailureRecorder chargeFailureRecorder;
+    private TimeProvider timeProvider;
+
+    @Mock
+    private TransactionTemplate transactionTemplate;
 
     @InjectMocks
     private ConfirmChargeService confirmChargeService;
@@ -72,6 +83,14 @@ class ConfirmChargeServiceTest {
         walletId = UUID.randomUUID();
         chargeId = UUID.randomUUID();
         now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
+        lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation ->
+                ((TransactionCallback<?>) invocation.getArgument(0)).doInTransaction(null));
+        lenient().doAnswer(invocation -> {
+            Consumer<TransactionStatus> action = invocation.getArgument(0);
+            action.accept(null);
+            return null;
+        }).when(transactionTemplate).executeWithoutResult(any());
+        lenient().when(timeProvider.now()).thenReturn(now);
     }
 
     @Nested
@@ -213,6 +232,41 @@ class ConfirmChargeServiceTest {
         }
 
         @Test
+        @DisplayName("confirmation payment key mismatch keeps charge pending")
+        void confirmCharge_confirmationMismatch_keepsChargePending() {
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
+            TossPaymentConfirmation otherPaymentConfirmation = new TossPaymentConfirmation(
+                    "other-payKey", pgOrderId, 10_000L, now.plusMinutes(5), "계좌이체", "92", null, "{}");
+            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
+            given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(otherPaymentConfirmation);
+
+            assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
+                    .isInstanceOf(ChargeConfirmationMismatchException.class);
+
+            assertThat(pendingCharge.isPending()).isTrue();
+            verify(chargeRepository, never()).save(any());
+            verify(walletRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("wallet not found keeps charge pending")
+        void confirmCharge_walletNotFound_keepsChargePending() {
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
+            TossPaymentConfirmation confirmation = new TossPaymentConfirmation(
+                    "payKey-001", pgOrderId, 10_000L, now.plusMinutes(5), "계좌이체", "92", null, "{}");
+            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
+            given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
+            given(walletRepository.findByWalletId(walletId)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
+                    .isInstanceOf(WalletNotFoundException.class);
+
+            assertThat(pendingCharge.isPending()).isTrue();
+            verify(chargeRepository, never()).save(any());
+            verify(walletTransactionRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("pg order mismatch throws invalid request")
         void confirmCharge_pgOrderIdMismatch_throwsException() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(
@@ -235,7 +289,7 @@ class ConfirmChargeServiceTest {
         }
 
         @Test
-        @DisplayName("gateway failure records failure in separate transaction only")
+        @DisplayName("gateway failure records failure only")
         void confirmCharge_tossGatewayFails_marksChargeFailedOnly() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
@@ -246,7 +300,9 @@ class ConfirmChargeServiceTest {
                     .isInstanceOf(PaymentGatewayException.class)
                     .hasMessageContaining("confirm rejected");
 
-            verify(chargeFailureRecorder).recordConfirmFailure(chargeId, "confirm rejected");
+            assertThat(pendingCharge.getChargeStatus()).isEqualTo(ChargeStatus.CONFIRM_FAILED);
+            assertThat(pendingCharge.getFailureReason()).isEqualTo("confirm rejected");
+            verify(chargeRepository).save(pendingCharge);
             verify(walletRepository, never()).save(any());
             verify(walletTransactionRepository, never()).save(any());
         }
