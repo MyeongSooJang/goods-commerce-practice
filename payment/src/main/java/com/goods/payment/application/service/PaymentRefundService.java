@@ -384,7 +384,7 @@ public class PaymentRefundService {
             long refundAmount,
             LocalDateTime refundedAt
     ) {
-        Wallet buyerWallet = walletRepository.findByMemberId(paymentRefund.getBuyerMemberId())
+        Wallet buyerWallet = walletRepository.findByMemberIdForUpdate(paymentRefund.getBuyerMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 
         WalletTransaction refundTransaction = buyerWallet.receiveRefund(

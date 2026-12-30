@@ -114,7 +114,7 @@ class OrderPaymentServiceTest {
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);
 
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
             given(idGenerator.generateUuid()).willReturn(UUID.randomUUID(), escrowId);
             given(walletRepository.save(any(Wallet.class))).willAnswer(invocation -> invocation.getArgument(0));
@@ -152,7 +152,7 @@ class OrderPaymentServiceTest {
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);
 
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
             given(idGenerator.generateUuid())
                     .willReturn(UUID.randomUUID(), escrowId, secondEscrowId);
@@ -191,7 +191,7 @@ class OrderPaymentServiceTest {
 
             given(escrowRepository.existsByOrderId(orderId)).willReturn(true);
             given(escrowRepository.findAllByOrderId(orderId)).willReturn(List.of(existingEscrow));
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
 
             OrderPaymentResult result = orderPaymentService.holdPayment(command);
 
@@ -212,8 +212,7 @@ class OrderPaymentServiceTest {
                     List.of(new OrderPaymentValidationItemData(UUID.randomUUID(), sellerMemberId, 12_000L))
             );
 
-            given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.empty());
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.empty());
 
             assertThatThrownBy(() -> orderPaymentService.holdPayment(command))
                     .isInstanceOf(WalletNotFoundException.class);
@@ -231,7 +230,7 @@ class OrderPaymentServiceTest {
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 5_000L, now);
 
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
 
             assertThatThrownBy(() -> orderPaymentService.holdPayment(command))
@@ -262,7 +261,7 @@ class OrderPaymentServiceTest {
         void payOrder_insufficientBalance_returnsFailed() {
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 5_000L, now);
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
 
             OrderPaymentApiResult result = orderPaymentService.payOrder(request(12_000L));
@@ -278,7 +277,7 @@ class OrderPaymentServiceTest {
         void payOrder_unexpectedError_returnsInternalError() {
             Wallet buyerWallet = WalletFixture.withBalance(buyerWalletId, buyerMemberId, 20_000L, now);
             given(escrowRepository.existsByOrderId(orderId)).willReturn(false);
-            given(walletRepository.findByMemberId(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
+            given(walletRepository.findByMemberIdForUpdate(buyerMemberId)).willReturn(java.util.Optional.of(buyerWallet));
             given(timeProvider.now()).willReturn(now);
             given(idGenerator.generateUuid()).willReturn(UUID.randomUUID());
             given(escrowRepository.saveAll(any())).willThrow(new IllegalStateException("저장 실패"));

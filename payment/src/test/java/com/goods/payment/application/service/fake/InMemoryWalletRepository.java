@@ -12,11 +12,6 @@ public class InMemoryWalletRepository implements WalletRepository {
     private final Map<UUID, Wallet> byMemberId = new HashMap<>();
 
     @Override
-    public Optional<Wallet> findByWalletId(UUID walletId) {
-        return byMemberId.values().stream().filter(wallet -> wallet.getId().equals(walletId)).findFirst();
-    }
-
-    @Override
     public Optional<Wallet> findByMemberId(UUID memberId) {
         return Optional.ofNullable(byMemberId.get(memberId));
     }

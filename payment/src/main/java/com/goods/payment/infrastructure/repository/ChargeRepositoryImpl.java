@@ -26,8 +26,13 @@ public class ChargeRepositoryImpl implements ChargeRepository {
     }
 
     @Override
-    public Optional<Charge> findByPgOrderId(String pgOrderId) {
-        return chargeJpaRepository.findByPgOrderId(pgOrderId);
+    public Optional<Charge> findByIdForUpdate(UUID chargeId) {
+        return chargeJpaRepository.findByIdForUpdate(chargeId);
+    }
+
+    @Override
+    public Optional<Charge> findByPgOrderIdForUpdate(String pgOrderId) {
+        return chargeJpaRepository.findByPgOrderIdForUpdate(pgOrderId);
     }
 
     @Override

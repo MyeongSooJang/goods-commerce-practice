@@ -55,17 +55,17 @@ public class ConfirmChargeService {
     }
 
     private void failCharge(UUID chargeId, String failureReason) {
-        Charge charge = chargeRepository.findById(chargeId)
+        Charge charge = chargeRepository.findByIdForUpdate(chargeId)
                 .orElseThrow(ChargeNotFoundException::new);
         charge.fail(failureReason, timeProvider.now());
         chargeRepository.save(charge);
     }
 
     private ChargeConfirmResult approveCharge(ChargeConfirmCommand command, TossPaymentConfirmation confirmation) {
-        Charge charge = chargeRepository.findById(command.chargeId())
+        Charge charge = chargeRepository.findByIdForUpdate(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
         confirmation.validateChargeConfirmation(command.paymentKey(), command.pgOrderId(), command.amount());
-        Wallet wallet = walletRepository.findByWalletId(charge.getWalletId())
+        Wallet wallet = walletRepository.findByMemberIdForUpdate(charge.getMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 
         Money approvedAmount = new Money(confirmation.approvedAmount());

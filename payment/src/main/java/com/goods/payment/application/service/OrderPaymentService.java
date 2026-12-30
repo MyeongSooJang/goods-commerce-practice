@@ -72,12 +72,12 @@ public class OrderPaymentService {
     }
 
     OrderPaymentResult holdPayment(OrderPaymentCommand command) {
-        if (escrowRepository.existsByOrderId(command.orderId())) {
-            return findExistingResult(command, new OrderEscrows(escrowRepository.findAllByOrderId(command.orderId())));
-        }
-
-        Wallet buyerWallet = walletRepository.findByMemberId(command.buyerMemberId())
+        Wallet buyerWallet = walletRepository.findByMemberIdForUpdate(command.buyerMemberId())
                 .orElseThrow(WalletNotFoundException::new);
+        if (escrowRepository.existsByOrderId(command.orderId())) {
+            OrderEscrows existingEscrows = new OrderEscrows(escrowRepository.findAllByOrderId(command.orderId()));
+            return createExistingResult(command, existingEscrows, buyerWallet);
+        }
 
         LocalDateTime now = timeProvider.now();
         Money orderAmount = new Money(command.orderAmount());
@@ -105,10 +105,11 @@ public class OrderPaymentService {
                 buyerWallet.getBalance().amount());
     }
 
-    private OrderPaymentResult findExistingResult(OrderPaymentCommand command, OrderEscrows existingEscrows) {
-        Wallet buyerWallet = walletRepository.findByMemberId(command.buyerMemberId())
-                .orElseThrow(WalletNotFoundException::new);
-
+    private OrderPaymentResult createExistingResult(
+            OrderPaymentCommand command,
+            OrderEscrows existingEscrows,
+            Wallet buyerWallet
+    ) {
         return new OrderPaymentResult(
                 command.orderId(),
                 buyerWallet.getId(),
