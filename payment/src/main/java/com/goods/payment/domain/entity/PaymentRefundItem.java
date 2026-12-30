@@ -23,6 +23,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PaymentRefundItem extends AssignedIdEntity {
 
+    private static final String DEFAULT_FAILURE_REASON = "refund processing failed";
+
     @Id
     @Column(name = "refund_item_id", nullable = false, updatable = false)
     private UUID id;
@@ -107,7 +109,7 @@ public class PaymentRefundItem extends AssignedIdEntity {
             throw new IllegalStateException("성공한 환불 항목은 실패로 변경할 수 없습니다.");
         }
         this.status = PaymentRefundItemStatus.FAILED;
-        this.failureReason = Objects.requireNonNull(failureReason);
+        this.failureReason = failureReason == null || failureReason.isBlank() ? DEFAULT_FAILURE_REASON : failureReason;
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 }

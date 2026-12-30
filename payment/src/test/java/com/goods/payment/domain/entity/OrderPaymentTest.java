@@ -9,7 +9,10 @@ import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.enumtype.OrderPaymentStatus;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.enumtype.PaymentRefundMethod;
+import com.goods.payment.domain.enumtype.PaymentRefundType;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -51,6 +54,54 @@ class OrderPaymentTest {
         OrderPayment orderPayment = orderPaidBy(buyerMemberId);
 
         orderPayment.markRefundStatusByTotalRefundedAmount(new Money(50_000L), LocalDateTime.of(2026, 12, 9, 10, 0));
+
+        assertThat(orderPayment.getPaymentStatus()).isEqualTo(OrderPaymentStatus.REFUNDED);
+    }
+
+    private PaymentRefund succeededRefund(OrderPayment orderPayment, long amount) {
+        LocalDateTime requestedAt = LocalDateTime.of(2026, 12, 9, 10, 0);
+        PaymentRefund refund = PaymentRefund.createProcessing(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                orderPayment.getOrderId(),
+                buyerMemberId,
+                PaymentRefundType.PARTIAL,
+                PaymentRefundMethod.WALLET,
+                new Money(amount),
+                null,
+                requestedAt
+        );
+        refund.markSucceeded(requestedAt, requestedAt);
+        return refund;
+    }
+
+    @Test
+    void 성공한_환불이_없으면_결제_성공_상태가_된다() {
+        OrderPayment orderPayment = orderPaidBy(buyerMemberId);
+
+        orderPayment.updateRefundStatus(List.of(), LocalDateTime.of(2026, 12, 9, 10, 0));
+
+        assertThat(orderPayment.getPaymentStatus()).isEqualTo(OrderPaymentStatus.SUCCEEDED);
+    }
+
+    @Test
+    void 성공한_환불의_합이_결제_금액보다_작으면_부분_환불_상태가_된다() {
+        OrderPayment orderPayment = orderPaidBy(buyerMemberId);
+
+        orderPayment.updateRefundStatus(
+                List.of(succeededRefund(orderPayment, 10_000L), succeededRefund(orderPayment, 15_000L)),
+                LocalDateTime.of(2026, 12, 9, 10, 0));
+
+        assertThat(orderPayment.getPaymentStatus()).isEqualTo(OrderPaymentStatus.PARTIAL_REFUNDED);
+    }
+
+    @Test
+    void 성공한_환불의_합이_결제_금액과_같으면_환불_상태가_된다() {
+        OrderPayment orderPayment = orderPaidBy(buyerMemberId);
+
+        orderPayment.updateRefundStatus(
+                List.of(succeededRefund(orderPayment, 20_000L), succeededRefund(orderPayment, 30_000L)),
+                LocalDateTime.of(2026, 12, 9, 10, 0));
 
         assertThat(orderPayment.getPaymentStatus()).isEqualTo(OrderPaymentStatus.REFUNDED);
     }

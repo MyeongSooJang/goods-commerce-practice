@@ -13,6 +13,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -98,6 +99,13 @@ public class OrderPayment extends AssignedIdEntity {
                 now,
                 now
         );
+    }
+
+    public void updateRefundStatus(List<PaymentRefund> succeededRefunds, LocalDateTime updatedAt) {
+        long totalRefundedAmount = succeededRefunds.stream()
+                .mapToLong(refund -> refund.getTotalRefundAmount().amount())
+                .sum();
+        markRefundStatusByTotalRefundedAmount(new Money(totalRefundedAmount), updatedAt);
     }
 
     public void markRefundStatusByTotalRefundedAmount(Money totalRefundedAmount, LocalDateTime updatedAt) {

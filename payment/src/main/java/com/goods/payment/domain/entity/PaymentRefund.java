@@ -168,6 +168,10 @@ public class PaymentRefund extends AssignedIdEntity {
         return refundStatus == PaymentRefundStatus.PROCESSING;
     }
 
+    public LocalDateTime findProcessedAt() {
+        return completedAt == null ? updatedAt : completedAt;
+    }
+
     public void validateProcessing() {
         if (!isProcessing()) {
             throw new IllegalStateException("이미 처리가 끝난 환불입니다. refundId=" + id);
