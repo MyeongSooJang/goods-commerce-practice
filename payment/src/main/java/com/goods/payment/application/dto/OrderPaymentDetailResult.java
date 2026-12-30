@@ -1,5 +1,6 @@
 package com.goods.payment.application.dto;
 
+import com.goods.payment.domain.entity.OrderPayment;
 import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.enumtype.OrderPaymentStatus;
 
@@ -14,4 +15,13 @@ public record OrderPaymentDetailResult(
         OrderPaymentStatus paymentStatus,
         LocalDateTime paidAt
 ) {
+
+    public OrderPaymentDetailResult(OrderPayment orderPayment) {
+        this(orderPayment.getId(),
+             orderPayment.getOrderId(),
+             orderPayment.getTotalAmount().amount(),
+             orderPayment.getPaymentMethod(),
+             orderPayment.getPaymentStatus(),
+             orderPayment.getPaidAt());
+    }
 }

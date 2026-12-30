@@ -2,7 +2,6 @@ package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.ChargeDetailResult;
 import com.goods.payment.domain.enumtype.ChargeStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -13,8 +12,8 @@ public record ChargeDetailResponse(
         UUID chargeId,
         UUID memberId,
         UUID walletId,
-        BigDecimal requestedAmount,
-        BigDecimal approvedAmount,
+        long requestedAmount,
+        Long approvedAmount,
         String tossBankCode,
         String pgOrderId,
         String pgPaymentKey,

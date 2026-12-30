@@ -3,7 +3,6 @@ package com.goods.payment.presentation.dto.response;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
 import com.goods.payment.domain.enumtype.WalletTransactionType;
 import com.goods.payment.domain.enumtype.WalletTransactionReferenceType;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -13,8 +12,8 @@ import java.util.UUID;
 public record WalletTransactionItemResponse(
         UUID transactionId,
         WalletTransactionType transactionType,
-        BigDecimal amount,
-        BigDecimal balanceAfter,
+        long amount,
+        long balanceAfter,
         WalletTransactionReferenceType referenceType,
         UUID referenceId,
         String description,

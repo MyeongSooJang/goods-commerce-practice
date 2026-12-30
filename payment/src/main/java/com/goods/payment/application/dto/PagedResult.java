@@ -1,10 +1,8 @@
 package com.goods.payment.application.dto;
 
 import java.util.List;
+import org.springframework.data.domain.Page;
 
-/**
- * 조회 목록 응답에서 공통으로 사용하는 페이지 결과다.
- */
 public record PagedResult<T>(
         List<T> items,
         int page,
@@ -13,4 +11,13 @@ public record PagedResult<T>(
         int totalPages,
         boolean hasNext
 ) {
+
+    public PagedResult(Page<T> page) {
+        this(page.getContent(),
+             page.getNumber(),
+             page.getSize(),
+             page.getTotalElements(),
+             page.getTotalPages(),
+             page.hasNext());
+    }
 }

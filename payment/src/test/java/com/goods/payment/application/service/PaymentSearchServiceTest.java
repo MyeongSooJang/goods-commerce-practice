@@ -9,7 +9,7 @@ import com.goods.payment.application.dto.ChargeDetailResult;
 import com.goods.payment.application.dto.ChargeListItemResult;
 import com.goods.payment.application.dto.PagedResult;
 import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
-import com.goods.payment.application.dto.WalletSummaryResult;
+import com.goods.payment.application.dto.WalletResult;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
 import com.goods.payment.common.exception.ChargeNotFoundException;
 import com.goods.payment.common.exception.WalletNotFoundException;
@@ -26,7 +26,6 @@ import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -81,33 +80,33 @@ class PaymentSearchServiceTest {
         now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
     }
 
-    private BigDecimal amount(long value) {
-        return BigDecimal.valueOf(value);
+    private Money amount(long value) {
+        return new Money(value);
     }
 
     @Nested
-    @DisplayName("findWalletSummary() 테스트")
-    class FindWalletSummary {
+    @DisplayName("findWallet() 테스트")
+    class FindWallet {
 
         @Test
         @DisplayName("회원 지갑을 조회하면 요약 정보를 반환한다")
-        void findWalletSummary_success_returnsWalletSummary() {
+        void findWallet_success_returnsWalletSummary() {
             Wallet wallet = WalletFixture.withBalance(walletId, memberId, 30_000L, now);
             given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
 
-            WalletSummaryResult result = paymentSearchService.findWalletSummary(memberId);
+            WalletResult result = paymentSearchService.findWallet(memberId);
 
             assertThat(result.walletId()).isEqualTo(walletId);
             assertThat(result.memberId()).isEqualTo(memberId);
-            assertThat(result.balance()).isEqualTo(amount(30_000L));
+            assertThat(result.balance()).isEqualTo(30_000L);
         }
 
         @Test
         @DisplayName("지갑이 없으면 WalletNotFoundException이 발생한다")
-        void findWalletSummary_walletNotFound_throwsException() {
+        void findWallet_walletNotFound_throwsException() {
             given(walletRepository.findByMemberId(memberId)).willReturn(Optional.empty());
 
-            assertThatThrownBy(() -> paymentSearchService.findWalletSummary(memberId))
+            assertThatThrownBy(() -> paymentSearchService.findWallet(memberId))
                     .isInstanceOf(WalletNotFoundException.class);
         }
     }
@@ -131,12 +130,12 @@ class PaymentSearchServiceTest {
 
     @Test
     @DisplayName("충전 상세는 본인 charge만 조회한다")
-    void findChargeDetail_success_returnsChargeDetail() {
+    void findCharge_success_returnsChargeDetail() {
         Charge charge = Charge.create(chargeId, memberId, walletId, amount(10_000L), "CHARGE-1", now);
         charge.approve(amount(10_000L), "payment-key", now.plusMinutes(1), "92");
         given(chargeRepository.findByIdAndMemberId(chargeId, memberId)).willReturn(Optional.of(charge));
 
-        ChargeDetailResult result = paymentSearchService.findChargeDetail(memberId, chargeId);
+        ChargeDetailResult result = paymentSearchService.findCharge(memberId, chargeId);
 
         assertThat(result.chargeId()).isEqualTo(chargeId);
         assertThat(result.tossBankCode()).isEqualTo("92");
@@ -145,16 +144,16 @@ class PaymentSearchServiceTest {
 
     @Test
     @DisplayName("본인 charge가 아니면 ChargeNotFoundException이 발생한다")
-    void findChargeDetail_notOwned_throwsException() {
+    void findCharge_notOwned_throwsException() {
         given(chargeRepository.findByIdAndMemberId(chargeId, memberId)).willReturn(Optional.empty());
 
-        assertThatThrownBy(() -> paymentSearchService.findChargeDetail(memberId, chargeId))
+        assertThatThrownBy(() -> paymentSearchService.findCharge(memberId, chargeId))
                 .isInstanceOf(ChargeNotFoundException.class);
     }
 
     @Test
     @DisplayName("거래 내역은 회원 지갑 기준으로 조회한다")
-    void findAllTransactions_success_returnsWalletTransactions() {
+    void findAllWalletTransactions_success_returnsWalletTransactions() {
         Wallet wallet = WalletFixture.withBalance(walletId, memberId, 10_000L, now);
         WalletTransaction transaction = wallet.charge(transactionId, new Money(10_000L), chargeId, now);
         given(walletRepository.findByMemberId(memberId)).willReturn(Optional.of(wallet));
@@ -162,7 +161,7 @@ class PaymentSearchServiceTest {
                 new PageImpl<>(List.of(transaction), PageRequest.of(0, 20), 1)
         );
 
-        PagedResult<WalletTransactionItemResult> result = paymentSearchService.findAllTransactions(memberId, 0, 20);
+        PagedResult<WalletTransactionItemResult> result = paymentSearchService.findAllWalletTransactions(memberId, 0, 20);
 
         assertThat(result.items()).hasSize(1);
         assertThat(result.items().getFirst().transactionId()).isEqualTo(transactionId);

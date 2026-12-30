@@ -1,12 +1,12 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.domain.enumtype.ChargeStatus;
-import java.math.BigDecimal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.goods.payment.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -29,8 +29,8 @@ class ChargeTest {
         requestedAt = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
     }
 
-    private BigDecimal amount(long value) {
-        return BigDecimal.valueOf(value);
+    private Money amount(long value) {
+        return new Money(value);
     }
 
     private Charge createPendingCharge() {

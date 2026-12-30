@@ -1,14 +1,13 @@
 package com.goods.payment.application.dto;
 
 import com.goods.payment.common.exception.InvalidChargeRequestException;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 public record ChargeConfirmCommand(
         UUID chargeId,
         String paymentKey,
         String pgOrderId,
-        BigDecimal amount
+        long amount
 ) {
 
     public ChargeConfirmCommand {
@@ -21,8 +20,8 @@ public record ChargeConfirmCommand(
         if (pgOrderId == null || pgOrderId.isBlank()) {
             throw new InvalidChargeRequestException("PG 주문 ID는 필수입니다.");
         }
-        if (amount == null) {
-            throw new InvalidChargeRequestException("금액은 필수입니다.");
+        if (amount <= 0) {
+            throw new InvalidChargeRequestException("금액은 0보다 커야 합니다.");
         }
     }
 }

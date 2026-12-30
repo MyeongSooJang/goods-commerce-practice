@@ -10,7 +10,7 @@ import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.service.TimeProvider;
-import java.math.BigDecimal;
+import com.goods.payment.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -41,7 +41,7 @@ class ChargeFailureRecorderTest {
     @DisplayName("대기 중인 충전을 CONFIRM_FAILED로 기록하고 저장한다")
     void recordConfirmFailure_pendingCharge_marksFailedAndSaves() {
         Charge charge = Charge.create(
-                chargeId, UUID.randomUUID(), UUID.randomUUID(), BigDecimal.valueOf(10_000L), "CHARGE-1", now
+                chargeId, UUID.randomUUID(), UUID.randomUUID(), new Money(10_000L), "CHARGE-1", now
         );
         given(chargeRepository.findById(chargeId)).willReturn(Optional.of(charge));
         given(timeProvider.now()).willReturn(now.plusMinutes(3));

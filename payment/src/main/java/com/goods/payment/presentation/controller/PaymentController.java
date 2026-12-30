@@ -122,7 +122,7 @@ public class PaymentController {
             @CurrentMember AuthenticatedMember authenticatedMember
     ) {
         WalletSummaryResponse response = WalletSummaryResponse.from(
-                paymentSearchService.findWalletSummary(authenticatedMember.memberId())
+                paymentSearchService.findWallet(authenticatedMember.memberId())
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -157,7 +157,7 @@ public class PaymentController {
             @PathVariable UUID chargeId
     ) {
         ChargeDetailResponse response = ChargeDetailResponse.from(
-                paymentSearchService.findChargeDetail(authenticatedMember.memberId(), chargeId)
+                paymentSearchService.findCharge(authenticatedMember.memberId(), chargeId)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -169,7 +169,7 @@ public class PaymentController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        var result = paymentSearchService.findAllTransactions(authenticatedMember.memberId(), page, size);
+        var result = paymentSearchService.findAllWalletTransactions(authenticatedMember.memberId(), page, size);
         List<WalletTransactionItemResponse> items = result.items().stream()
                                                           .map(WalletTransactionItemResponse::from)
                                                           .toList();
@@ -238,7 +238,7 @@ public class PaymentController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "판매자 권한이 필요합니다.");
         }
 
-        List<EscrowTransactionItemResponse> response = paymentSearchService.findEscrowTransactionsByOrderId(
+        List<EscrowTransactionItemResponse> response = paymentSearchService.findAllEscrowTransactions(
                                                                                    authenticatedMember.memberId(),
                                                                                    orderId
                                                                            ).stream()
@@ -364,7 +364,7 @@ public class PaymentController {
             @PathVariable UUID orderId
     ) {
         OrderPaymentDetailResponse response = OrderPaymentDetailResponse.from(
-                paymentSearchService.findOrderPaymentByOrderId(authenticatedMember.memberId(), orderId)
+                paymentSearchService.findOrderPayment(authenticatedMember.memberId(), orderId)
         );
         return ResponseEntity.ok(ApiResponse.success(response));
     }

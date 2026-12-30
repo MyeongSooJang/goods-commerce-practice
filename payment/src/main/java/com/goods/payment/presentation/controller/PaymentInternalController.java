@@ -1,6 +1,6 @@
 package com.goods.payment.presentation.controller;
 
-import com.goods.payment.application.dto.SellerWithdrawalSummaryResult;
+import com.goods.payment.application.dto.SellerPendingFundsResult;
 import com.goods.payment.application.dto.SettlementDepositCommand;
 import com.goods.payment.application.service.PaymentSearchService;
 import com.goods.payment.application.service.SettlementPayoutService;
@@ -40,7 +40,7 @@ public class PaymentInternalController {
     public ResponseEntity<ApiResponse<PaymentSellerWithdrawalSummaryResponse>> getSellerWithdrawalSummary(
             @PathVariable UUID sellerId
     ) {
-        SellerWithdrawalSummaryResult summary = paymentSearchService.findSellerWithdrawalSummary(sellerId);
+        SellerPendingFundsResult summary = paymentSearchService.findSellerPendingFunds(sellerId);
 
         return ResponseEntity.ok(ApiResponse.success(
                 new PaymentSellerWithdrawalSummaryResponse(

@@ -1,7 +1,6 @@
 package com.goods.payment.application.service;
 
 import com.goods.payment.domain.service.TossPaymentConfirmation;
-import java.math.BigDecimal;
 import com.goods.payment.application.dto.ChargeConfirmCommand;
 import com.goods.payment.application.dto.ChargeConfirmResult;
 import com.goods.payment.domain.entity.Charge;
@@ -43,14 +42,14 @@ public class ConfirmChargeService {
     public ChargeConfirmResult confirmCharge(ChargeConfirmCommand command) {
         Charge charge = chargeRepository.findById(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
-        charge.validateConfirmable(command.pgOrderId(), command.amount());
+        charge.validateConfirmable(command.pgOrderId(), new Money(command.amount()));
 
         TossPaymentConfirmation confirmation;
         try {
             confirmation = tossPaymentGateway.confirm(
                     command.paymentKey(),
                     command.pgOrderId(),
-                    command.amount().longValueExact()
+                    command.amount()
             );
         } catch (RuntimeException e) {
             chargeFailureRecorder.recordConfirmFailure(charge.getId(), e.getMessage());
@@ -60,15 +59,15 @@ public class ConfirmChargeService {
         // 지갑을 조회
         Wallet wallet = walletRepository.findByWalletId(charge.getWalletId())
                 .orElseThrow(WalletNotFoundException::new);
+        Money approvedAmount = new Money(confirmation.approvedAmount());
         // 승인 결과 db에 반영
         charge.approve(
-                BigDecimal.valueOf(confirmation.approvedAmount()),
+                approvedAmount,
                 confirmation.paymentKey(),
                 confirmation.approvedAt(),
                 confirmation.resolveBankCode()
         );
 
-        Money approvedAmount = new Money(confirmation.approvedAmount());
         WalletTransaction walletTransaction = wallet.charge(
                 idGenerator.generateUuid(),
                 approvedAmount,
@@ -83,8 +82,8 @@ public class ConfirmChargeService {
         return new ChargeConfirmResult(
                 charge.getId(),
                 charge.getChargeStatus(),
-                charge.getApprovedAmount(),
-                BigDecimal.valueOf(wallet.getBalance().amount()),
+                approvedAmount.amount(),
+                wallet.getBalance().amount(),
                 charge.getApprovedAt()
         );
     }

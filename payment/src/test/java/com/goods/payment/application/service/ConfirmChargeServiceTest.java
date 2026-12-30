@@ -23,7 +23,7 @@ import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TossPaymentGateway;
-import java.math.BigDecimal;
+import com.goods.payment.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -74,14 +74,6 @@ class ConfirmChargeServiceTest {
         now = LocalDateTime.of(2024, 1, 1, 12, 0, 0);
     }
 
-    private BigDecimal amount(long value) {
-        return BigDecimal.valueOf(value);
-    }
-
-    private BigDecimal decimal(String value) {
-        return new BigDecimal(value);
-    }
-
     @Nested
     @DisplayName("confirmCharge")
     class ConfirmCharge {
@@ -94,7 +86,7 @@ class ConfirmChargeServiceTest {
         void setUp() {
             pgOrderId = "CHARGE-" + chargeId;
             pendingCharge = Charge.create(
-                    chargeId, memberId, walletId, amount(10_000L), pgOrderId, now
+                    chargeId, memberId, walletId, new Money(10_000L), pgOrderId, now
             );
             wallet = WalletFixture.withBalance(walletId, memberId, 5_000L, now);
         }
@@ -102,7 +94,7 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("success updates charge and wallet")
         void confirmCharge_success_updatesChargeAndWallet() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             LocalDateTime approvedAt = now.plusMinutes(5);
             TossPaymentConfirmation confirmation =
                     new TossPaymentConfirmation(
@@ -127,8 +119,8 @@ class ConfirmChargeServiceTest {
             ChargeConfirmResult result = confirmChargeService.confirmCharge(command);
 
             assertThat(result.chargeStatus()).isEqualTo(ChargeStatus.CONFIRM_SUCCESS);
-            assertThat(result.approvedAmount()).isEqualTo(amount(10_000L));
-            assertThat(result.walletBalance()).isEqualTo(amount(15_000L));
+            assertThat(result.approvedAmount()).isEqualTo(10_000L);
+            assertThat(result.walletBalance()).isEqualTo(15_000L);
             assertThat(result.chargeId()).isEqualTo(chargeId);
             assertThat(result.approvedAt()).isEqualTo(approvedAt);
             assertThat(pendingCharge.getTossBankCode()).isEqualTo("92");
@@ -140,7 +132,7 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("계좌이체가 아니면 tossBankCode는 저장하지 않는다")
         void confirmCharge_nonTransferMethod_doesNotStoreBankCode() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             LocalDateTime approvedAt = now.plusMinutes(5);
             TossPaymentConfirmation confirmation =
                     new TossPaymentConfirmation(
@@ -171,7 +163,7 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("계좌이체인데 bankCode가 없으면 예외가 발생한다")
         void confirmCharge_transferWithoutBankCode_throwsException() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             LocalDateTime approvedAt = now.plusMinutes(5);
             TossPaymentConfirmation confirmation =
                     new TossPaymentConfirmation(
@@ -199,7 +191,7 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("missing charge throws not found")
         void confirmCharge_chargeNotFound_throwsException() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             given(chargeRepository.findById(chargeId)).willReturn(Optional.empty());
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
@@ -209,8 +201,8 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("non pending charge throws illegal state")
         void confirmCharge_alreadySuccessCharge_throwsIllegalStateException() {
-            pendingCharge.approve(amount(10_000L), "payKey-001", now.plusMinutes(1), null);
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-002", pgOrderId, amount(10_000L));
+            pendingCharge.approve(new Money(10_000L), "payKey-001", now.plusMinutes(1), null);
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-002", pgOrderId, 10_000L);
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
@@ -224,7 +216,7 @@ class ConfirmChargeServiceTest {
         @DisplayName("pg order mismatch throws invalid request")
         void confirmCharge_pgOrderIdMismatch_throwsException() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(
-                    chargeId, "payKey-001", "WRONG-ORDER-ID", amount(10_000L)
+                    chargeId, "payKey-001", "WRONG-ORDER-ID", 10_000L
             );
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
 
@@ -235,7 +227,7 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("amount mismatch throws invalid request")
         void confirmCharge_amountMismatch_throwsException() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(99_999L));
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 99_999L);
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
@@ -245,7 +237,7 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("gateway failure records failure in separate transaction only")
         void confirmCharge_tossGatewayFails_marksChargeFailedOnly() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, amount(10_000L));
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong()))
                     .willThrow(new PaymentGatewayException("confirm rejected"));
@@ -262,21 +254,21 @@ class ConfirmChargeServiceTest {
         @Test
         @DisplayName("null charge id throws invalid request")
         void confirmCharge_nullChargeId_throwsException() {
-            assertThatThrownBy(() -> new ChargeConfirmCommand(null, "payKey-001", pgOrderId, amount(10_000L)))
+            assertThatThrownBy(() -> new ChargeConfirmCommand(null, "payKey-001", pgOrderId, 10_000L))
                     .isInstanceOf(InvalidChargeRequestException.class);
         }
 
         @Test
         @DisplayName("blank payment key throws invalid request")
         void confirmCharge_blankPaymentKey_throwsException() {
-            assertThatThrownBy(() -> new ChargeConfirmCommand(chargeId, "  ", pgOrderId, amount(10_000L)))
+            assertThatThrownBy(() -> new ChargeConfirmCommand(chargeId, "  ", pgOrderId, 10_000L))
                     .isInstanceOf(InvalidChargeRequestException.class);
         }
 
         @Test
-        @DisplayName("amount scale 이 달라도 같은 금액이면 승인된다")
-        void confirmCharge_sameAmountDifferentScale_success() {
-            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, decimal("10000.00"));
+        @DisplayName("요청 금액과 승인 금액이 같으면 승인된다")
+        void confirmCharge_sameAmount_success() {
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             LocalDateTime approvedAt = now.plusMinutes(5);
             TossPaymentConfirmation confirmation =
                     new TossPaymentConfirmation(
@@ -301,8 +293,8 @@ class ConfirmChargeServiceTest {
             ChargeConfirmResult result = confirmChargeService.confirmCharge(command);
 
             assertThat(result.chargeStatus()).isEqualTo(ChargeStatus.CONFIRM_SUCCESS);
-            assertThat(result.approvedAmount()).isEqualByComparingTo(decimal("10000.00"));
-            assertThat(result.walletBalance()).isEqualByComparingTo(decimal("15000.00"));
+            assertThat(result.approvedAmount()).isEqualTo(10_000L);
+            assertThat(result.walletBalance()).isEqualTo(15_000L);
         }
     }
 }

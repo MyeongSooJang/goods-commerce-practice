@@ -19,7 +19,6 @@ import com.goods.payment.domain.enumtype.ChargeStatus;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -60,14 +59,10 @@ class CreateChargeServiceTest {
         createChargeService = new CreateChargeService(chargeRepository, walletRepository, idGenerator, timeProvider);
     }
 
-    private BigDecimal amount(long value) {
-        return BigDecimal.valueOf(value);
-    }
-
     @Test
     @DisplayName("기존 지갑이 있을 때 충전 요청 시 charge가 PENDING으로 생성된다")
     void createCharge_existingWallet_createsChargeWithPendingStatus() {
-        ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(10_000L));
+        ChargeCreateCommand command = new ChargeCreateCommand(memberId, 10_000L);
         Wallet existingWallet = WalletFixture.withBalance(walletId, memberId, 5_000L, now);
 
         given(timeProvider.now()).willReturn(now);
@@ -80,35 +75,27 @@ class CreateChargeServiceTest {
         assertThat(result.chargeStatus()).isEqualTo(ChargeStatus.PENDING);
         assertThat(result.chargeId()).isEqualTo(chargeId);
         assertThat(result.walletId()).isEqualTo(walletId);
-        assertThat(result.amount()).isEqualTo(amount(10_000L));
+        assertThat(result.amount()).isEqualTo(10_000L);
     }
 
     @Test
     @DisplayName("memberId가 null이면 InvalidChargeRequestException이 발생한다")
     void createCharge_nullMemberId_throwsException() {
-        assertThatThrownBy(() -> new ChargeCreateCommand(null, amount(10_000L)))
+        assertThatThrownBy(() -> new ChargeCreateCommand(null, 10_000L))
                 .isInstanceOf(InvalidChargeRequestException.class);
     }
 
     @Test
     @DisplayName("amount가 0이면 InvalidChargeRequestException이 발생한다")
     void createCharge_zeroAmount_throwsException() {
-        ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(0L));
-        given(timeProvider.now()).willReturn(now);
-        willReturn(chargeId).given(idGenerator).generateUuid();
-
-        assertThatThrownBy(() -> createChargeService.createCharge(command))
+        assertThatThrownBy(() -> new ChargeCreateCommand(memberId, 0L))
                 .isInstanceOf(InvalidChargeRequestException.class);
     }
 
     @Test
     @DisplayName("amount가 음수이면 InvalidChargeRequestException이 발생한다")
     void createCharge_negativeAmount_throwsException() {
-        ChargeCreateCommand command = new ChargeCreateCommand(memberId, amount(-1_000L));
-        given(timeProvider.now()).willReturn(now);
-        willReturn(chargeId).given(idGenerator).generateUuid();
-
-        assertThatThrownBy(() -> createChargeService.createCharge(command))
+        assertThatThrownBy(() -> new ChargeCreateCommand(memberId, -1_000L))
                 .isInstanceOf(InvalidChargeRequestException.class);
     }
 

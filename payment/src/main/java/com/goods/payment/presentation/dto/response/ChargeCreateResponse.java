@@ -2,7 +2,6 @@ package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.ChargeCreateResult;
 import com.goods.payment.domain.enumtype.ChargeStatus;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -12,7 +11,7 @@ public record ChargeCreateResponse(
         UUID chargeId,
         UUID walletId,
         String pgOrderId,
-        BigDecimal amount,
+        long amount,
         ChargeStatus chargeStatus
 ) {
 

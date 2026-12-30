@@ -1,7 +1,6 @@
 package com.goods.payment.presentation.dto.response;
 
-import com.goods.payment.application.dto.WalletSummaryResult;
-import java.math.BigDecimal;
+import com.goods.payment.application.dto.WalletResult;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -11,14 +10,14 @@ import java.util.UUID;
 public record WalletSummaryResponse(
         UUID walletId,
         UUID memberId,
-        BigDecimal balance,
+        long balance,
         LocalDateTime updatedAt
 ) {
 
     /**
      * application 결과를 presentation 응답으로 변환한다.
      */
-    public static WalletSummaryResponse from(WalletSummaryResult result) {
+    public static WalletSummaryResponse from(WalletResult result) {
         return new WalletSummaryResponse(
                 result.walletId(),
                 result.memberId(),

@@ -2,13 +2,16 @@ package com.goods.payment.domain.entity;
 
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.enumtype.ChargeStatus;
+import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
+import java.util.Optional;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -38,11 +41,13 @@ public class Charge extends AssignedIdEntity {
     @Column(name = "wallet_id")
     private UUID walletId;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "requested_amount", nullable = false)
-    private BigDecimal requestedAmount;
+    private Money requestedAmount;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "approved_amount")
-    private BigDecimal approvedAmount;
+    private Money approvedAmount;
 
     @Column(name = "toss_bank_code", length = 30)
     private String tossBankCode;
@@ -76,8 +81,8 @@ public class Charge extends AssignedIdEntity {
             UUID id,
             UUID memberId,
             UUID walletId,
-            BigDecimal requestedAmount,
-            BigDecimal approvedAmount,
+            Money requestedAmount,
+            Money approvedAmount,
             String tossBankCode,
             String pgOrderId,
             String pgPaymentKey,
@@ -106,11 +111,11 @@ public class Charge extends AssignedIdEntity {
             UUID id,
             UUID memberId,
             UUID walletId,
-            BigDecimal requestedAmount,
+            Money requestedAmount,
             String pgOrderId,
             LocalDateTime requestedAt
     ) {
-        if (requestedAmount != null && requestedAmount.signum() <= 0) {
+        if (!requestedAmount.isPositive()) {
             throw new InvalidChargeRequestException("금액은 0보다 커야 합니다.");
         }
         return new Charge(
@@ -133,12 +138,12 @@ public class Charge extends AssignedIdEntity {
     /**
      * PG 승인을 요청하기 전에 대기 상태이고 PG 주문 ID와 금액이 충전 요청과 일치하는지 검증한다.
      */
-    public void validateConfirmable(String pgOrderId, BigDecimal amount) {
+    public void validateConfirmable(String pgOrderId, Money amount) {
         validatePendingStatus();
         if (!Objects.equals(this.pgOrderId, pgOrderId)) {
             throw new InvalidChargeRequestException("PG 주문 ID가 충전 요청 정보와 일치하지 않습니다.");
         }
-        if (requestedAmount.compareTo(amount) != 0) {
+        if (!requestedAmount.equals(amount)) {
             throw new InvalidChargeRequestException("승인 금액이 충전 요청 금액과 일치하지 않습니다.");
         }
     }
@@ -146,7 +151,7 @@ public class Charge extends AssignedIdEntity {
     /**
      * PG 확인 완료 정보를 반영하고 charge를 SUCCESS 상태로 이행한다.
      */
-    public void approve(BigDecimal approvedAmount, String pgPaymentKey, LocalDateTime approvedAt, String tossBankCode) {
+    public void approve(Money approvedAmount, String pgPaymentKey, LocalDateTime approvedAt, String tossBankCode) {
         validatePendingStatus();
         this.approvedAmount = Objects.requireNonNull(approvedAmount);
         this.pgPaymentKey = Objects.requireNonNull(pgPaymentKey);
@@ -181,6 +186,10 @@ public class Charge extends AssignedIdEntity {
     public void cancel() {
         validatePendingStatus();
         this.chargeStatus = ChargeStatus.CANCELLED;
+    }
+
+    public Optional<Money> findApprovedAmount() {
+        return Optional.ofNullable(approvedAmount);
     }
 
     // 현재 충전 상태가 대기중인지 확인한다.

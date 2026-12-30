@@ -4,6 +4,7 @@ import com.goods.payment.application.dto.ChargeCreateCommand;
 import com.goods.payment.application.dto.ChargeCreateResult;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.IdGenerator;
@@ -46,7 +47,7 @@ public class CreateChargeService {
                 chargeId,
                 command.memberId(),
                 wallet.getId(),
-                command.amount(),
+                new Money(command.amount()),
                 pgOrderId,
                 requestedAt
         );
@@ -58,7 +59,7 @@ public class CreateChargeService {
                 charge.getId(),
                 wallet.getId(),
                 charge.getPgOrderId(),
-                charge.getRequestedAmount(),
+                charge.getRequestedAmount().amount(),
                 charge.getChargeStatus()
         );
     }

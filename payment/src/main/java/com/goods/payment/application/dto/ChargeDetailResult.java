@@ -1,19 +1,17 @@
 package com.goods.payment.application.dto;
 
+import com.goods.payment.domain.entity.Charge;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.enumtype.ChargeStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-/**
- * charge 단건 상세 조회 결과다.
- */
 public record ChargeDetailResult(
         UUID chargeId,
         UUID memberId,
         UUID walletId,
-        BigDecimal requestedAmount,
-        BigDecimal approvedAmount,
+        long requestedAmount,
+        Long approvedAmount,
         String tossBankCode,
         String pgOrderId,
         String pgPaymentKey,
@@ -23,4 +21,20 @@ public record ChargeDetailResult(
         LocalDateTime failedAt,
         String failureReason
 ) {
+
+    public ChargeDetailResult(Charge charge) {
+        this(charge.getId(),
+             charge.getMemberId(),
+             charge.getWalletId(),
+             charge.getRequestedAmount().amount(),
+             charge.findApprovedAmount().map(Money::amount).orElse(null),
+             charge.getTossBankCode(),
+             charge.getPgOrderId(),
+             charge.getPgPaymentKey(),
+             charge.getChargeStatus(),
+             charge.getRequestedAt(),
+             charge.getApprovedAt(),
+             charge.getFailedAt(),
+             charge.getFailureReason());
+    }
 }

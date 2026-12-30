@@ -2,7 +2,6 @@ package com.goods.payment.presentation.dto.response;
 
 import com.goods.payment.application.dto.ChargeConfirmResult;
 import com.goods.payment.domain.enumtype.ChargeStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -12,8 +11,8 @@ import java.util.UUID;
 public record ChargeConfirmResponse(
         UUID chargeId,
         ChargeStatus chargeStatus,
-        BigDecimal approvedAmount,
-        BigDecimal walletBalance,
+        long approvedAmount,
+        long walletBalance,
         LocalDateTime approvedAt
 ) {
 

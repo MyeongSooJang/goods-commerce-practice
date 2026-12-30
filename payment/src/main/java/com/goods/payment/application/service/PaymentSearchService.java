@@ -1,14 +1,14 @@
 package com.goods.payment.application.service;
 
-import java.math.BigDecimal;
 import com.goods.payment.application.dto.ChargeDetailResult;
 import com.goods.payment.application.dto.ChargeListItemResult;
 import com.goods.payment.application.dto.EscrowTransactionItemResult;
 import com.goods.payment.application.dto.OrderPaymentDetailResult;
+import com.goods.payment.application.dto.PageCondition;
 import com.goods.payment.application.dto.PagedResult;
 import com.goods.payment.application.dto.PendingSellerIncomeItemResult;
-import com.goods.payment.application.dto.SellerWithdrawalSummaryResult;
-import com.goods.payment.application.dto.WalletSummaryResult;
+import com.goods.payment.application.dto.SellerPendingFundsResult;
+import com.goods.payment.application.dto.WalletResult;
 import com.goods.payment.application.dto.WalletTransactionItemResult;
 import com.goods.payment.application.dto.WithdrawRequestResult;
 import com.goods.payment.common.exception.ChargeNotFoundException;
@@ -21,7 +21,6 @@ import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
 import com.goods.payment.domain.entity.WithdrawRequest;
 import com.goods.payment.domain.model.EscrowEvents;
-import com.goods.payment.domain.model.EscrowEvent;
 import com.goods.payment.domain.repository.ChargeRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -32,9 +31,6 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,8 +39,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PaymentSearchService {
 
-    private static final int MAX_PAGE_SIZE = 100;
-
     private final WalletRepository walletRepository;
     private final ChargeRepository chargeRepository;
     private final WalletTransactionRepository walletTransactionRepository;
@@ -52,192 +46,72 @@ public class PaymentSearchService {
     private final WithdrawRequestRepository withdrawRequestRepository;
     private final OrderPaymentRepository orderPaymentRepository;
 
-    public WalletSummaryResult findWalletSummary(UUID memberId) {
-        Wallet wallet = findWallet(memberId);
-        return new WalletSummaryResult(
-                wallet.getId(),
-                wallet.getMemberId(),
-                BigDecimal.valueOf(wallet.getBalance().amount()),
-                wallet.getUpdatedAt()
-        );
+    public WalletResult findWallet(UUID memberId) {
+        Wallet wallet = findWalletEntity(memberId);
+        return new WalletResult(wallet);
     }
 
-    /**
-     * 회원의 충전 목록을 최신순으로 조회한다.
-     */
     public PagedResult<ChargeListItemResult> findAllCharges(UUID memberId, int page, int size) {
-        Page<Charge> chargePage = chargeRepository.findByMemberId(
-                memberId,
-                createPageRequest(page, size, "requestedAt")
-        );
-
-        return toPagedResult(chargePage.map(this::toChargeListItemResult));
+        PageCondition pageCondition = new PageCondition(page, size);
+        Page<Charge> charges = chargeRepository.findByMemberId(memberId, pageCondition.toPageable("requestedAt"));
+        return new PagedResult<>(charges.map(ChargeListItemResult::new));
     }
 
-    /**
-     * 회원의 단건 charge 상세를 조회한다.
-     */
-    public ChargeDetailResult findChargeDetail(UUID memberId, UUID chargeId) {
+    public ChargeDetailResult findCharge(UUID memberId, UUID chargeId) {
         Charge charge = chargeRepository.findByIdAndMemberId(chargeId, memberId)
                 .orElseThrow(ChargeNotFoundException::new);
-
-        return new ChargeDetailResult(
-                charge.getId(),
-                charge.getMemberId(),
-                charge.getWalletId(),
-                charge.getRequestedAmount(),
-                charge.getApprovedAmount(),
-                charge.getTossBankCode(),
-                charge.getPgOrderId(),
-                charge.getPgPaymentKey(),
-                charge.getChargeStatus(),
-                charge.getRequestedAt(),
-                charge.getApprovedAt(),
-                charge.getFailedAt(),
-                charge.getFailureReason()
-        );
+        return new ChargeDetailResult(charge);
     }
 
-    /**
-     * 회원 wallet의 거래 내역을 최신순으로 조회한다.
-     */
-    public PagedResult<WalletTransactionItemResult> findAllTransactions(UUID memberId, int page, int size) {
-        Wallet wallet = findWallet(memberId);
-        Page<WalletTransaction> transactionPage = walletTransactionRepository.findByWalletId(
+    public PagedResult<WalletTransactionItemResult> findAllWalletTransactions(UUID memberId, int page, int size) {
+        PageCondition pageCondition = new PageCondition(page, size);
+        Wallet wallet = findWalletEntity(memberId);
+        Page<WalletTransaction> walletTransactions = walletTransactionRepository.findByWalletId(
                 wallet.getId(),
-                createPageRequest(page, size, "createdAt")
+                pageCondition.toPageable("createdAt")
         );
-        return toPagedResult(transactionPage.map(this::toWalletTransactionItemResult));
+        return new PagedResult<>(walletTransactions.map(WalletTransactionItemResult::new));
     }
 
-    /**
-     * 판매자 기준 미정산 escrow 목록을 최신순으로 조회한다.
-     */
     public PagedResult<PendingSellerIncomeItemResult> findAllPendingSellerIncomes(UUID memberId, int page, int size) {
-        Page<Escrow> escrowPage = escrowRepository.findPendingBySellerMemberId(
+        PageCondition pageCondition = new PageCondition(page, size);
+        Page<Escrow> escrows = escrowRepository.findPendingBySellerMemberId(
                 memberId,
-                createPageRequest(page, size, "createdAt")
+                pageCondition.toPageable("createdAt")
         );
-
-        return toPagedResult(escrowPage.map(this::toPendingSellerIncomeItemResult));
+        return new PagedResult<>(escrows.map(PendingSellerIncomeItemResult::new));
     }
 
     public PagedResult<WithdrawRequestResult> findAllWithdrawRequests(UUID memberId, int page, int size) {
-        Page<WithdrawRequest> withdrawRequestPage = withdrawRequestRepository.findByMemberId(
+        PageCondition pageCondition = new PageCondition(page, size);
+        Page<WithdrawRequest> withdrawRequests = withdrawRequestRepository.findByMemberId(
                 memberId,
-                createPageRequest(page, size, "requestedAt")
+                pageCondition.toPageable("requestedAt")
         );
-
-        return toPagedResult(withdrawRequestPage.map(WithdrawRequestResult::new));
+        return new PagedResult<>(withdrawRequests.map(WithdrawRequestResult::new));
     }
 
-    /**
-     * 판매자에게 정산 대기 금액(보관 중 에스크로)이나 처리 중인 출금이 있는지 조회한다. 회원 탈퇴 검사에 쓰인다.
-     */
-    public SellerWithdrawalSummaryResult findSellerWithdrawalSummary(UUID sellerId) {
-        return new SellerWithdrawalSummaryResult(escrowRepository.existsPendingBySellerMemberId(sellerId),
-                                                 withdrawRequestRepository.existsProcessingByMemberId(sellerId));
+    public SellerPendingFundsResult findSellerPendingFunds(UUID sellerId) {
+        boolean hasPendingIncome = escrowRepository.existsPendingBySellerMemberId(sellerId);
+        boolean hasPendingWithdrawRequest = withdrawRequestRepository.existsProcessingByMemberId(sellerId);
+        return new SellerPendingFundsResult(hasPendingIncome, hasPendingWithdrawRequest);
     }
 
-    public OrderPaymentDetailResult findOrderPaymentByOrderId(UUID memberId, UUID orderId) {
+    public OrderPaymentDetailResult findOrderPayment(UUID memberId, UUID orderId) {
         OrderPayment orderPayment = orderPaymentRepository.findByOrderIdAndBuyerMemberId(orderId, memberId)
                 .orElseThrow(OrderPaymentNotFoundException::new);
-
-        return new OrderPaymentDetailResult(
-                orderPayment.getId(),
-                orderPayment.getOrderId(),
-                orderPayment.getTotalAmount().amount(),
-                orderPayment.getPaymentMethod(),
-                orderPayment.getPaymentStatus(),
-                orderPayment.getPaidAt()
-        );
+        return new OrderPaymentDetailResult(orderPayment);
     }
 
-    public List<EscrowTransactionItemResult> findEscrowTransactionsByOrderId(UUID sellerMemberId, UUID orderId) {
+    public List<EscrowTransactionItemResult> findAllEscrowTransactions(UUID sellerMemberId, UUID orderId) {
         List<Escrow> escrows = escrowRepository.findAllByOrderIdAndSellerMemberId(orderId, sellerMemberId);
         return new EscrowEvents(escrows).getEvents().stream()
-                .map(this::toEscrowTransactionItemResult)
+                .map(EscrowTransactionItemResult::new)
                 .toList();
     }
 
-    private Wallet findWallet(UUID memberId) {
+    private Wallet findWalletEntity(UUID memberId) {
         return walletRepository.findByMemberId(memberId)
                 .orElseThrow(WalletNotFoundException::new);
-    }
-
-    private Pageable createPageRequest(int page, int size, String sortBy) {
-        if (page < 0) {
-            throw new IllegalArgumentException("페이지 번호는 0 이상이어야 합니다.");
-        }
-        if (size <= 0) {
-            throw new IllegalArgumentException("페이지 크기는 1 이상이어야 합니다.");
-        }
-        if (size > MAX_PAGE_SIZE) {
-            throw new IllegalArgumentException("페이지 크기는 100을 초과할 수 없습니다.");
-        }
-        return PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, sortBy));
-    }
-
-    private ChargeListItemResult toChargeListItemResult(Charge charge) {
-        return new ChargeListItemResult(
-                charge.getId(),
-                charge.getRequestedAmount(),
-                charge.getApprovedAmount(),
-                charge.getChargeStatus(),
-                charge.getTossBankCode(),
-                charge.getRequestedAt(),
-                charge.getApprovedAt(),
-                charge.getFailedAt()
-        );
-    }
-
-    private WalletTransactionItemResult toWalletTransactionItemResult(WalletTransaction walletTransaction) {
-        return new WalletTransactionItemResult(
-                walletTransaction.getId(),
-                walletTransaction.getTransactionType(),
-                BigDecimal.valueOf(walletTransaction.getAmount()),
-                BigDecimal.valueOf(walletTransaction.getBalanceAfter().amount()),
-                walletTransaction.getReferenceType(),
-                walletTransaction.getReferenceId(),
-                walletTransaction.getDescription(),
-                walletTransaction.getCreatedAt()
-        );
-    }
-
-    private PendingSellerIncomeItemResult toPendingSellerIncomeItemResult(Escrow escrow) {
-        return new PendingSellerIncomeItemResult(
-                escrow.getId(),
-                escrow.getOrderId(),
-                escrow.getAmount().amount(),
-                escrow.getEscrowStatus(),
-                escrow.getCreatedAt()
-        );
-    }
-
-    private EscrowTransactionItemResult toEscrowTransactionItemResult(EscrowEvent escrowEvent) {
-        return new EscrowTransactionItemResult(
-                escrowEvent.eventId(),
-                escrowEvent.escrowId(),
-                escrowEvent.orderId(),
-                escrowEvent.orderItemId(),
-                escrowEvent.sellerMemberId(),
-                escrowEvent.eventType(),
-                escrowEvent.changedAmount().amount(),
-                escrowEvent.beforeAmount().amount(),
-                escrowEvent.afterAmount().amount(),
-                escrowEvent.description(),
-                escrowEvent.occurredAt()
-        );
-    }
-
-    private <T> PagedResult<T> toPagedResult(Page<T> page) {
-        return new PagedResult<>(
-                page.getContent(),
-                page.getNumber(),
-                page.getSize(),
-                page.getTotalElements(),
-                page.getTotalPages(),
-                page.hasNext()
-        );
     }
 }

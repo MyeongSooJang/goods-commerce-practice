@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 
 import com.goods.payment.application.dto.ChargeCreateResult;
-import com.goods.payment.application.dto.WalletSummaryResult;
+import com.goods.payment.application.dto.WalletResult;
 import com.goods.payment.application.service.ConfirmChargeService;
 import com.goods.payment.application.service.CreateChargeService;
 import com.goods.payment.application.service.OrderPaymentService;
@@ -64,13 +64,13 @@ class PaymentControllerTest {
                         chargeId,
                         walletId,
                         "pg-order-001",
-                        BigDecimal.valueOf(1000L),
+                        1000L,
                         ChargeStatus.PENDING
                 ));
 
         ResponseEntity<ApiResponse<ChargeCreateResponse>> response = paymentController.createCharge(
                 authenticatedMember,
-                new ChargeCreateRequest(BigDecimal.valueOf(1000L))
+                new ChargeCreateRequest(1000L)
         );
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -79,7 +79,7 @@ class PaymentControllerTest {
         assertThat(response.getBody().data()).isNotNull();
         assertThat(response.getBody().data().chargeId()).isEqualTo(chargeId);
         assertThat(response.getBody().data().walletId()).isEqualTo(walletId);
-        assertThat(response.getBody().data().amount()).isEqualTo(BigDecimal.valueOf(1000L));
+        assertThat(response.getBody().data().amount()).isEqualTo(1000L);
         assertThat(response.getBody().error()).isNull();
     }
 
@@ -90,10 +90,10 @@ class PaymentControllerTest {
         AuthenticatedMember authenticatedMember = new AuthenticatedMember(memberId, MemberRole.USER,UUID.randomUUID());
         UUID walletId = UUID.randomUUID();
 
-        given(paymentSearchService.findWalletSummary(memberId)).willReturn(new WalletSummaryResult(
+        given(paymentSearchService.findWallet(memberId)).willReturn(new WalletResult(
                 walletId,
                 memberId,
-                BigDecimal.valueOf(5000L),
+                5000L,
                 LocalDateTime.of(2026, 3, 27, 10, 0)
         ));
 
@@ -105,7 +105,7 @@ class PaymentControllerTest {
         assertThat(response.getBody().data()).isNotNull();
         assertThat(response.getBody().data().walletId()).isEqualTo(walletId);
         assertThat(response.getBody().data().memberId()).isEqualTo(memberId);
-        assertThat(response.getBody().data().balance()).isEqualTo(BigDecimal.valueOf(5000L));
+        assertThat(response.getBody().data().balance()).isEqualTo(5000L);
         assertThat(response.getBody().error()).isNull();
     }
 
