@@ -64,16 +64,16 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 ### 1-0. 리팩터링 전: 안전망과 돈이 어긋나는 문제 (우선순위순)
 
 - [x] T1 돈이 움직이는 쓰기 진입점 7개에 특성 테스트(`/card/confirm`, `/cancellations`, `/seller/refunds/confirm`, `/charge/fail`, 구매확정·보증금 반환·정산 지급 consumer) — PR #11 머지(1326fa5c). `payment/src/test/.../characterization`, 17개. 결과(잔액·에스크로·응답·outbox)만 검증
-- [x] T2 내부용 API를 사용자가 직접 부를 수 있던 문제 — PR #23(머지 대기, 2026-12-30): `/orders`, `/cancellations`, `/seller/refunds/confirm`을 `/internal/payments/...`로 옮기고 호출자 없는 `POST /auctions/bid-fees`는 삭제. 구매자가 `/cancellations`를 직접 불러 환불만 받고 주문은 `CONFIRMED`로 남는 것을 재현한 뒤 404로 막힌 것을 확인했다. 다른 환경이 없어 옛 경로를 남기지 않았으므로 payment와 order를 함께 배포한다. payment 포트(8082)가 바깥에 열려 있으면 게이트웨이를 거치지 않고 `/internal`에 닿으므로 배포 때 막아야 한다 (P6, N1 → D4)
+- [x] T2 내부용 API를 사용자가 직접 부를 수 있던 문제 — PR #23(2026-12-30): `/orders`, `/cancellations`, `/seller/refunds/confirm`을 `/internal/payments/...`로 옮기고 호출자 없는 `POST /auctions/bid-fees`는 삭제. 구매자가 `/cancellations`를 직접 불러 환불만 받고 주문은 `CONFIRMED`로 남는 것을 재현한 뒤 404로 막힌 것을 확인했다. 다른 환경이 없어 옛 경로를 남기지 않았으므로 payment와 order를 함께 배포한다. payment 포트(8082)가 바깥에 열려 있으면 게이트웨이를 거치지 않고 `/internal`에 닿으므로 배포 때 막아야 한다 (P6, N1 → D4)
 - [ ] T3 환불 검증이 돈 이동 뒤에 있고, 실패해도 그때까지 한 지갑 입금·Toss 취소가 커밋된다 (P2 → D3)
 - [ ] T4 구매확정 경로(원인 order): 7일 자동 확정은 이벤트를 안 보내 에스크로가 풀리지 않고, 수동 확정은 반품 중 항목의 에스크로까지 푼다 (P1, N2 → D1). 순서: payment가 항목 ID 목록이 있는 이벤트와 없는 이벤트를 모두 받게 배포 → order가 자동 확정에서도 이벤트를 보내고 항목 ID 목록을 담게 배포 → payment의 옛 형식 처리 삭제
-- [ ] T5 지갑을 잠금 없이 바꾸는 4곳 (P4 → D2). `ConfirmChargeService`의 `findByWalletId`도 잠금 조회로
+- [x] T5 지갑을 잠금 없이 바꾸는 4곳 — PR #24(머지 대기, 2026-12-30): 주문 결제·환불·충전 승인을 `findByMemberIdForUpdate`로 통일(정산 지급은 2026-12-19에 완료). 수정 전 코드에서 동시 결제 4건이 1건만 차감되고 동시 환불 4건이 1건만 입금되는 것을 재현했다. 주문 결제는 지갑을 잠근 뒤 중복을 확인하고, 충전은 `Charge`도 잠가 같은 충전의 이중 입금(P9)을 막았다. 잠금 조회가 요청 안에서 먼저 읽은 값을 돌려주지 않도록 `open-in-view`를 껐다 (P4 → D2)
 - [ ] T6 에스크로 잠금: 풀기 조회에 잠금 없음, 판매자 반품은 잠금 전에 읽은 엔티티로 계산해 다른 환불 차감을 덮어씀 (P11, P12)
 - [ ] T7 PG: 승인 실패 기록이 롤백됨, 승인 뒤 내부 실패에 보상 없음, 지갑 결제된 주문에 카드 승인 시 이중 결제, 카드 결과 이벤트가 outbox 없이 커밋 전 발행 (P7, N3, P8 → D3)
 - [ ] T8 Toss 취소 멱등키가 결제마다 고정이라 두 번째 부분취소가 실제 취소 없이 성공 처리될 수 있음 (P5)
 - [ ] T9 주문 결제 성공 통지가 실패하면 지갑 차감 뒤 FAILED가 통지됨 (N4)
 - [x] T10 반품 배송비 6,000원 공제를 삭제(2026-12-15 결정, PR #12). 판매자 반품도 항목 금액 전체를 환불한다. 이미 공제되어 `HELD`로 남은 기존 6,000원 잔액은 운영 DB에서 따로 정리해야 한다 (P19)
-- [ ] 그 밖의 버그 의심: P9(충전 동시 확정), P10(정산 지급 중복 방지 DB 제약 없음), P14(회원가입·구매확정 리스너 DLQ 없음), P15(FAILED outbox 복구 경로 없음), P16(중복 결제 통지 불일치)
+- [ ] 그 밖의 버그 의심: P10(정산 지급 중복 방지 DB 제약 없음), P14(회원가입·구매확정 리스너 DLQ 없음), P15(FAILED outbox 복구 경로 없음), P16(중복 결제 통지 불일치)
 
 ### 1-1. 정할 것
 
@@ -282,7 +282,7 @@ PG(Toss) 승인·취소는 DB 트랜잭션 안에서 부르지 않는다. 트랜
 
 - [ ] `OrderCancelService`, `ReturnInspectService`, `OrderConfirmService`: 상태 판단·소유자 확인을 엔티티로 (payment 환불 정리 이후)
 - [ ] payment T4의 order 쪽 원인: `OrderAutoConfirmScheduler`가 구매확정 이벤트를 보내지 않음, `OrderConfirmService`가 반품 중 항목이 있어도 판매자별 이벤트를 보냄. D1대로 자동 확정도 `AUTO` 이벤트를 보내고, 이벤트에 확정된 주문 항목 ID 목록을 담는다 (돈 문제라 3단계를 기다리지 않는다)
-- [x] payment T2에 맞춰 order `PaymentClient`의 Feign 경로를 `/internal/payments`로 변경 — PR #23(머지 대기)
+- [x] payment T2에 맞춰 order `PaymentClient`의 Feign 경로를 `/internal/payments`로 변경 — PR #23
 
 ## 4단계: auction, product
 
