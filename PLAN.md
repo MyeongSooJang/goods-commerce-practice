@@ -85,7 +85,7 @@ getter 판단·`throw`는 grep 후보 개수라 오탐이 섞여 있다. "로직
 - [x] D6 누적 환불액(2026-12-14): 컬럼을 따로 두지 않고 `OrderPayment`의 배분마다 남은 환불 가능 금액을 둔다. 혼합 결제·카드 먼저 환불에 수단별 남은 금액이 필요하고, 전체 누적은 그 합으로 나온다
 - [x] D7 카드 남은 취소 가능 금액(2026-12-14): 카드 결제(PG 결제 한 건)가 남은 금액을 컬럼으로 갖고 취소할 때 줄인다(환불 계획이 자주 읽고, 락으로 보호). 기존 항목별 행을 옮기는 방식은 운영 데이터 양을 보고 카드 작업 때 정한다
 - [x] D8 환불 상태(2026-12-14): REQUESTED 제거(처음 커밋되는 상태가 PROCESSING), 항목 상태·실패 사유 제거(언제나 부모와 같음), 같은 취소 요청 ID의 FAILED는 다시 처리할 수 있게 한다
-- [x] D9 환불 완료 통지(2026-12-14): 두 경로(order Feign 통지, `payment.order-refund-result`) 모두 없앤다. order는 Feign 응답으로 결과를 이미 알고, 지금도 받는 쪽이 없다
+- [x] D9 환불 완료 통지(2026-12-30 변경): order Feign 통지만 없애고 `payment.order-refund-result`는 살린다. 카드 취소 결과가 불명이면 order는 Feign 응답으로 최종 결과를 알 수 없어, 돈은 환불됐는데 주문은 취소되지 않는 문제가 있었다. payment는 성공·실패 모두 보내고(`orderCancelRequestId` 포함), order는 `CANCEL_PROCESSING`/`REFUND_PROCESSING`으로 두었다가 결과를 받아 확정하거나 되돌린다. 요청이 payment에 닿지 않은 경우는 order가 5분 뒤부터 같은 요청 ID로 다시 보낸다 (V132). 이전 결정(2026-12-14)은 두 경로 모두 제거였다
 - [ ] D10 보증금(2026-12-14 일부 결정): 원장 `reference_id`를 보증금 ID로 바꾸고 `AuctionDeposit`의 원장 ID 컬럼을 없앤다. **정책 보류**: 낙찰된 보증금을 낙찰가에서 빼는지 돌려주는지(auction 동작 확인 후 설명)
 - [x] D11 배분의 연결(2026-12-14): `OrderPaymentAllocation`·`PaymentRefundAllocation`이 지갑 원장·카드 결제를 가리키는 연결은 유지한다. 혼합 결제 환불이 "이 배분이 어느 거래였나"를 찾아가야 해서 역참조 규칙의 예외로 둔다
 - [ ] D12 **일부 확인**: 프론트(`beadv5_2_TodayLunchMenu_FE`)는 에스크로 이력 API를 쓰고(정산 페이지 거래 내역 서랍), `PendingSellerIncome.updatedAt`은 화면에 쓰지 않는다(2026-12-14). `bid-fees` API는 아직 확인하지 않았다
