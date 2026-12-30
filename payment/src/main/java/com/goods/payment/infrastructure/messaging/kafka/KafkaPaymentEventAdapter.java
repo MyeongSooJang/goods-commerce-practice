@@ -8,6 +8,7 @@ import com.goods.payment.application.port.PaymentEventPort;
 import com.goods.payment.domain.entity.Escrow;
 import com.goods.payment.domain.entity.OutboxEvent;
 import com.goods.payment.domain.entity.PaymentRefund;
+import com.goods.payment.domain.entity.PaymentRefundItem;
 import com.goods.payment.domain.enumtype.ConfirmationType;
 import com.goods.payment.domain.repository.OutboxRepository;
 import com.goods.payment.domain.service.IdGenerator;
@@ -89,13 +90,21 @@ public class KafkaPaymentEventAdapter implements PaymentEventPort {
 
     @Override
     @Transactional
-    public void announceOrderRefundSucceeded(PaymentRefund paymentRefund, List<UUID> orderItemIds) {
+    public void announceOrderRefundResult(PaymentRefund paymentRefund, List<PaymentRefundItem> refundItems) {
+        List<UUID> orderItemIds = refundItems.stream()
+                .map(PaymentRefundItem::getOrderItemId)
+                .toList();
+        OrderRefundResultStatus status = paymentRefund.isSucceeded()
+                ? OrderRefundResultStatus.SUCCESS
+                : OrderRefundResultStatus.FAILED;
         OrderRefundResultMessage event = new OrderRefundResultMessage(
                 idGenerator.generateUuid(),
                 paymentRefund.getId(),
                 paymentRefund.getOrderId(),
+                paymentRefund.getOrderCancelRequestId(),
                 orderItemIds,
-                OrderRefundResultStatus.SUCCESS,
+                paymentRefund.getTotalRefundAmount().amount(),
+                status,
                 null,
                 Instant.now()
         );

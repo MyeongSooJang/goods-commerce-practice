@@ -10,7 +10,6 @@ import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
 import com.goods.payment.domain.service.OrderPaymentValidationGateway;
-import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -56,9 +55,6 @@ abstract class PaymentCharacterizationTest {
 
     @MockitoBean
     protected OrderPaymentValidationGateway orderPaymentValidationGateway;
-
-    @MockitoBean
-    protected OrderRefundNotificationGateway orderRefundNotificationGateway;
 
     @MockitoBean
     protected CardConfirmResultEventPublisher cardConfirmResultEventPublisher;
@@ -123,6 +119,13 @@ abstract class PaymentCharacterizationTest {
 
     protected long escrowAmount(UUID orderId, UUID orderItemId) {
         return escrowOf(orderId, orderItemId).getAmount().amount();
+    }
+
+    protected String refundResultStatus(UUID orderId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT payload::json -> 'payload' ->> 'status' FROM payment.outbox_events
+                WHERE event_type = 'ORDER_REFUND_RESULT' AND aggregate_id = ?
+                """, String.class, orderId.toString());
     }
 
     protected int outboxCount(String eventType, String aggregateId) {

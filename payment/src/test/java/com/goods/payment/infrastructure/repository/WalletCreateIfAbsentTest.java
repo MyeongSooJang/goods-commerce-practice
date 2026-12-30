@@ -6,7 +6,6 @@ import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.service.CardConfirmResultEventPublisher;
 import com.goods.payment.domain.service.OrderPaymentValidationGateway;
-import com.goods.payment.domain.service.OrderRefundNotificationGateway;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -43,9 +42,6 @@ class WalletCreateIfAbsentTest {
 
     @MockitoBean
     private OrderPaymentValidationGateway orderPaymentValidationGateway;
-
-    @MockitoBean
-    private OrderRefundNotificationGateway orderRefundNotificationGateway;
 
     @MockitoBean
     private CardConfirmResultEventPublisher cardConfirmResultEventPublisher;

@@ -63,6 +63,7 @@ class WalletOrderPaymentCharacterizationTest extends PaymentCharacterizationTest
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.REFUNDED);
         assertThat(escrowAmount(orderId, kept.orderItemId())).isEqualTo(28_000);
         assertThat(escrowOf(orderId, kept.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
+        assertThat(refundResultStatus(orderId)).isEqualTo("SUCCESS");
     }
 
     @Test

@@ -3,6 +3,8 @@ package com.goods.payment.characterization;
 import static com.goods.payment.characterization.PaymentLineFixture.line;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.goods.payment.domain.enumtype.EscrowStatus;
 import java.util.List;
@@ -47,7 +49,31 @@ class SellerReturnRefundCharacterizationTest extends PaymentCharacterizationTest
         assertThat(escrowOf(orderId, returned.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.HELD);
     }
 
+    @Test
+    void 같은_반품_환불_요청이_다시_와도_처음_결과를_돌려주고_한_번만_환불한다() throws Exception {
+        // given
+        UUID buyerId = memberWithBalance(30_000);
+        UUID sellerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID requestId = UUID.randomUUID();
+        PaymentLineFixture returned = line(sellerId, 30_000);
+        payWithWallet(orderId, buyerId, List.of(returned));
+        confirmReturn(orderId, sellerId, returned.orderItemId(), requestId);
+
+        // when
+        ResultActions repeated = confirmReturn(orderId, sellerId, returned.orderItemId(), requestId);
+
+        // then
+        repeated.andExpect(status().isOk()).andExpect(jsonPath("$.data.refundStatus").value("SUCCEEDED"));
+        assertThat(balanceOf(buyerId)).isEqualTo(30_000);
+        assertThat(outboxCount("ORDER_REFUND_RESULT", orderId.toString())).isEqualTo(1);
+    }
+
     private ResultActions confirmReturn(UUID orderId, UUID sellerId, UUID orderItemId) throws Exception {
+        return confirmReturn(orderId, sellerId, orderItemId, UUID.randomUUID());
+    }
+
+    private ResultActions confirmReturn(UUID orderId, UUID sellerId, UUID orderItemId, UUID requestId) throws Exception {
         return mockMvc.perform(asMember(post("/api/payments/seller/refunds/confirm"), sellerId, "SELLER")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -58,6 +84,6 @@ class SellerReturnRefundCharacterizationTest extends PaymentCharacterizationTest
                           "reason": "반품",
                           "items": [{"orderItemId": "%s"}]
                         }
-                        """.formatted(orderId, UUID.randomUUID(), orderItemId)));
+                        """.formatted(orderId, requestId, orderItemId)));
     }
 }
