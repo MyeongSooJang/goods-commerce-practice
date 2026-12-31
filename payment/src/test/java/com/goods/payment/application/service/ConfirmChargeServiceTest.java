@@ -16,6 +16,7 @@ import com.goods.payment.common.exception.ChargeConfirmationMismatchException;
 import com.goods.payment.common.exception.ChargeNotFoundException;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.common.exception.PaymentGatewayException;
+import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.entity.Wallet;
@@ -127,7 +128,6 @@ class ConfirmChargeServiceTest {
                             "{}"
                     );
 
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
@@ -144,7 +144,6 @@ class ConfirmChargeServiceTest {
             assertThat(result.chargeId()).isEqualTo(chargeId);
             assertThat(result.approvedAt()).isEqualTo(approvedAt);
             assertThat(pendingCharge.getTossBankCode()).isEqualTo("92");
-            verify(chargeRepository).save(any(Charge.class));
             verify(walletRepository).save(any(Wallet.class));
             verify(walletTransactionRepository).save(any());
         }
@@ -166,7 +165,6 @@ class ConfirmChargeServiceTest {
                             "{}"
                     );
 
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
@@ -198,7 +196,6 @@ class ConfirmChargeServiceTest {
                             "{}"
                     );
 
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));
@@ -214,7 +211,7 @@ class ConfirmChargeServiceTest {
         @DisplayName("missing charge throws not found")
         void confirmCharge_chargeNotFound_throwsException() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.empty());
+            given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.empty());
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
                     .isInstanceOf(ChargeNotFoundException.class);
@@ -225,7 +222,7 @@ class ConfirmChargeServiceTest {
         void confirmCharge_alreadySuccessCharge_throwsIllegalStateException() {
             pendingCharge.approve(new Money(10_000L), "payKey-001", now.plusMinutes(1), null);
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-002", pgOrderId, 10_000L);
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
+            given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
                     .isInstanceOf(IllegalStateException.class);
@@ -240,7 +237,6 @@ class ConfirmChargeServiceTest {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             TossPaymentConfirmation otherPaymentConfirmation = new TossPaymentConfirmation(
                     "other-payKey", pgOrderId, 10_000L, now.plusMinutes(5), "계좌이체", "92", null, "{}");
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(otherPaymentConfirmation);
 
@@ -248,7 +244,6 @@ class ConfirmChargeServiceTest {
                     .isInstanceOf(ChargeConfirmationMismatchException.class);
 
             assertThat(pendingCharge.isPending()).isTrue();
-            verify(chargeRepository, never()).save(any());
             verify(walletRepository, never()).save(any());
         }
 
@@ -258,7 +253,6 @@ class ConfirmChargeServiceTest {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
             TossPaymentConfirmation confirmation = new TossPaymentConfirmation(
                     "payKey-001", pgOrderId, 10_000L, now.plusMinutes(5), "계좌이체", "92", null, "{}");
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.empty());
@@ -267,7 +261,6 @@ class ConfirmChargeServiceTest {
                     .isInstanceOf(WalletNotFoundException.class);
 
             assertThat(pendingCharge.isPending()).isTrue();
-            verify(chargeRepository, never()).save(any());
             verify(walletTransactionRepository, never()).save(any());
         }
 
@@ -277,7 +270,7 @@ class ConfirmChargeServiceTest {
             ChargeConfirmCommand command = new ChargeConfirmCommand(
                     chargeId, "payKey-001", "WRONG-ORDER-ID", 10_000L
             );
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
+            given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
                     .isInstanceOf(InvalidChargeRequestException.class);
@@ -287,30 +280,38 @@ class ConfirmChargeServiceTest {
         @DisplayName("amount mismatch throws invalid request")
         void confirmCharge_amountMismatch_throwsException() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 99_999L);
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
+            given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
                     .isInstanceOf(InvalidChargeRequestException.class);
         }
 
         @Test
-        @DisplayName("gateway failure records failure only")
-        void confirmCharge_tossGatewayFails_marksChargeFailedOnly() {
+        void Toss가_승인을_거절하면_충전은_승인_실패가_된다() {
             ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong()))
-                    .willThrow(new PaymentGatewayException("confirm rejected"));
+                    .willThrow(new PaymentGatewayRejectedException("confirm rejected", 400, "{}", null));
 
             assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
-                    .isInstanceOf(PaymentGatewayException.class)
-                    .hasMessageContaining("confirm rejected");
+                    .isInstanceOf(PaymentGatewayRejectedException.class);
 
             assertThat(pendingCharge.getChargeStatus()).isEqualTo(ChargeStatus.CONFIRM_FAILED);
             assertThat(pendingCharge.getFailureReason()).isEqualTo("confirm rejected");
-            verify(chargeRepository).save(pendingCharge);
-            verify(walletRepository, never()).save(any());
-            verify(walletTransactionRepository, never()).save(any());
+        }
+
+        @Test
+        void Toss의_승인_결과를_모르면_충전은_결제키를_가진_대기_상태로_남는다() {
+            ChargeConfirmCommand command = new ChargeConfirmCommand(chargeId, "payKey-001", pgOrderId, 10_000L);
+            given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
+            given(tossPaymentGateway.confirm(any(), any(), anyLong()))
+                    .willThrow(new PaymentGatewayException("read timed out"));
+
+            assertThatThrownBy(() -> confirmChargeService.confirmCharge(command))
+                    .isInstanceOf(PaymentGatewayException.class);
+
+            assertThat(pendingCharge.getChargeStatus()).isEqualTo(ChargeStatus.PENDING);
+            assertThat(pendingCharge.getPgPaymentKey()).isEqualTo("payKey-001");
         }
 
         @Test
@@ -344,7 +345,6 @@ class ConfirmChargeServiceTest {
                             "{}"
                     );
 
-            given(chargeRepository.findById(chargeId)).willReturn(Optional.of(pendingCharge));
             given(chargeRepository.findByIdForUpdate(chargeId)).willReturn(Optional.of(pendingCharge));
             given(tossPaymentGateway.confirm(any(), any(), anyLong())).willReturn(confirmation);
             given(walletRepository.findByMemberIdForUpdate(memberId)).willReturn(Optional.of(wallet));

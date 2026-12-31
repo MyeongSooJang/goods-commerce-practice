@@ -148,6 +148,21 @@ public class Charge extends AssignedIdEntity {
         }
     }
 
+    public void requestConfirmation(String pgOrderId,
+                                    Money amount,
+                                    String pgPaymentKey)
+    {
+        validateConfirmable(pgOrderId, amount);
+        if (this.pgPaymentKey != null && !this.pgPaymentKey.equals(pgPaymentKey)) {
+            throw new InvalidChargeRequestException("다른 결제 키로 승인을 요청한 충전입니다.");
+        }
+        this.pgPaymentKey = Objects.requireNonNull(pgPaymentKey);
+    }
+
+    public boolean isAwaitingConfirmationResult() {
+        return isPending() && pgPaymentKey != null;
+    }
+
     /**
      * PG 확인 완료 정보를 반영하고 charge를 SUCCESS 상태로 이행한다.
      */
@@ -165,6 +180,9 @@ public class Charge extends AssignedIdEntity {
     // 충전 실패 리다이렉트 이유를 기록하고 charge를 REDIRECT_FAILED 상태로 이행한다.
     public void failAtRedirect(String failureCode, String failureMessage, LocalDateTime failedAt) {
         validatePendingStatus();
+        if (isAwaitingConfirmationResult()) {
+            throw new InvalidChargeRequestException("승인 결과를 확인 중인 충전은 실패 처리할 수 없습니다.");
+        }
         this.failedAt = Objects.requireNonNull(failedAt);
         this.failureReason = formatRedirectFailureReason(failureCode, failureMessage);
         this.chargeStatus = ChargeStatus.REDIRECT_FAILED;

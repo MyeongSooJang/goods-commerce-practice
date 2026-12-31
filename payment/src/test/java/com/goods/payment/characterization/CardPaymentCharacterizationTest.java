@@ -533,11 +533,11 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
     }
 
     private TossPayment tossPayment(String status, List<TossPaymentCancel> cancels) {
-        return new TossPayment(PAYMENT_KEY, status, null, 0, null, null, cancels, "{}");
+        return new TossPayment(PAYMENT_KEY, status, null, 0, null, null, null, cancels, "{}");
     }
 
     private TossPayment approvedTossPayment(UUID orderId, long amount) {
-        return new TossPayment(PAYMENT_KEY, "DONE", orderId.toString(), amount, FIXED_AT, "카드", List.of(), "{\"status\":\"DONE\"}");
+        return new TossPayment(PAYMENT_KEY, "DONE", orderId.toString(), amount, FIXED_AT, "카드", null, List.of(), "{\"status\":\"DONE\"}");
     }
 
     private UUID stuckPendingPayment(UUID orderId, UUID buyerId, long amount) throws Exception {

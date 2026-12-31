@@ -2,6 +2,8 @@ package com.goods.payment.infrastructure.repository;
 
 import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.domain.repository.ChargeRepository;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -43,6 +45,11 @@ public class ChargeRepositoryImpl implements ChargeRepository {
     @Override
     public Page<Charge> findByMemberId(UUID memberId, Pageable pageable) {
         return chargeJpaRepository.findByMemberId(memberId, pageable);
+    }
+
+    @Override
+    public List<UUID> findIdsAwaitingConfirmationResultRequestedBefore(LocalDateTime requestedBefore) {
+        return chargeJpaRepository.findIdsAwaitingConfirmationResultRequestedBefore(requestedBefore);
     }
 
     @Override

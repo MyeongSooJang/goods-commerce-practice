@@ -11,6 +11,7 @@ public record TossPaymentResponse(
         Long totalAmount,
         String approvedAt,
         String method,
+        TossTransferResponse transfer,
         List<TossPaymentCancelResponse> cancels
 ) {
 
@@ -23,6 +24,7 @@ public record TossPaymentResponse(
                 totalAmount == null ? 0L : totalAmount,
                 approvedAt == null ? null : OffsetDateTime.parse(approvedAt).toLocalDateTime(),
                 method,
+                transfer == null ? null : transfer.bankCode(),
                 cancelResponses.stream()
                         .map(TossPaymentCancelResponse::createTossPaymentCancel)
                         .toList(),
