@@ -1,5 +1,6 @@
 package com.goods.payment.application.dto;
 
+import com.goods.payment.domain.entity.Charge;
 import com.goods.payment.common.exception.InvalidChargeRequestException;
 import java.util.UUID;
 
@@ -23,5 +24,12 @@ public record ChargeConfirmCommand(
         if (amount <= 0) {
             throw new InvalidChargeRequestException("금액은 0보다 커야 합니다.");
         }
+    }
+
+    public static ChargeConfirmCommand restore(Charge charge) {
+        return new ChargeConfirmCommand(charge.getId(),
+                                        charge.getPgPaymentKey(),
+                                        charge.getPgOrderId(),
+                                        charge.getRequestedAmount().amount());
     }
 }

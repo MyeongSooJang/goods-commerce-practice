@@ -13,6 +13,7 @@ public record TossPayment(
         long totalAmount,
         LocalDateTime approvedAt,
         String method,
+        String transferBankCode,
         List<TossPaymentCancel> cancels,
         String rawResponse
 ) {
@@ -46,7 +47,7 @@ public record TossPayment(
                 totalAmount,
                 approvedAt,
                 method,
-                null,
+                transferBankCode,
                 null,
                 rawResponse
         );

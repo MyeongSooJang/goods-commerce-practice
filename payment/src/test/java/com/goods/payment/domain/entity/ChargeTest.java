@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.InvalidChargeRequestException;
 import com.goods.payment.domain.enumtype.ChargeStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,6 +43,49 @@ class ChargeTest {
                 "CHARGE-" + chargeId,
                 requestedAt
         );
+    }
+
+    @Nested
+    class RequestConfirmation {
+
+        @Test
+        void 승인을_요청한_충전은_승인_결과를_기다리는_상태가_된다() {
+            Charge charge = createPendingCharge();
+
+            charge.requestConfirmation("CHARGE-" + chargeId, amount(10_000L), "payKey-001");
+
+            assertThat(charge.isAwaitingConfirmationResult()).isTrue();
+        }
+
+        @Test
+        void 같은_결제_키로는_승인을_다시_요청할_수_있다() {
+            Charge charge = createPendingCharge();
+            charge.requestConfirmation("CHARGE-" + chargeId, amount(10_000L), "payKey-001");
+
+            charge.requestConfirmation("CHARGE-" + chargeId, amount(10_000L), "payKey-001");
+
+            assertThat(charge.getPgPaymentKey()).isEqualTo("payKey-001");
+        }
+
+        @Test
+        void 다른_결제_키로는_승인을_다시_요청할_수_없다() {
+            Charge charge = createPendingCharge();
+            charge.requestConfirmation("CHARGE-" + chargeId, amount(10_000L), "payKey-001");
+
+            assertThatThrownBy(() -> charge.requestConfirmation("CHARGE-" + chargeId, amount(10_000L), "payKey-002"))
+                    .isInstanceOf(InvalidChargeRequestException.class);
+        }
+
+        @Test
+        void 승인_결과를_기다리는_충전은_리다이렉트_실패로_바꿀_수_없다() {
+            Charge charge = createPendingCharge();
+            charge.requestConfirmation("CHARGE-" + chargeId, amount(10_000L), "payKey-001");
+
+            assertThatThrownBy(() -> charge.failAtRedirect("USER_CANCEL", "취소", requestedAt))
+                    .isInstanceOf(InvalidChargeRequestException.class);
+
+            assertThat(charge.getChargeStatus()).isEqualTo(ChargeStatus.PENDING);
+        }
     }
 
     @Nested
