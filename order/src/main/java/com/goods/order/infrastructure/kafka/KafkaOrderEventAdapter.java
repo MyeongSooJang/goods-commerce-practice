@@ -5,6 +5,7 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.OutboxEvent;
 import com.goods.order.domain.entity.ReturnRequest;
+import com.goods.order.domain.enumtype.PurchaseConfirmationType;
 import com.goods.order.domain.repository.OutboxRepository;
 import com.goods.order.infrastructure.kafka.event.OrderCanceledEvent;
 import com.goods.order.infrastructure.kafka.event.OrderCompletedEvent;
@@ -57,9 +58,9 @@ public class KafkaOrderEventAdapter implements OrderEventPort {
     }
 
     @Override
-    public void announcePurchaseConfirmed(Order order, UUID sellerId) {
+    public void announcePurchaseConfirmed(Order order, UUID sellerId, PurchaseConfirmationType confirmationType) {
         try {
-            String payload = objectMapper.writeValueAsString(OrderCompletedEvent.envelopeOf(order, sellerId));
+            String payload = objectMapper.writeValueAsString(OrderCompletedEvent.envelopeOf(order, sellerId, confirmationType));
             outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_PURCHASE_CONFIRMED, order.getOrderId().toString(), payload));
         } catch (Exception e) {
             log.error("OrderCompletedEvent Outbox 저장 실패. orderId={}, sellerId={}", order.getOrderId(), sellerId, e);

@@ -387,39 +387,48 @@ public class Order {
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_ITEM_NOT_FOUND));
     }
 
-    public List<UUID> findSellerIds() {
-        return this.items.stream()
+    public List<UUID> findSettledSellerIds(List<OrderItem> finishedItems) {
+        return finishedItems.stream()
                 .map(OrderItem::getSellerId)
                 .distinct()
+                .filter(this::isSettled)
                 .toList();
+    }
+
+    private boolean isSettled(UUID sellerId) {
+        List<OrderItem> sellerItems = this.items.stream()
+                .filter(item -> item.isSoldBy(sellerId))
+                .toList();
+        return sellerItems.stream().allMatch(OrderItem::isFinished)
+                && sellerItems.stream().anyMatch(OrderItem::isCompleted);
     }
 
     public boolean isCompleted() {
         return this.status == OrderStatus.COMPLETED;
     }
 
-    public void completeItem(UUID orderItemId) {
-        findItem(orderItemId).complete();
+    public List<UUID> completeItem(UUID orderItemId) {
+        OrderItem orderItem = findItem(orderItemId);
+        orderItem.complete();
         completeIfAllItemsCompleted();
+        return findSettledSellerIds(List.of(orderItem));
     }
 
-    public void complete() {
+    public List<UUID> complete() {
         if (this.status != OrderStatus.DELIVERED) {
             throw new CustomException(ErrorCode.ORDER_CANNOT_CONFIRM);
         }
-        this.items.stream()
-                .filter(item -> item.getStatus() != OrderItemStatus.CANCELED)
-                .filter(item -> item.getStatus() != OrderItemStatus.RETURN_REQUESTED)
-                .filter(item -> item.getStatus() != OrderItemStatus.COMPLETED)
-                .forEach(OrderItem::complete);
+        List<OrderItem> confirmableItems = this.items.stream()
+                .filter(item -> !item.isFinished())
+                .filter(item -> !item.isReturnRequested())
+                .toList();
+        confirmableItems.forEach(OrderItem::complete);
 
-        boolean allTerminal = this.items.stream()
-                .allMatch(item -> item.getStatus() == OrderItemStatus.COMPLETED
-                        || item.getStatus() == OrderItemStatus.CANCELED);
-        if (allTerminal) {
+        if (this.items.stream().allMatch(OrderItem::isFinished)) {
             this.status = OrderStatus.COMPLETED;
         }
         this.updatedAt = LocalDateTime.now();
+        return findSettledSellerIds(confirmableItems);
     }
 
     private void completeIfAllItemsCompleted() {

@@ -6,6 +6,7 @@ import com.goods.order.application.dto.OrderCancelCommand;
 import com.goods.order.application.dto.OrderCancelResult;
 import com.goods.order.application.dto.ReturnInspectCommand;
 import com.goods.order.application.dto.ReturnInspectResult;
+import com.goods.order.application.service.OrderConfirmService;
 import com.goods.order.application.service.OrderRefundService;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
@@ -38,6 +39,9 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -52,6 +56,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 class OrderRefundFlowTest {
 
     @Autowired private OrderRefundService orderRefundService;
+    @Autowired private OrderConfirmService orderConfirmService;
     @Autowired private OrderRefundResultEventConsumer orderRefundResultEventConsumer;
     @Autowired private OrderRepository orderRepository;
     @Autowired private DeliveryRepository deliveryRepository;
@@ -238,6 +243,26 @@ class OrderRefundFlowTest {
         assertThat(returnStatus(returnRequestId)).isEqualTo("FAILED");
         assertThat(itemStatus()).isEqualTo("DELIVERED");
         verifyNoInteractions(paymentClient);
+    }
+
+    @Test
+    void 다른_처리가_주문을_잠근_동안_구매_확정은_기다린다() {
+        // given
+        CompletableFuture<Void> confirmation = transactionTemplate.execute(status -> {
+            orderRepository.findByOrderIdForUpdate(orderId);
+
+            // when
+            CompletableFuture<Void> waiting = CompletableFuture.runAsync(() -> orderConfirmService.confirm(orderId, buyerId));
+
+            // then
+            assertThatThrownBy(() -> waiting.get(1, TimeUnit.SECONDS)).isInstanceOf(TimeoutException.class);
+            return waiting;
+        });
+        assertThatThrownBy(() -> confirmation.get(5, TimeUnit.SECONDS))
+                .cause()
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ORDER_CANNOT_CONFIRM);
     }
 
     private OrderCancelResult cancel() {

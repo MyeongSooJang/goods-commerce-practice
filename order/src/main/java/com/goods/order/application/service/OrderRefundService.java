@@ -17,6 +17,7 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.PickupType;
+import com.goods.order.domain.enumtype.PurchaseConfirmationType;
 import com.goods.order.domain.model.Claims;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
@@ -187,6 +188,8 @@ public class OrderRefundService {
                 refundResult.totalRefundAmount()
         ));
         orderEventPort.announceOrderCanceled(order, canceledItems, refundResult.processedAt());
+        order.findSettledSellerIds(canceledItems).forEach(sellerId ->
+                orderEventPort.announcePurchaseConfirmed(order, sellerId, PurchaseConfirmationType.MANUAL));
     }
 
     private void failRefund(Claims claims, List<ReturnRequest> returnRequests) {

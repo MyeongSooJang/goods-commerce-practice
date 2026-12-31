@@ -23,6 +23,8 @@ public interface OrderRepository {
 
     Optional<Order> findByOrderIdForUpdate(UUID orderId);
 
+    Optional<Order> findByOrderIdAndBuyerIdForUpdate(UUID orderId, UUID buyerId);
+
     List<Order> findByStatusAndDeliveredAtBefore(OrderStatus status, LocalDateTime threshold);
 
     boolean existsByOrderNumber(String orderNumber);

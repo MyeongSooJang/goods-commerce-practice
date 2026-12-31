@@ -3,6 +3,7 @@ package com.goods.order.application.port;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
+import com.goods.order.domain.enumtype.PurchaseConfirmationType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -21,8 +22,8 @@ public interface OrderEventPort {
     /** 결제 실패를 알린다. 호출한 트랜잭션이 롤백돼도 남도록 별도 트랜잭션에서 outbox로 저장된다. */
     void announcePaymentFailed(Order order);
 
-    /** 판매자 한 명에게 구매 확정을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announcePurchaseConfirmed(Order order, UUID sellerId);
+    /** 주문 안의 상품이 모두 확정되거나 취소된 판매자 한 명에게 구매 확정을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void announcePurchaseConfirmed(Order order, UUID sellerId, PurchaseConfirmationType confirmationType);
 
     /** 취소되거나 반품된 주문 상품(재고 복원 대상)을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void announceOrderCanceled(Order order, List<OrderItem> canceledItems, Instant canceledAt);
