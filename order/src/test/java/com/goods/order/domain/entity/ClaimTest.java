@@ -1,5 +1,6 @@
 package com.goods.order.domain.entity;
 
+import com.goods.order.OrderFixture;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.ClaimStatus;
@@ -9,8 +10,12 @@ import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.PickupType;
 import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -112,7 +117,7 @@ class ClaimTest {
     void 반품_환불이_실패하면_다시_검수할_수_있는_상태로_돌아간다() {
         // given
         ReturnRequest returnRequest = receivedReturnRequest();
-        returnRequest.startRefund(UUID.randomUUID(), NOW);
+        startRefund(returnRequest);
 
         // when
         returnRequest.getClaim().failRefund(NOW);
@@ -129,13 +134,85 @@ class ClaimTest {
     void 환불_처리_중인_반품은_다시_환불을_시작할_수_없다() {
         // given
         ReturnRequest returnRequest = receivedReturnRequest();
-        returnRequest.startRefund(UUID.randomUUID(), NOW);
+        startRefund(returnRequest);
 
         // when & then
-        assertThatThrownBy(() -> returnRequest.startRefund(UUID.randomUUID(), NOW))
+        assertThatThrownBy(() -> startRefund(returnRequest))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.RETURN_NOT_INSPECTABLE);
+    }
+
+    @Test
+    void 검수에_불합격하면_반품과_클레임이_반려되고_상품은_배송_완료로_돌아간다() {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+
+        // when
+        returnRequest.reject(returnRequest.getSellerId(), ResponsibilityType.BUYER, "사용 흔적", NOW);
+
+        // then
+        assertThat(returnRequest.getStatus()).isEqualTo(ReturnRequestStatus.FAILED);
+        assertThat(returnRequest.getInspectionStatus()).isEqualTo(InspectionStatus.COMPLETED);
+        assertThat(returnRequest.getFailReason()).isEqualTo("사용 흔적");
+        assertThat(returnRequest.getClaim().getStatus()).isEqualTo(ClaimStatus.REJECTED);
+        assertThat(returnRequest.getClaim().getResponsibilityType()).isEqualTo(ResponsibilityType.BUYER);
+        assertThat(returnRequest.getOrderItem().getStatus()).isEqualTo(OrderItemStatus.DELIVERED);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", " "})
+    void 반려_사유가_없으면_검수_불합격으로_처리할_수_없다(String rejectReason) {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+
+        // when & then
+        assertThatThrownBy(() -> returnRequest.reject(returnRequest.getSellerId(), null, rejectReason, NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INSPECTION_REQUEST);
+        assertThat(returnRequest.getStatus()).isEqualTo(ReturnRequestStatus.RECEIVED);
+    }
+
+    @Test
+    void 귀책_대상이_없으면_검수_합격으로_처리할_수_없다() {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+
+        // when & then
+        assertThatThrownBy(() -> returnRequest.startRefund(returnRequest.getSellerId(), null, UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.INVALID_INSPECTION_REQUEST);
+    }
+
+    @Test
+    void 다른_판매자는_반품을_합격시킬_수_없다() {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+
+        // when & then
+        assertThatThrownBy(() -> returnRequest.startRefund(UUID.randomUUID(), ResponsibilityType.SELLER, UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ORDER_FORBIDDEN);
+    }
+
+    @Test
+    void 다른_판매자는_반품을_반려할_수_없다() {
+        // given
+        ReturnRequest returnRequest = receivedReturnRequest();
+
+        // when & then
+        assertThatThrownBy(() -> returnRequest.reject(UUID.randomUUID(), null, "사유", NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.ORDER_FORBIDDEN);
+    }
+
+    private void startRefund(ReturnRequest returnRequest) {
+        returnRequest.startRefund(returnRequest.getSellerId(), ResponsibilityType.SELLER, UUID.randomUUID(), NOW);
     }
 
     private ReturnRequest receivedReturnRequest() {
@@ -144,7 +221,7 @@ class ClaimTest {
         item.deliver();
         item.requestReturn();
         Claim claim = Claim.create(item, item.getSellerId(), ClaimType.RETURN, "불량", null, RequesterType.BUYER, null);
-        ReturnRequest returnRequest = ReturnRequest.create(claim, item, item.getSellerId(), PickupType.PICKUP_REQUEST, "주소");
+        ReturnRequest returnRequest = ReturnRequest.create(claim, PickupType.PICKUP_REQUEST, "주소");
         returnRequest.receive();
         return returnRequest;
     }
@@ -166,8 +243,6 @@ class ClaimTest {
     }
 
     private Order order() {
-        Order order = Order.create("20260101000001", UUID.randomUUID(), "주소", "상세", "12345", "수령인", "01000000000", "상품", null, 1);
-        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "상품", BigDecimal.valueOf(10_000), 1, null);
-        return order;
+        return OrderFixture.order(UUID.randomUUID(), OrderFixture.product(UUID.randomUUID(), 10_000, 1));
     }
 }

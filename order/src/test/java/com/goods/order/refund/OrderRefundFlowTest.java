@@ -1,14 +1,12 @@
 package com.goods.order.refund;
 
+import com.goods.order.OrderFixture;
 import com.goods.order.application.dto.ClaimItemCommand;
 import com.goods.order.application.dto.OrderCancelCommand;
 import com.goods.order.application.dto.OrderCancelResult;
 import com.goods.order.application.dto.ReturnInspectCommand;
 import com.goods.order.application.dto.ReturnInspectResult;
-import com.goods.order.application.service.DeliveryCreateService;
-import com.goods.order.application.service.OrderCancelService;
 import com.goods.order.application.service.OrderRefundService;
-import com.goods.order.application.service.ReturnInspectService;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
@@ -17,6 +15,7 @@ import com.goods.order.domain.enumtype.RefundStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
+import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
 import com.goods.order.infrastructure.client.dto.request.ExternalPaymentRefundRequest;
@@ -47,16 +46,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @SpringBootTest
 class OrderRefundFlowTest {
 
-    @Autowired private OrderCancelService orderCancelService;
-    @Autowired private ReturnInspectService returnInspectService;
     @Autowired private OrderRefundService orderRefundService;
     @Autowired private OrderRefundResultEventConsumer orderRefundResultEventConsumer;
     @Autowired private OrderRepository orderRepository;
-    @Autowired private DeliveryCreateService deliveryCreateService;
+    @Autowired private DeliveryRepository deliveryRepository;
     @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private KafkaTemplate<String, String> kafkaTemplate;
@@ -71,16 +69,13 @@ class OrderRefundFlowTest {
     void setUp() {
         buyerId = UUID.randomUUID();
         sellerId = UUID.randomUUID();
-        Order order = Order.create(
-                UUID.randomUUID().toString().substring(0, 14), buyerId,
-                "주소", "상세", "12345", "수령인", "01000000000", "상품", null, 1);
-        order.addItem(UUID.randomUUID(), sellerId, "상품", BigDecimal.valueOf(10_000), 1, null);
+        Order order = OrderFixture.order(buyerId, OrderFixture.product(sellerId, 10_000, 1));
         orderId = order.getOrderId();
         orderItemId = order.getItems().getFirst().getOrderItemId();
         transactionTemplate.executeWithoutResult(status -> {
             Order saved = orderRepository.save(order);
             saved.confirm();
-            deliveryCreateService.create(saved);
+            deliveryRepository.saveAll(saved.prepareDeliveries());
         });
     }
 
@@ -228,8 +223,25 @@ class OrderRefundFlowTest {
         assertThat(refundRequestId()).isNotEqualTo(failedRequestId);
     }
 
+    @Test
+    void 검수에_불합격하면_환불_없이_반품이_반려된다() {
+        // given
+        UUID returnRequestId = receivedReturnRequestId();
+        ReturnInspectCommand command = new ReturnInspectCommand(InspectionResult.FAIL, null, "사용 흔적");
+
+        // when
+        ReturnInspectResult result = orderRefundService.inspectReturn(returnRequestId, sellerId, command);
+
+        // then
+        assertThat(result.status()).isEqualTo(ReturnRequestStatus.FAILED);
+        assertThat(result.refundedAmount()).isEqualByComparingTo("0");
+        assertThat(returnStatus(returnRequestId)).isEqualTo("FAILED");
+        assertThat(itemStatus()).isEqualTo("DELIVERED");
+        verifyNoInteractions(paymentClient);
+    }
+
     private OrderCancelResult cancel() {
-        return orderCancelService.cancelOrder(orderId, buyerId, claimCommand());
+        return orderRefundService.cancelOrder(orderId, buyerId, claimCommand());
     }
 
     private OrderCancelCommand claimCommand() {
@@ -237,7 +249,7 @@ class OrderRefundFlowTest {
     }
 
     private ReturnInspectResult passInspection(UUID returnRequestId) {
-        return returnInspectService.inspect(returnRequestId, sellerId,
+        return orderRefundService.inspectReturn(returnRequestId, sellerId,
                 new ReturnInspectCommand(InspectionResult.PASS, ResponsibilityType.SELLER, null));
     }
 

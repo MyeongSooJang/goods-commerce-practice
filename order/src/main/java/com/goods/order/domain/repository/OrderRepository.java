@@ -27,5 +27,7 @@ public interface OrderRepository {
 
     boolean existsByOrderNumber(String orderNumber);
 
+    boolean existsActiveByBuyerId(UUID buyerId);
+
     Optional<Order> findByAuctionId(UUID auctionId);
 }

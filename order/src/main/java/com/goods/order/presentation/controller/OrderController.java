@@ -8,7 +8,7 @@ import com.goods.order.application.dto.OrderDetailResult;
 import com.goods.order.application.dto.OrderListItemResult;
 import com.goods.order.application.dto.PaymentValidationResult;
 import com.goods.order.application.service.AuctionWinAcceptService;
-import com.goods.order.application.service.OrderCancelService;
+import com.goods.order.application.service.OrderRefundService;
 import com.goods.order.application.service.OrderConfirmService;
 import com.goods.order.application.service.OrderCreateService;
 import com.goods.order.application.service.OrderSearchService;
@@ -48,7 +48,7 @@ public class OrderController {
 
     private final OrderCreateService orderCreateService;
     private final OrderSearchService orderSearchService;
-    private final OrderCancelService orderCancelService;
+    private final OrderRefundService orderRefundService;
     private final OrderConfirmService orderConfirmService;
     private final AuctionWinAcceptService auctionWinAcceptService;
 
@@ -111,7 +111,7 @@ public class OrderController {
             @Valid @RequestBody OrderCancelCommand command
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderCancelService.cancelOrder(orderId, memberId, command)));
+        return ResponseEntity.ok(ApiResponse.success(orderRefundService.cancelOrder(orderId, memberId, command)));
     }
 
     @PostMapping("/{orderId}/confirm")

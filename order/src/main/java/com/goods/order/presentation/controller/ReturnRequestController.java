@@ -3,7 +3,7 @@ package com.goods.order.presentation.controller;
 import com.goods.order.application.dto.ReturnInspectCommand;
 import com.goods.order.application.dto.ReturnInspectResult;
 import com.goods.order.application.dto.ReturnRequestListItemResult;
-import com.goods.order.application.service.ReturnInspectService;
+import com.goods.order.application.service.OrderRefundService;
 import com.goods.order.application.service.ReturnRequestSearchService;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import com.goods.order.presentation.dto.response.ApiResponse;
@@ -30,7 +30,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReturnRequestController {
 
-    private final ReturnInspectService returnInspectService;
+    private final OrderRefundService orderRefundService;
     private final ReturnRequestSearchService returnRequestSearchService;
 
     @GetMapping("/seller")
@@ -52,7 +52,7 @@ public class ReturnRequestController {
             @Valid @RequestBody ReturnInspectCommand command
     ) {
         UUID sellerMemberId = authenticatedMember.memberId();
-        ReturnInspectResult response = returnInspectService.inspect(returnRequestId, sellerMemberId, command);
+        ReturnInspectResult response = orderRefundService.inspectReturn(returnRequestId, sellerMemberId, command);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

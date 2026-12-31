@@ -1,5 +1,7 @@
 package com.goods.order.application.port.dto.response;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.RefundStatus;
 
 import java.math.BigDecimal;
@@ -33,6 +35,12 @@ public record PaymentRefundResult(
 
     public boolean isFailed() {
         return status == RefundStatus.FAILED;
+    }
+
+    public void validateNotFailed() {
+        if (isFailed()) {
+            throw new CustomException(ErrorCode.REFUND_FAILED);
+        }
     }
 
     public BigDecimal calculateRefundedAmount() {

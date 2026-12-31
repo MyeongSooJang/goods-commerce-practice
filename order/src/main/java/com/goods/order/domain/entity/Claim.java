@@ -192,10 +192,16 @@ public class Claim {
         }
     }
 
-    public void reject(String rejectReason) {
+    public void reject(ResponsibilityType responsibilityType, String rejectReason, LocalDateTime now) {
+        if (responsibilityType != null) {
+            this.responsibilityType = responsibilityType;
+        }
+        if (orderItem.isReturnRequested()) {
+            orderItem.cancelReturn();
+        }
         this.status = ClaimStatus.REJECTED;
         this.rejectReason = Objects.requireNonNull(rejectReason);
-        this.completedAt = LocalDateTime.now();
-        this.updatedAt = LocalDateTime.now();
+        this.completedAt = now;
+        this.updatedAt = now;
     }
 }

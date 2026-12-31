@@ -56,6 +56,11 @@ public class OrderRepositoryImpl implements OrderRepository {
     }
 
     @Override
+    public boolean existsActiveByBuyerId(UUID buyerId) {
+        return orderJpaRepository.existsActiveByBuyerId(buyerId);
+    }
+
+    @Override
     public Optional<Order> findByAuctionId(UUID auctionId) {
         return orderJpaRepository.findByAuctionId(auctionId);
     }

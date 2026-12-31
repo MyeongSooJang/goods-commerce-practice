@@ -1,0 +1,300 @@
+package com.goods.order.domain.entity;
+
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.enumtype.DeliveryStatus;
+import com.goods.order.domain.enumtype.OrderItemStatus;
+import com.goods.order.domain.enumtype.OrderStatus;
+import com.goods.order.domain.enumtype.ProductOrderStatus;
+import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.enumtype.ResponsibilityType;
+import com.goods.order.domain.model.OrderProduct;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+import static com.goods.order.OrderFixture.order;
+import static com.goods.order.OrderFixture.product;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+
+class OrderTest {
+
+    private static final UUID BUYER_ID = UUID.randomUUID();
+    private static final UUID FIRST_SELLER_ID = UUID.randomUUID();
+    private static final UUID SECOND_SELLER_ID = UUID.randomUUID();
+
+    @Test
+    void 배송을_준비하면_주문_상품마다_판매자의_배송이_하나씩_만들어진다() {
+        // given
+        Order order = confirmedOrder();
+        OrderItem firstItem = order.getItems().getFirst();
+        OrderItem secondItem = order.getItems().getLast();
+
+        // when
+        List<Delivery> deliveries = order.prepareDeliveries();
+
+        // then
+        assertThat(deliveries)
+                .extracting(Delivery::getOrderItem, Delivery::getSellerId, Delivery::getBuyerId, Delivery::getStatus)
+                .containsExactly(
+                        tuple(firstItem, FIRST_SELLER_ID, BUYER_ID, DeliveryStatus.PREPARING),
+                        tuple(secondItem, SECOND_SELLER_ID, BUYER_ID, DeliveryStatus.PREPARING)
+                );
+    }
+
+    @Test
+    void 배송을_준비하면_모든_주문_상품이_상품_준비_중이_된다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when
+        order.prepareDeliveries();
+
+        // then
+        assertThat(order.getItems())
+                .extracting(OrderItem::getStatus)
+                .containsExactly(OrderItemStatus.PREPARING, OrderItemStatus.PREPARING);
+    }
+
+    @Test
+    void 이미_배송을_준비한_주문은_배송을_다시_준비할_수_없다() {
+        // given
+        Order order = confirmedOrder();
+        order.prepareDeliveries();
+
+        // when & then
+        assertThatThrownBy(order::prepareDeliveries)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("상품 준비 중 전환은 주문 접수 상태에서만 가능합니다.");
+    }
+
+    @Test
+    void 주문을_만들면_첫_상품이_대표_상품이_되고_금액은_상품별_합계이다() {
+        // when
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1), product(SECOND_SELLER_ID, 5_000, 2));
+
+        // then
+        assertThat(order.getTotalPrice()).isEqualByComparingTo("20000");
+        assertThat(order.getItemCount()).isEqualTo(2);
+        assertThat(order.getRepresentativeProductName()).isEqualTo("상품");
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"INSUFFICIENT_STOCK, INSUFFICIENT_STOCK", "NOT_FOR_SALE, PRODUCT_NOT_ORDERABLE"})
+    void 구매할_수_없는_상품이_있으면_주문을_만들_수_없다(ProductOrderStatus status, ErrorCode errorCode) {
+        // given
+        OrderProduct product = product(FIRST_SELLER_ID, BigDecimal.TEN, 1, status);
+
+        // when & then
+        assertErrorCode(() -> order(BUYER_ID, product), errorCode);
+    }
+
+    @Test
+    void 결제_금액이_주문_금액과_다르면_거절한다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when & then
+        assertErrorCode(() -> order.validatePaymentAmount(new BigDecimal("19999")), ErrorCode.INVALID_PAYMENT_AMOUNT);
+    }
+
+    @Test
+    void 결제_금액은_소수점_자릿수가_달라도_값이_같으면_통과한다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when & then
+        assertThatCode(() -> order.validatePaymentAmount(new BigDecimal("20000.00"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 이미_배송지를_정한_낙찰_주문은_다시_수락할_수_없다() {
+        // given
+        Order order = Order.createForAuction("20260101000001", UUID.randomUUID(), BUYER_ID, "낙찰 상품", null);
+        order.assignShippingInfo("주소", "상세", "12345", "수령인", "01000000000");
+
+        // when & then
+        assertErrorCode(
+                () -> order.assignShippingInfo("다른 주소", "상세", "12345", "수령인", "01000000000"),
+                ErrorCode.ORDER_ALREADY_ACCEPTED
+        );
+        assertThat(order.getAddress()).isEqualTo("주소");
+    }
+
+    @Test
+    void 배송이_끝나지_않은_주문은_구매_확정할_수_없다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when & then
+        assertErrorCode(order::complete, ErrorCode.ORDER_CANNOT_CONFIRM);
+    }
+
+    @Test
+    void 배송이_끝난_주문을_구매_확정하면_모든_상품이_확정된다() {
+        // given
+        Order order = deliveredOrder();
+
+        // when
+        order.complete();
+
+        // then
+        assertThat(order.isCompleted()).isTrue();
+        assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.COMPLETED);
+    }
+
+    @Test
+    void 반품_중인_상품은_주문을_구매_확정해도_확정되지_않는다() {
+        // given
+        Order order = deliveredOrder();
+        OrderItem returnItem = order.getItems().getFirst();
+        returnItem.requestReturn();
+
+        // when
+        order.complete();
+
+        // then
+        assertThat(returnItem.getStatus()).isEqualTo(OrderItemStatus.RETURN_REQUESTED);
+        assertThat(order.isCompleted()).isFalse();
+    }
+
+    @Test
+    void 일부_상품만_구매_확정하면_주문은_확정되지_않는다() {
+        // given
+        Order order = deliveredOrder();
+
+        // when
+        order.completeItem(order.getItems().getFirst().getOrderItemId());
+
+        // then
+        assertThat(order.isCompleted()).isFalse();
+    }
+
+    @Test
+    void 마지막_상품까지_구매_확정하면_주문이_확정된다() {
+        // given
+        Order order = deliveredOrder();
+        order.completeItem(order.getItems().getFirst().getOrderItemId());
+
+        // when
+        order.completeItem(order.getItems().getLast().getOrderItemId());
+
+        // then
+        assertThat(order.isCompleted()).isTrue();
+    }
+
+    @Test
+    void 배송이_끝나지_않은_상품은_구매_확정할_수_없다() {
+        // given
+        Order order = confirmedOrder();
+        UUID orderItemId = order.getItems().getFirst().getOrderItemId();
+
+        // when & then
+        assertErrorCode(() -> order.completeItem(orderItemId), ErrorCode.ORDER_ITEM_CANNOT_CONFIRM);
+    }
+
+    @Test
+    void 주문에_없는_상품은_구매_확정할_수_없다() {
+        // given
+        Order order = deliveredOrder();
+
+        // when & then
+        assertErrorCode(() -> order.completeItem(UUID.randomUUID()), ErrorCode.ORDER_ITEM_NOT_FOUND);
+    }
+
+    @Test
+    void 판매자_목록은_중복_없이_돌려준다() {
+        // given
+        Order order = order(
+                BUYER_ID,
+                product(FIRST_SELLER_ID, 1_000, 1),
+                product(SECOND_SELLER_ID, 1_000, 1),
+                product(FIRST_SELLER_ID, 1_000, 1)
+        );
+
+        // when & then
+        assertThat(order.findSellerIds()).containsExactly(FIRST_SELLER_ID, SECOND_SELLER_ID);
+    }
+
+    @Test
+    void 배송_전_상품에_클레임을_요청하면_요청자_귀책의_취소가_된다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when
+        Claim claim = requestClaim(order, BUYER_ID);
+
+        // then
+        assertThat(claim.isCancel()).isTrue();
+        assertThat(claim.getResponsibilityType()).isEqualTo(ResponsibilityType.BUYER);
+    }
+
+    @Test
+    void 배송이_끝난_상품에_클레임을_요청하면_귀책을_정하지_않은_반품이_된다() {
+        // given
+        Order order = deliveredOrder();
+
+        // when
+        Claim claim = requestClaim(order, BUYER_ID);
+
+        // then
+        assertThat(claim.isCancel()).isFalse();
+        assertThat(claim.getResponsibilityType()).isNull();
+        assertThat(claim.getOrderItem().getStatus()).isEqualTo(OrderItemStatus.RETURN_REQUESTED);
+    }
+
+    @Test
+    void 배송_중인_상품에는_클레임을_요청할_수_없다() {
+        // given
+        Order order = confirmedOrder();
+        order.prepareDeliveries();
+        order.getItems().getFirst().startShip();
+
+        // when & then
+        assertErrorCode(() -> requestClaim(order, BUYER_ID), ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
+    }
+
+    @Test
+    void 다른_회원은_클레임을_요청할_수_없다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when & then
+        assertErrorCode(() -> requestClaim(order, UUID.randomUUID()), ErrorCode.ORDER_FORBIDDEN);
+    }
+
+    private Claim requestClaim(Order order, UUID memberId) {
+        UUID orderItemId = order.getItems().getFirst().getOrderItemId();
+        return order.requestClaim(memberId, orderItemId, "단순 변심", null, RequesterType.BUYER);
+    }
+
+    private void assertErrorCode(ThrowingCallable callable, ErrorCode errorCode) {
+        assertThatThrownBy(callable)
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(errorCode);
+    }
+
+    private Order deliveredOrder() {
+        Order order = confirmedOrder();
+        order.prepareDeliveries();
+        order.getItems().forEach(OrderItem::startShip);
+        order.getItems().forEach(OrderItem::deliver);
+        return order;
+    }
+
+    private Order confirmedOrder() {
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1), product(SECOND_SELLER_ID, 5_000, 2));
+        order.confirm();
+        return order;
+    }
+}

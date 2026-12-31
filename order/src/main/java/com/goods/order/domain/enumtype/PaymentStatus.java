@@ -7,6 +7,10 @@ public enum PaymentStatus {
     SUCCESS,
     FAILED;
 
+    public boolean isFailed() {
+        return this == FAILED;
+    }
+
     public static PaymentStatus from(String value) {
         try {
             return PaymentStatus.valueOf(value.toUpperCase());

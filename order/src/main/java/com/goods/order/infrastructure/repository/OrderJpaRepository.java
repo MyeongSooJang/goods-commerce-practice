@@ -53,5 +53,16 @@ public interface OrderJpaRepository extends JpaRepository<Order, UUID> {
 
     boolean existsByOrderNumber(String orderNumber);
 
+    @Query("""
+        select count(o) > 0 from Order o
+        where o.buyerId = :buyerId
+          and o.status not in (
+              com.goods.order.domain.enumtype.OrderStatus.COMPLETED,
+              com.goods.order.domain.enumtype.OrderStatus.CANCELED
+          )
+          and (o.orderType = com.goods.order.domain.enumtype.OrderType.AUCTION or o.status <> com.goods.order.domain.enumtype.OrderStatus.CREATED)
+        """)
+    boolean existsActiveByBuyerId(@Param("buyerId") UUID buyerId);
+
     Optional<Order> findByAuctionId(UUID auctionId);
 }

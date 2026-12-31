@@ -5,6 +5,7 @@ import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.InspectionStatus;
 import com.goods.order.domain.enumtype.PickupType;
+import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -132,8 +133,6 @@ public class ReturnRequest {
 
     public static ReturnRequest create(
             Claim claim,
-            OrderItem orderItem,
-            UUID sellerId,
             PickupType pickupType,
             String returnAddressSnapshot
     ) {
@@ -141,8 +140,8 @@ public class ReturnRequest {
         return new ReturnRequest(
                 UUID.randomUUID(),
                 claim,
-                orderItem,
-                sellerId,
+                claim.getOrderItem(),
+                claim.getSellerId(),
                 null,
                 null,
                 ReturnRequestStatus.REQUESTED,
@@ -185,14 +184,16 @@ public class ReturnRequest {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void completeInspection(InspectionResult result) {
-        this.inspectionStatus = InspectionStatus.COMPLETED;
-        this.inspectionResult = Objects.requireNonNull(result);
-        this.updatedAt = LocalDateTime.now();
-    }
-
-    public void startRefund(UUID refundRequestId, LocalDateTime now) {
+    public void startRefund(
+            UUID sellerId,
+            ResponsibilityType responsibilityType,
+            UUID refundRequestId,
+            LocalDateTime now
+    ) {
+        validateResponsibility(responsibilityType);
+        validateSeller(sellerId);
         validateInspectable();
+        claim.assignResponsibility(responsibilityType);
         claim.startRefund(refundRequestId, now);
         this.inspectionStatus = InspectionStatus.COMPLETED;
         this.inspectionResult = InspectionResult.PASS;
@@ -215,7 +216,7 @@ public class ReturnRequest {
         this.updatedAt = now;
     }
 
-    public void validateInspectable() {
+    private void validateInspectable() {
         if (this.status != ReturnRequestStatus.RECEIVED) {
             throw new CustomException(ErrorCode.RETURN_NOT_INSPECTABLE);
         }
@@ -227,9 +228,38 @@ public class ReturnRequest {
         }
     }
 
-    public void fail(String failReason) {
+    public void reject(
+            UUID sellerId,
+            ResponsibilityType responsibilityType,
+            String rejectReason,
+            LocalDateTime now
+    ) {
+        validateRejectReason(rejectReason);
+        validateSeller(sellerId);
+        validateInspectable();
+        claim.reject(responsibilityType, rejectReason, now);
+        this.inspectionStatus = InspectionStatus.COMPLETED;
+        this.inspectionResult = InspectionResult.FAIL;
         this.status = ReturnRequestStatus.FAILED;
-        this.failReason = Objects.requireNonNull(failReason);
-        this.updatedAt = LocalDateTime.now();
+        this.failReason = rejectReason;
+        this.updatedAt = now;
+    }
+
+    private void validateSeller(UUID sellerId) {
+        if (!this.sellerId.equals(sellerId)) {
+            throw new CustomException(ErrorCode.ORDER_FORBIDDEN);
+        }
+    }
+
+    private void validateResponsibility(ResponsibilityType responsibilityType) {
+        if (responsibilityType == null) {
+            throw new CustomException(ErrorCode.INVALID_INSPECTION_REQUEST);
+        }
+    }
+
+    private void validateRejectReason(String rejectReason) {
+        if (rejectReason == null || rejectReason.isBlank()) {
+            throw new CustomException(ErrorCode.INVALID_INSPECTION_REQUEST);
+        }
     }
 }

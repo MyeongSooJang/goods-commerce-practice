@@ -8,14 +8,12 @@ import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
-import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,21 +41,8 @@ public class OrderSearchService {
         return orders.map(order -> OrderListItemResult.from(order, s3BaseUrl));
     }
 
-    /** 회원 탈퇴 판단용: 최근 주문 100건 중 완료·취소되지 않은 주문이 있는지 답한다. */
     public boolean hasActiveOrder(UUID memberId) {
-        Page<OrderListItemResult> orders = findByMemberId(
-                memberId,
-                null,
-                null,
-                null,
-                null,
-                PageRequest.of(0, 100)
-        );
-
-        return orders.getContent().stream()
-                .map(OrderListItemResult::status)
-                .anyMatch(status -> status != OrderStatus.COMPLETED
-                        && status != OrderStatus.CANCELED);
+        return orderRepository.existsActiveByBuyerId(memberId);
     }
 
     public OrderDetailResult getOrderDetail(UUID orderId, UUID memberId) {
@@ -80,9 +65,7 @@ public class OrderSearchService {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
 
-        if (amount.compareTo(order.getTotalPrice()) != 0) {
-            throw new CustomException(ErrorCode.INVALID_PAYMENT_AMOUNT);
-        }
+        order.validatePaymentAmount(amount);
 
         return PaymentValidationResult.from(order);
     }

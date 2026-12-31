@@ -6,7 +6,6 @@ import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.CourierCompany;
 import com.goods.order.domain.entity.Delivery;
-import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.repository.CourierRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,18 +29,10 @@ public class DeliveryShipService {
         Delivery delivery = deliveryRepository.findByDeliveryId(deliveryId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DELIVERY_NOT_FOUND));
 
-        if (!delivery.getSellerId().equals(sellerId)) {
-            throw new CustomException(ErrorCode.ORDER_FORBIDDEN);
-        }
-
         CourierCompany courier = courierRepository.findByNameAndActiveTrue(courierName)
                 .orElseThrow(() -> new CustomException(ErrorCode.COURIER_NOT_FOUND));
 
-        delivery.ship(courier.getCode(), invoiceNumber);
-        delivery.getOrderItem().startShip();
-
-        Order order = delivery.getOrderItem().getOrder();
-        order.markShipping();
+        delivery.ship(sellerId, courier, invoiceNumber);
 
         log.info("배송 시작 - deliveryId: {}, courier: {}, invoiceNumber: {}", deliveryId, courier.getName(), invoiceNumber);
 
