@@ -2,6 +2,7 @@ package com.goods.order.infrastructure.kafka.event;
 
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderEventType;
+import com.goods.order.domain.enumtype.PurchaseConfirmationType;
 import com.goods.common.event.contract.EventEnvelope;
 
 import java.time.Instant;
@@ -13,14 +14,18 @@ public record OrderCompletedEvent(
         Instant confirmedAt,
         String confirmationType
 ) {
-    public static EventEnvelope<OrderCompletedEvent> envelopeOf(Order order, UUID sellerMemberId) {
+    public static EventEnvelope<OrderCompletedEvent> envelopeOf(
+            Order order,
+            UUID sellerMemberId,
+            PurchaseConfirmationType confirmationType
+    ) {
         UUID eventId = UUID.randomUUID();
         Instant now = Instant.now();
         OrderCompletedEvent payload = new OrderCompletedEvent(
                 order.getOrderId(),
                 sellerMemberId,
                 now,
-                "MANUAL"
+                confirmationType.name()
         );
         return new EventEnvelope<>(
                 eventId,

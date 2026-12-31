@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 class OrderTest {
 
+    private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 1, 12, 0);
     private static final UUID BUYER_ID = UUID.randomUUID();
     private static final UUID FIRST_SELLER_ID = UUID.randomUUID();
     private static final UUID SECOND_SELLER_ID = UUID.randomUUID();
@@ -212,17 +214,75 @@ class OrderTest {
     }
 
     @Test
-    void 판매자_목록은_중복_없이_돌려준다() {
+    void 주문을_확정하면_상품이_모두_끝난_판매자를_중복_없이_돌려준다() {
         // given
-        Order order = order(
+        Order order = deliver(order(
                 BUYER_ID,
                 product(FIRST_SELLER_ID, 1_000, 1),
                 product(SECOND_SELLER_ID, 1_000, 1),
                 product(FIRST_SELLER_ID, 1_000, 1)
-        );
+        ));
 
         // when & then
-        assertThat(order.findSellerIds()).containsExactly(FIRST_SELLER_ID, SECOND_SELLER_ID);
+        assertThat(order.complete()).containsExactly(FIRST_SELLER_ID, SECOND_SELLER_ID);
+    }
+
+    @Test
+    void 반품_중인_상품이_남은_판매자는_확정이_끝나지_않은_것으로_본다() {
+        // given
+        Order order = deliver(order(
+                BUYER_ID,
+                product(FIRST_SELLER_ID, 1_000, 1),
+                product(FIRST_SELLER_ID, 2_000, 1),
+                product(SECOND_SELLER_ID, 1_000, 1)
+        ));
+        order.getItems().getFirst().requestReturn();
+
+        // when & then
+        assertThat(order.complete()).containsExactly(SECOND_SELLER_ID);
+    }
+
+    @Test
+    void 반품이_반려된_뒤_다시_확정하면_그_판매자만_돌려준다() {
+        // given
+        Order order = deliveredOrder();
+        OrderItem returnItem = order.getItems().getFirst();
+        returnItem.requestReturn();
+        order.complete();
+        returnItem.cancelReturn();
+
+        // when & then
+        assertThat(order.complete()).containsExactly(FIRST_SELLER_ID);
+    }
+
+    @Test
+    void 상품별로_확정하면_그_판매자의_마지막_상품에서_한_번만_돌려준다() {
+        // given
+        Order order = deliver(order(
+                BUYER_ID,
+                product(FIRST_SELLER_ID, 1_000, 1),
+                product(FIRST_SELLER_ID, 2_000, 1),
+                product(SECOND_SELLER_ID, 1_000, 1)
+        ));
+
+        // when
+        List<UUID> first = order.completeItem(order.getItems().get(0).getOrderItemId());
+        List<UUID> second = order.completeItem(order.getItems().get(1).getOrderItemId());
+
+        // then
+        assertThat(first).isEmpty();
+        assertThat(second).containsExactly(FIRST_SELLER_ID);
+    }
+
+    @Test
+    void 모든_상품이_취소된_판매자는_확정된_판매자가_아니다() {
+        // given
+        Order order = confirmedOrder();
+        OrderItem canceledItem = order.getItems().getFirst();
+        cancel(canceledItem);
+
+        // when & then
+        assertThat(order.findSettledSellerIds(List.of(canceledItem))).isEmpty();
     }
 
     @Test
@@ -272,6 +332,11 @@ class OrderTest {
         assertErrorCode(() -> requestClaim(order, UUID.randomUUID()), ErrorCode.ORDER_FORBIDDEN);
     }
 
+    private void cancel(OrderItem orderItem) {
+        orderItem.startCancel(NOW);
+        orderItem.completeCancel(NOW);
+    }
+
     private Claim requestClaim(Order order, UUID memberId) {
         UUID orderItemId = order.getItems().getFirst().getOrderItemId();
         return order.requestClaim(memberId, orderItemId, "단순 변심", null, RequesterType.BUYER);
@@ -285,7 +350,11 @@ class OrderTest {
     }
 
     private Order deliveredOrder() {
-        Order order = confirmedOrder();
+        return deliver(order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1), product(SECOND_SELLER_ID, 5_000, 2)));
+    }
+
+    private Order deliver(Order order) {
+        order.confirm();
         order.prepareDeliveries();
         order.getItems().forEach(OrderItem::startShip);
         order.getItems().forEach(OrderItem::deliver);

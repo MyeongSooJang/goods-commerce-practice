@@ -43,6 +43,10 @@ public interface OrderJpaRepository extends JpaRepository<Order, UUID> {
     @Query("select o from Order o where o.orderId = :orderId")
     Optional<Order> findByOrderIdForUpdate(@Param("orderId") UUID orderId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.orderId = :orderId and o.buyerId = :buyerId")
+    Optional<Order> findByOrderIdAndBuyerIdForUpdate(@Param("orderId") UUID orderId, @Param("buyerId") UUID buyerId);
+
     @Query("""
     select o from Order o
     left join fetch o.items

@@ -238,6 +238,18 @@ public class OrderItem {
                 || this.status == OrderItemStatus.PREPARING;
     }
 
+    public boolean isCompleted() {
+        return this.status == OrderItemStatus.COMPLETED;
+    }
+
+    public boolean isFinished() {
+        return isCompleted() || this.status == OrderItemStatus.CANCELED;
+    }
+
+    public boolean isSoldBy(UUID sellerId) {
+        return this.sellerId.equals(sellerId);
+    }
+
     public boolean isReturnRequested() {
         return this.status == OrderItemStatus.RETURN_REQUESTED;
     }
