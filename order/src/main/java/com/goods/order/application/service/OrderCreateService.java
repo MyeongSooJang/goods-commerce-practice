@@ -1,23 +1,23 @@
 package com.goods.order.application.service;
 
 import com.goods.order.application.dto.OrderCreateCommand;
-import com.goods.order.application.dto.OrderItemCreateCommand;
 import com.goods.order.application.port.OrderEventPort;
-import com.goods.order.application.port.dto.request.ProductStockDeductRequest;
+import com.goods.order.application.port.PaymentPort;
+import com.goods.order.application.port.ProductPort;
+import com.goods.order.application.port.dto.request.PaymentRequest;
+import com.goods.order.application.port.dto.response.PaymentResult;
 import com.goods.order.application.port.dto.response.ProductInfo;
-import com.goods.order.application.processor.PaymentProcessor;
-import com.goods.order.application.processor.ProductProcessor;
 import com.goods.order.common.exception.CustomException;
-import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Slf4j
@@ -26,9 +26,9 @@ import java.util.UUID;
 public class OrderCreateService {
 
     private final OrderRepository orderRepository;
-    private final ProductProcessor productProcessor;
-    private final PaymentProcessor paymentProcessor;
-    private final DeliveryCreateService deliveryCreateService;
+    private final ProductPort productPort;
+    private final PaymentPort paymentPort;
+    private final DeliveryRepository deliveryRepository;
     private final OrderEventPort orderEventPort;
     private final OrderNumberGenerator orderNumberGenerator;
 
@@ -37,7 +37,7 @@ public class OrderCreateService {
         Order order = createOrder(memberId, command);
 
         try {
-            paymentProcessor.process(order);
+            requestPayment(order);
         } catch (CustomException e) {
             log.warn("결제 실패. orderId={}", order.getOrderId());
             orderEventPort.announcePaymentFailed(order);
@@ -45,7 +45,7 @@ public class OrderCreateService {
         }
 
         order.confirm();
-        deliveryCreateService.create(order);
+        deliveryRepository.saveAll(order.prepareDeliveries());
         orderEventPort.announceOrderConfirmed(order);
 
         return order;
@@ -57,94 +57,22 @@ public class OrderCreateService {
     }
 
     private Order createOrder(UUID memberId, OrderCreateCommand command) {
-        validateRequest(command);
-
-        List<ProductStockDeductRequest> productRequests = toProductStockDeductRequests(command);
-        Map<UUID, ProductInfo> productMap = loadProducts(productRequests, command);
-
-        Order order = buildOrder(memberId, command, productRequests, productMap);
-        addOrderItems(order, command.orderItemRequest(), productMap);
-
-        return orderRepository.save(order);
-    }
-
-    private void validateRequest(OrderCreateCommand command) {
-        if (command.orderItemRequest().isEmpty()) {
-            throw new CustomException(ErrorCode.INVALID_INPUT_VALUE);
-        }
-    }
-
-    private List<ProductStockDeductRequest> toProductStockDeductRequests(OrderCreateCommand command) {
-        return command.orderItemRequest().stream()
-                .map(item -> new ProductStockDeductRequest(item.productId(), item.quantity()))
-                .toList();
-    }
-
-    private Map<UUID, ProductInfo> loadProducts(
-            List<ProductStockDeductRequest> productRequests,
-            OrderCreateCommand command
-    ) {
-        productProcessor.validateDuplicate(productRequests);
-
-        Map<UUID, ProductInfo> productMap = productProcessor.deductStock(productRequests);
-        productProcessor.validateStatus(productMap, command);
-
-        return productMap;
-    }
-
-    private Order buildOrder(
-            UUID memberId,
-            OrderCreateCommand command,
-            List<ProductStockDeductRequest> productRequests,
-            Map<UUID, ProductInfo> productMap
-    ) {
-        ProductInfo representativeProduct = getRepresentativeProduct(productRequests, productMap);
-        String orderNumber = orderNumberGenerator.generateUnique();
-
-        return Order.create(
-                orderNumber,
+        List<ProductInfo> products = productPort.deductStock(command.createStockDeductRequests());
+        Order order = Order.create(
+                orderNumberGenerator.generateUnique(),
                 memberId,
                 command.address(),
                 command.addressDetail(),
                 command.zipCode(),
                 command.receiver(),
                 command.receiverPhone(),
-                representativeProduct.name(),
-                representativeProduct.thumbnailKeySnapshot(),
-                productMap.size()
+                command.createOrderProducts(products)
         );
+        return orderRepository.save(order);
     }
 
-    private ProductInfo getRepresentativeProduct(
-            List<ProductStockDeductRequest> productRequests,
-            Map<UUID, ProductInfo> productMap
-    ) {
-        UUID firstProductId = productRequests.get(0).productId();
-        ProductInfo representativeProduct = productMap.get(firstProductId);
-
-        if (representativeProduct == null) {
-            throw new CustomException(ErrorCode.PRODUCT_NOT_FOUND);
-        }
-
-        return representativeProduct;
-    }
-
-    private void addOrderItems(
-            Order order,
-            List<OrderItemCreateCommand> orderItemCommands,
-            Map<UUID, ProductInfo> productMap
-    ) {
-        for (OrderItemCreateCommand item : orderItemCommands) {
-            ProductInfo product = productMap.get(item.productId());
-
-            order.addItem(
-                    product.productId(),
-                    product.sellerId(),
-                    product.name(),
-                    product.price(),
-                    item.quantity(),
-                    product.thumbnailKeySnapshot()
-            );
-        }
+    private void requestPayment(Order order) {
+        PaymentResult paymentResult = paymentPort.requestPayment(PaymentRequest.create(order, Instant.now()));
+        paymentResult.validatePaid(order);
     }
 }

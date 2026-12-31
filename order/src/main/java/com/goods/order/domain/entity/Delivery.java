@@ -1,5 +1,7 @@
 package com.goods.order.domain.entity;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.DeliveryStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -106,8 +108,10 @@ public class Delivery {
         );
     }
 
-    public void ship(String courierCode, String invoiceNumber) {
-        this.courierCode = courierCode;
+    public void ship(UUID sellerId, CourierCompany courier, String invoiceNumber) {
+        validateSeller(sellerId);
+        this.orderItem.startShip();
+        this.courierCode = courier.getCode();
         this.invoiceNumber = invoiceNumber;
         this.status = DeliveryStatus.SHIPPED;
         this.shippedAt = LocalDateTime.now();
@@ -121,6 +125,13 @@ public class Delivery {
         this.status = DeliveryStatus.DELIVERED;
         this.deliveredAt = LocalDateTime.now();
         this.updatedAt = LocalDateTime.now();
+        this.orderItem.deliver();
+    }
+
+    private void validateSeller(UUID sellerId) {
+        if (!this.sellerId.equals(sellerId)) {
+            throw new CustomException(ErrorCode.ORDER_FORBIDDEN);
+        }
     }
 
     public void cancel() {

@@ -1,6 +1,7 @@
 package com.goods.order.application.dto;
 
 import com.goods.order.application.port.dto.response.PaymentRefundResult;
+import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 
@@ -26,6 +27,16 @@ public record ReturnInspectResult(
                 InspectionResult.PASS,
                 refundResult.calculateRefundedAmount(),
                 refundResult.findProcessedDateTime()
+        );
+    }
+
+    public static ReturnInspectResult create(ReturnRequest returnRequest, LocalDateTime processedAt) {
+        return new ReturnInspectResult(
+                returnRequest.getReturnRequestId(),
+                returnRequest.getStatus(),
+                returnRequest.getInspectionResult(),
+                BigDecimal.ZERO,
+                processedAt
         );
     }
 }

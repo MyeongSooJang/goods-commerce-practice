@@ -3,15 +3,20 @@ package com.goods.order.application.service;
 import com.goods.order.application.dto.OrderCreateCommand;
 import com.goods.order.application.dto.OrderItemCreateCommand;
 import com.goods.order.application.port.OrderEventPort;
+import com.goods.order.application.port.PaymentPort;
+import com.goods.order.application.port.ProductPort;
+import com.goods.order.application.port.dto.request.PaymentRequest;
 import com.goods.order.application.port.dto.request.ProductStockDeductRequest;
+import com.goods.order.application.port.dto.response.PaymentResult;
 import com.goods.order.application.port.dto.response.ProductInfo;
-import com.goods.order.application.processor.PaymentProcessor;
-import com.goods.order.application.processor.ProductProcessor;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderStatus;
+import com.goods.order.domain.enumtype.PaymentStatus;
 import com.goods.order.domain.enumtype.ProductOrderStatus;
+import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,13 +24,13 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -40,13 +45,13 @@ class OrderCreateServiceTest {
     private OrderRepository orderRepository;
 
     @Mock
-    private ProductProcessor productProcessor;
+    private ProductPort productPort;
 
     @Mock
-    private PaymentProcessor paymentProcessor;
+    private PaymentPort paymentPort;
 
     @Mock
-    private DeliveryCreateService deliveryCreateService;
+    private DeliveryRepository deliveryRepository;
 
     @Mock
     private OrderEventPort orderEventPort;
@@ -56,6 +61,9 @@ class OrderCreateServiceTest {
 
     @InjectMocks
     private OrderCreateService orderCreateService;
+
+    @Captor
+    private ArgumentCaptor<List<Delivery>> deliveriesCaptor;
 
     private UUID memberId;
     private UUID productId1;
@@ -94,7 +102,7 @@ class OrderCreateServiceTest {
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.INVALID_INPUT_VALUE);
 
-            verifyNoInteractions(productProcessor, paymentProcessor, deliveryCreateService, orderRepository);
+            verifyNoInteractions(productPort, paymentPort, deliveryRepository, orderRepository);
         }
 
         @Test
@@ -112,15 +120,12 @@ class OrderCreateServiceTest {
                     )
             );
 
-            doThrow(new CustomException(ErrorCode.DUPLICATE_PRODUCT_REQUEST))
-                    .when(productProcessor).validateDuplicate(anyList());
-
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.DUPLICATE_PRODUCT_REQUEST);
 
-            verifyNoInteractions(paymentProcessor, deliveryCreateService, orderRepository);
+            verifyNoInteractions(productPort, paymentPort, deliveryRepository, orderRepository);
         }
 
         @Test
@@ -138,15 +143,15 @@ class OrderCreateServiceTest {
                     )
             );
 
-            doThrow(new CustomException(ErrorCode.PRODUCT_NOT_FOUND))
-                    .when(productProcessor).deductStock(anyList());
+            when(productPort.deductStock(anyList()))
+                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1000))));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.PRODUCT_NOT_FOUND);
 
-            verifyNoInteractions(paymentProcessor, deliveryCreateService);
+            verifyNoInteractions(paymentPort, deliveryRepository);
             verify(orderRepository, never()).save(any(Order.class));
         }
 
@@ -164,11 +169,8 @@ class OrderCreateServiceTest {
                     )
             );
 
-            when(productProcessor.deductStock(anyList()))
-                    .thenReturn(Map.of(productId1, productInfo(productId1, sellerId1, ProductOrderStatus.INSUFFICIENT_STOCK, BigDecimal.valueOf(1000))));
-
-            doThrow(new CustomException(ErrorCode.INSUFFICIENT_STOCK))
-                    .when(productProcessor).validateStatus(any(), any());
+            when(productPort.deductStock(anyList()))
+                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.INSUFFICIENT_STOCK, BigDecimal.valueOf(1000))));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
@@ -176,7 +178,7 @@ class OrderCreateServiceTest {
                     .isEqualTo(ErrorCode.INSUFFICIENT_STOCK);
 
             verify(orderRepository, never()).save(any(Order.class));
-            verifyNoInteractions(paymentProcessor, deliveryCreateService);
+            verifyNoInteractions(paymentPort, deliveryRepository);
         }
 
         @Test
@@ -193,11 +195,8 @@ class OrderCreateServiceTest {
                     )
             );
 
-            when(productProcessor.deductStock(anyList()))
-                    .thenReturn(Map.of(productId1, productInfo(productId1, sellerId1, ProductOrderStatus.NOT_FOR_SALE, BigDecimal.valueOf(1000))));
-
-            doThrow(new CustomException(ErrorCode.PRODUCT_NOT_ORDERABLE))
-                    .when(productProcessor).validateStatus(any(), any());
+            when(productPort.deductStock(anyList()))
+                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.NOT_FOR_SALE, BigDecimal.valueOf(1000))));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
@@ -205,7 +204,7 @@ class OrderCreateServiceTest {
                     .isEqualTo(ErrorCode.PRODUCT_NOT_ORDERABLE);
 
             verify(orderRepository, never()).save(any(Order.class));
-            verifyNoInteractions(paymentProcessor, deliveryCreateService);
+            verifyNoInteractions(paymentPort, deliveryRepository);
         }
 
         @Test
@@ -213,14 +212,14 @@ class OrderCreateServiceTest {
         void 결제가_실패하면_PAYMENT_FAILED_예외가_나고_결제_실패가_알려지며_배송은_만들어지지_않는다() {
             OrderCreateCommand command = validCommand();
 
-            when(productProcessor.deductStock(anyList()))
-                    .thenReturn(validProductMap());
+            when(productPort.deductStock(anyList()))
+                    .thenReturn(validProducts());
 
             when(orderRepository.save(any(Order.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
 
-            doThrow(new CustomException(ErrorCode.PAYMENT_FAILED))
-                    .when(paymentProcessor).process(any(Order.class));
+            when(paymentPort.requestPayment(any(PaymentRequest.class)))
+                    .thenAnswer(invocation -> paymentResult(invocation.getArgument(0), PaymentStatus.FAILED));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
@@ -229,7 +228,7 @@ class OrderCreateServiceTest {
 
             verify(orderEventPort).announcePaymentFailed(any(Order.class));
             verify(orderEventPort, never()).announceOrderConfirmed(any(Order.class));
-            verifyNoInteractions(deliveryCreateService);
+            verifyNoInteractions(deliveryRepository);
         }
 
         @Test
@@ -237,11 +236,14 @@ class OrderCreateServiceTest {
         void 결제가_성공하면_확정된_주문을_반환하고_배송을_만들고_주문_확정을_알린다() {
             OrderCreateCommand command = validCommand();
 
-            when(productProcessor.deductStock(anyList()))
-                    .thenReturn(validProductMap());
+            when(productPort.deductStock(anyList()))
+                    .thenReturn(validProducts());
 
             when(orderRepository.save(any(Order.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
+
+            when(paymentPort.requestPayment(any(PaymentRequest.class)))
+                    .thenAnswer(invocation -> paymentResult(invocation.getArgument(0), PaymentStatus.SUCCESS));
 
             Order order = orderCreateService.createByDeposit(memberId, command);
 
@@ -249,8 +251,10 @@ class OrderCreateServiceTest {
             assertThat(order.getBuyerId()).isEqualTo(memberId);
             assertThat(order.getItems()).hasSize(2);
 
-            verify(paymentProcessor).process(order);
-            verify(deliveryCreateService).create(order);
+            verify(deliveryRepository).saveAll(deliveriesCaptor.capture());
+            assertThat(deliveriesCaptor.getValue())
+                    .extracting(Delivery::getOrderItem)
+                    .containsExactlyElementsOf(order.getItems());
             verify(orderEventPort).announceOrderConfirmed(order);
             verify(orderEventPort, never()).announcePaymentFailed(any(Order.class));
         }
@@ -260,17 +264,20 @@ class OrderCreateServiceTest {
         void 재고_차감_요청은_주문_항목의_상품_ID와_수량을_순서대로_담는다() {
             OrderCreateCommand command = validCommand();
 
-            when(productProcessor.deductStock(anyList()))
-                    .thenReturn(validProductMap());
+            when(productPort.deductStock(anyList()))
+                    .thenReturn(validProducts());
 
             when(orderRepository.save(any(Order.class)))
                     .thenAnswer(invocation -> invocation.getArgument(0));
+
+            when(paymentPort.requestPayment(any(PaymentRequest.class)))
+                    .thenAnswer(invocation -> paymentResult(invocation.getArgument(0), PaymentStatus.SUCCESS));
 
             orderCreateService.createByDeposit(memberId, command);
 
             @SuppressWarnings("unchecked")
             ArgumentCaptor<List<ProductStockDeductRequest>> captor = ArgumentCaptor.forClass((Class) List.class);
-            verify(productProcessor).deductStock(captor.capture());
+            verify(productPort).deductStock(captor.capture());
 
             List<ProductStockDeductRequest> actual = captor.getValue();
             assertThat(actual).hasSize(2);
@@ -296,11 +303,15 @@ class OrderCreateServiceTest {
             );
         }
 
-        private Map<UUID, ProductInfo> validProductMap() {
-            return Map.of(
-                    productId1, productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1000)),
-                    productId2, productInfo(productId2, sellerId2, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1500))
+        private List<ProductInfo> validProducts() {
+            return List.of(
+                    productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1000)),
+                    productInfo(productId2, sellerId2, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1500))
             );
+        }
+
+        private PaymentResult paymentResult(PaymentRequest request, PaymentStatus status) {
+            return new PaymentResult(request.orderId(), request.totalPrice(), status, null);
         }
 
         private ProductInfo productInfo(

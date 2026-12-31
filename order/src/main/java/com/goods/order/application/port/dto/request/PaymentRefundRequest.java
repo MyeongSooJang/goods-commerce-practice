@@ -1,6 +1,8 @@
 package com.goods.order.application.port.dto.request;
 
+import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.PaymentRefundType;
+import com.goods.order.domain.model.Claims;
 
 import java.util.List;
 import java.util.UUID;
@@ -13,4 +15,19 @@ public record PaymentRefundRequest(
         String reason,
         List<PaymentRefundLineRequest> items
 ) {
+
+    public static PaymentRefundRequest create(UUID refundRequestId, Claims claims) {
+        Order order = claims.findOrder();
+        List<PaymentRefundLineRequest> refundLines = claims.findOrderItems().stream()
+                .map(PaymentRefundLineRequest::from)
+                .toList();
+        return new PaymentRefundRequest(
+                order.getOrderId(),
+                order.getBuyerId(),
+                refundRequestId,
+                claims.findRefundType(),
+                claims.findReason(),
+                refundLines
+        );
+    }
 }

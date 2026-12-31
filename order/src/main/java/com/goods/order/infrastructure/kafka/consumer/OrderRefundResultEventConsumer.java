@@ -1,7 +1,7 @@
 package com.goods.order.infrastructure.kafka.consumer;
 
 import com.goods.common.event.contract.EventEnvelope;
-import com.goods.order.application.service.OrderRefundResultService;
+import com.goods.order.application.service.OrderRefundService;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.infrastructure.kafka.KafkaConsumerGroups;
@@ -19,7 +19,7 @@ public class OrderRefundResultEventConsumer {
 
     private static final TypeReference<EventEnvelope<OrderRefundResultEvent>> ENVELOPE_TYPE = new TypeReference<>() {};
 
-    private final OrderRefundResultService orderRefundResultService;
+    private final OrderRefundService orderRefundService;
     private final ObjectMapper objectMapper;
 
     @KafkaListener(
@@ -32,6 +32,6 @@ public class OrderRefundResultEventConsumer {
         if (event == null) {
             throw new CustomException(ErrorCode.INVALID_INPUT_VALUE);
         }
-        orderRefundResultService.applyRefundResult(event.orderCancelRequestId(), event.createRefundResult());
+        orderRefundService.applyRefundResult(event.orderCancelRequestId(), event.createRefundResult());
     }
 }

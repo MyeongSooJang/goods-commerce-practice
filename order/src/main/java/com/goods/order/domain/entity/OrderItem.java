@@ -2,7 +2,10 @@ package com.goods.order.domain.entity;
 
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.enumtype.ClaimType;
 import com.goods.order.domain.enumtype.OrderItemStatus;
+import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.enumtype.ResponsibilityType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -121,7 +124,7 @@ public class OrderItem {
         );
     }
 
-    public BigDecimal getTotalPrice(BigDecimal unitPriceSnapshot, int quantity) {
+    public BigDecimal calculateTotalPrice() {
         return unitPriceSnapshot.multiply(BigDecimal.valueOf(quantity));
     }
 
@@ -139,6 +142,7 @@ public class OrderItem {
         }
         this.status = OrderItemStatus.SHIPPING;
         this.updatedAt = LocalDateTime.now();
+        this.order.markShipping();
     }
 
     public void deliver() {
@@ -147,14 +151,44 @@ public class OrderItem {
         }
         this.status = OrderItemStatus.DELIVERED;
         this.updatedAt = LocalDateTime.now();
+        this.order.markDelivered();
     }
 
     public void complete() {
-        if (this.status == OrderItemStatus.RETURN_REQUESTED) {
-            throw new IllegalStateException("반품 진행 중인 상품은 구매 확정할 수 없습니다.");
+        if (this.status != OrderItemStatus.DELIVERED) {
+            throw new CustomException(ErrorCode.ORDER_ITEM_CANNOT_CONFIRM);
         }
         this.status = OrderItemStatus.COMPLETED;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public Claim requestClaim(String reason, String detailReason, RequesterType requesterType) {
+        if (canCancel()) {
+            return createClaim(ClaimType.CANCEL, reason, detailReason, requesterType, requesterType.toResponsibility());
+        }
+        if (canReturn()) {
+            requestReturn();
+            return createClaim(ClaimType.RETURN, reason, detailReason, requesterType, null);
+        }
+        throw new CustomException(ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
+    }
+
+    private Claim createClaim(
+            ClaimType type,
+            String reason,
+            String detailReason,
+            RequesterType requesterType,
+            ResponsibilityType responsibilityType
+    ) {
+        return Claim.create(
+                this,
+                this.sellerId,
+                type,
+                reason,
+                detailReason,
+                requesterType,
+                responsibilityType
+        );
     }
 
     public void requestReturn() {
@@ -202,6 +236,10 @@ public class OrderItem {
     public boolean canCancel() {
         return this.status == OrderItemStatus.PENDING
                 || this.status == OrderItemStatus.PREPARING;
+    }
+
+    public boolean isReturnRequested() {
+        return this.status == OrderItemStatus.RETURN_REQUESTED;
     }
 
     public boolean canReturn() {

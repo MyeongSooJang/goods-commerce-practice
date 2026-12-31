@@ -30,7 +30,7 @@ public record PaymentValidationResult(
             return new OrderLine(
                     item.getOrderItemId(),
                     item.getSellerId(),
-                    item.getTotalPrice(item.getUnitPriceSnapshot(), item.getQuantity()).setScale(0, RoundingMode.HALF_UP)
+                    item.calculateTotalPrice().setScale(0, RoundingMode.HALF_UP)
             );
         }
     }

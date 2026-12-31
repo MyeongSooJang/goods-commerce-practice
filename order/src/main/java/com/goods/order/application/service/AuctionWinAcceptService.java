@@ -2,16 +2,20 @@ package com.goods.order.application.service;
 
 import com.goods.order.application.dto.AuctionWinAcceptCommand;
 import com.goods.order.application.port.OrderEventPort;
-import com.goods.order.application.processor.PaymentProcessor;
+import com.goods.order.application.port.PaymentPort;
+import com.goods.order.application.port.dto.request.PaymentRequest;
+import com.goods.order.application.port.dto.response.PaymentResult;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Slf4j
@@ -21,23 +25,15 @@ public class AuctionWinAcceptService {
 
     private final OrderRepository orderRepository;
     private final OrderEventPort orderEventPort;
-    private final PaymentProcessor paymentProcessor;
-    private final DeliveryCreateService deliveryCreateService;
+    private final PaymentPort paymentPort;
+    private final DeliveryRepository deliveryRepository;
 
     @Transactional
     public Order acceptWinByDeposit(UUID memberId, AuctionWinAcceptCommand command) {
-        Order order = findAndValidate(memberId, command.orderId());
-
-        order.assignShippingInfo(
-                command.address(),
-                command.addressDetail(),
-                command.zipCode(),
-                command.receiver(),
-                command.receiverPhone()
-        );
+        Order order = acceptWin(memberId, command);
 
         try {
-            paymentProcessor.process(order);
+            requestPayment(order);
         } catch (CustomException e) {
             log.warn("경매 결제 실패. orderId={}", order.getOrderId());
             orderEventPort.announcePaymentFailed(order);
@@ -45,15 +41,19 @@ public class AuctionWinAcceptService {
         }
 
         order.confirm();
-        deliveryCreateService.create(order);
+        deliveryRepository.saveAll(order.prepareDeliveries());
         orderEventPort.announceOrderConfirmed(order);
         return order;
     }
 
     @Transactional
     public Order acceptWinByPg(UUID memberId, AuctionWinAcceptCommand command) {
-        Order order = findAndValidate(memberId, command.orderId());
+        return acceptWin(memberId, command);
+    }
 
+    private Order acceptWin(UUID memberId, AuctionWinAcceptCommand command) {
+        Order order = orderRepository.findByOrderIdAndBuyerId(command.orderId(), memberId)
+                .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
         order.assignShippingInfo(
                 command.address(),
                 command.addressDetail(),
@@ -64,14 +64,8 @@ public class AuctionWinAcceptService {
         return order;
     }
 
-    private Order findAndValidate(UUID memberId, UUID orderId) {
-        Order order = orderRepository.findByOrderIdAndBuyerId(orderId, memberId)
-                .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
-
-        if (order.isShippingInfoAssigned()) {
-            throw new CustomException(ErrorCode.ORDER_ALREADY_ACCEPTED);
-        }
-
-        return order;
+    private void requestPayment(Order order) {
+        PaymentResult paymentResult = paymentPort.requestPayment(PaymentRequest.create(order, Instant.now()));
+        paymentResult.validatePaid(order);
     }
 }

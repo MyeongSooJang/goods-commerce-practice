@@ -1,8 +1,12 @@
 package com.goods.order.domain.entity;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
+import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.model.OrderProduct;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -138,11 +142,11 @@ public class Order {
             String zipCode,
             String receiver,
             String receiverPhone,
-            String representativeProductName,
-            String representativeThumbnailKey,
-            Integer itemCount
+            List<OrderProduct> products
     ) {
-        return new Order(
+        products.forEach(OrderProduct::validateOrderable);
+        OrderProduct representativeProduct = products.getFirst();
+        Order order = new Order(
                 UUID.randomUUID(),
                 orderNumber,
                 buyerId,
@@ -156,11 +160,13 @@ public class Order {
                 zipCode,
                 receiver,
                 receiverPhone,
-                representativeProductName,
-                representativeThumbnailKey,
-                itemCount,
+                representativeProduct.name(),
+                representativeProduct.thumbnailKey(),
+                products.size(),
                 null
         );
+        products.forEach(order::addItem);
+        return order;
     }
 
     public static Order createForAuction(
@@ -198,6 +204,7 @@ public class Order {
             String receiver,
             String receiverPhone
     ) {
+        validateShippingInfoNotAssigned();
         this.address = Objects.requireNonNull(address);
         this.addressDetail = Objects.requireNonNull(addressDetail);
         this.zipCode = Objects.requireNonNull(zipCode);
@@ -206,8 +213,21 @@ public class Order {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public boolean isShippingInfoAssigned() {
-        return this.address != null;
+    private void validateShippingInfoNotAssigned() {
+        if (this.address != null) {
+            throw new CustomException(ErrorCode.ORDER_ALREADY_ACCEPTED);
+        }
+    }
+
+    private void addItem(OrderProduct product) {
+        addItem(
+                product.productId(),
+                product.sellerId(),
+                product.name(),
+                product.price(),
+                product.quantity(),
+                product.thumbnailKey()
+        );
     }
 
     public void addItem(
@@ -227,9 +247,7 @@ public class Order {
                 quantity,
                 thumbnailKeySnapshot);
         this.items.add(orderItem);
-        this.totalPrice = this.totalPrice.add(
-                unitPrice.multiply(BigDecimal.valueOf(quantity))
-        );
+        this.totalPrice = this.totalPrice.add(orderItem.calculateTotalPrice());
     }
 
     public void cancelByPaymentFailure() {
@@ -295,6 +313,17 @@ public class Order {
         this.status = allShipping ? OrderStatus.SHIPPING : OrderStatus.PARTIAL_SHIPPING;
     }
 
+    public List<Delivery> prepareDeliveries() {
+        return this.items.stream()
+                .map(this::prepareDelivery)
+                .toList();
+    }
+
+    private Delivery prepareDelivery(OrderItem orderItem) {
+        orderItem.prepare();
+        return Delivery.create(orderItem.getSellerId(), this.buyerId, orderItem);
+    }
+
     public void markShipping() {
         boolean allShipping = this.items.stream()
                 .filter(item -> item.getStatus() != OrderItemStatus.CANCELED)
@@ -320,7 +349,64 @@ public class Order {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void validatePaymentAmount(BigDecimal amount) {
+        if (!hasTotalPrice(amount)) {
+            throw new CustomException(ErrorCode.INVALID_PAYMENT_AMOUNT);
+        }
+    }
+
+    public boolean hasTotalPrice(BigDecimal amount) {
+        return amount.compareTo(this.totalPrice) == 0;
+    }
+
+    public boolean hasItemCount(int count) {
+        return this.items.size() == count;
+    }
+
+    public Claim requestClaim(
+            UUID memberId,
+            UUID orderItemId,
+            String reason,
+            String detailReason,
+            RequesterType requesterType
+    ) {
+        validateBuyer(memberId);
+        return findItem(orderItemId).requestClaim(reason, detailReason, requesterType);
+    }
+
+    private void validateBuyer(UUID memberId) {
+        if (!this.buyerId.equals(memberId)) {
+            throw new CustomException(ErrorCode.ORDER_FORBIDDEN);
+        }
+    }
+
+    private OrderItem findItem(UUID orderItemId) {
+        return this.items.stream()
+                .filter(item -> item.getOrderItemId().equals(orderItemId))
+                .findFirst()
+                .orElseThrow(() -> new CustomException(ErrorCode.ORDER_ITEM_NOT_FOUND));
+    }
+
+    public List<UUID> findSellerIds() {
+        return this.items.stream()
+                .map(OrderItem::getSellerId)
+                .distinct()
+                .toList();
+    }
+
+    public boolean isCompleted() {
+        return this.status == OrderStatus.COMPLETED;
+    }
+
+    public void completeItem(UUID orderItemId) {
+        findItem(orderItemId).complete();
+        completeIfAllItemsCompleted();
+    }
+
     public void complete() {
+        if (this.status != OrderStatus.DELIVERED) {
+            throw new CustomException(ErrorCode.ORDER_CANNOT_CONFIRM);
+        }
         this.items.stream()
                 .filter(item -> item.getStatus() != OrderItemStatus.CANCELED)
                 .filter(item -> item.getStatus() != OrderItemStatus.RETURN_REQUESTED)
@@ -336,7 +422,7 @@ public class Order {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void completeIfAllItemsCompleted() {
+    private void completeIfAllItemsCompleted() {
         boolean allCompleted = this.items.stream()
                 .filter(item -> item.getStatus() != OrderItemStatus.CANCELED)
                 .allMatch(item -> item.getStatus() == OrderItemStatus.COMPLETED);

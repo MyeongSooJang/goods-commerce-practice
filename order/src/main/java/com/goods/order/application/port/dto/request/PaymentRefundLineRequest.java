@@ -12,7 +12,7 @@ public record PaymentRefundLineRequest(
     public static PaymentRefundLineRequest from(OrderItem orderItem) {
         return new PaymentRefundLineRequest(
                 orderItem.getOrderItemId(),
-                orderItem.getTotalPrice(orderItem.getUnitPriceSnapshot(), orderItem.getQuantity())
+                orderItem.calculateTotalPrice()
         );
     }
 }

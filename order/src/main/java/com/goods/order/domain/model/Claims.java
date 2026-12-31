@@ -1,0 +1,86 @@
+package com.goods.order.domain.model;
+
+import com.goods.order.domain.entity.Claim;
+import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.entity.OrderItem;
+import com.goods.order.domain.entity.ReturnRequest;
+import com.goods.order.domain.enumtype.PaymentRefundType;
+import com.goods.order.domain.enumtype.PickupType;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+public record Claims(List<Claim> claims) {
+
+    public boolean isEmpty() {
+        return claims.isEmpty();
+    }
+
+    public boolean hasCancel() {
+        return countCancels() > 0;
+    }
+
+    public boolean hasReturn() {
+        return countReturns() > 0;
+    }
+
+    public int countCancels() {
+        return (int) cancels().count();
+    }
+
+    public int countReturns() {
+        return (int) returns().count();
+    }
+
+    public void startCancelRefund(UUID refundRequestId, LocalDateTime now) {
+        cancels().forEach(claim -> claim.startRefund(refundRequestId, now));
+    }
+
+    public void completeRefund(LocalDateTime now) {
+        claims.forEach(claim -> claim.completeRefund(now));
+    }
+
+    public void failRefund(LocalDateTime now) {
+        claims.forEach(claim -> claim.failRefund(now));
+    }
+
+    public List<ReturnRequest> createReturnRequests(PickupType pickupType, String returnAddress) {
+        return returns()
+                .map(claim -> ReturnRequest.create(claim, pickupType, returnAddress))
+                .toList();
+    }
+
+    public List<OrderItem> findOrderItems() {
+        return claims.stream().map(Claim::getOrderItem).toList();
+    }
+
+    public List<OrderItem> findReturnItems() {
+        return returns().map(Claim::getOrderItem).toList();
+    }
+
+    public Order findOrder() {
+        return claims.getFirst().getOrderItem().getOrder();
+    }
+
+    public UUID findSellerId() {
+        return claims.getFirst().getSellerId();
+    }
+
+    public String findReason() {
+        return claims.getFirst().getReason();
+    }
+
+    public PaymentRefundType findRefundType() {
+        return findOrder().hasItemCount(claims.size()) ? PaymentRefundType.FULL : PaymentRefundType.PARTIAL;
+    }
+
+    private Stream<Claim> cancels() {
+        return claims.stream().filter(Claim::isCancel);
+    }
+
+    private Stream<Claim> returns() {
+        return claims.stream().filter(claim -> !claim.isCancel());
+    }
+}

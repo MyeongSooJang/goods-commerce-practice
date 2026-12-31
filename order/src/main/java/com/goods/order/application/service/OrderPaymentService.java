@@ -5,6 +5,7 @@ import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.PaymentStatus;
+import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +20,7 @@ import java.util.UUID;
 public class OrderPaymentService {
 
     private final OrderRepository orderRepository;
-    private final DeliveryCreateService deliveryCreateService;
+    private final DeliveryRepository deliveryRepository;
     private final OrderEventPort orderEventPort;
 
     /** payment가 알려 온 결제 결과를 주문에 반영한다. status는 payment가 보낸 문자열 그대로다. */
@@ -30,7 +31,7 @@ public class OrderPaymentService {
 
         PaymentStatus status = PaymentStatus.from(paymentStatus);
 
-        if (status == PaymentStatus.FAILED) {
+        if (status.isFailed()) {
             handlePaymentFailed(order);
             return;
         }
@@ -50,7 +51,7 @@ public class OrderPaymentService {
             log.warn("order 상태 변경 불가. orderId={}", order.getOrderId());
             return;
         }
-        deliveryCreateService.create(order);
+        deliveryRepository.saveAll(order.prepareDeliveries());
         orderEventPort.announceOrderConfirmed(order);
     }
 }

@@ -13,4 +13,8 @@ public record ReturnInspectCommand(
 
         String rejectReason
 ) {
+
+    public boolean isPass() {
+        return inspectionResult == InspectionResult.PASS;
+    }
 }
