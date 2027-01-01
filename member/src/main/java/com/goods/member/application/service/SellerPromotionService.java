@@ -32,7 +32,7 @@ public class SellerPromotionService {
     private final MemberEventPort memberEventPort;
 
     @Transactional
-    public void promoteAfterAccountVerified(UUID memberId, String sessionId) {
+    public void applyVerifiedAccount(UUID memberId, String sessionId) {
         AccountVerificationSession session = accountVerificationSessionPort.findSession(sessionId)
                 .orElseThrow(AccountVerificationNotFoundException::new);
         if (!session.belongsTo(memberId)) {
@@ -45,30 +45,25 @@ public class SellerPromotionService {
         SellerDraft draft = sellerDraftPort.findDraft(session.getDraftId())
                 .orElseThrow(() -> new IllegalStateException("판매자 등록 초안이 존재하지 않습니다."));
 
-        if (sellerRepository.existsByMemberId(memberId)) {
-            sellerDraftPort.deleteDraft(draft.getDraftId());
-            sellerDraftPort.deleteCurrentDraft(memberId);
-            return;
-        }
+        String accountNumber = accountEncryptionPort.decrypt(draft.getEncryptedAccountNumber());
+        sellerRepository.findByMemberId(memberId).ifPresentOrElse(
+                seller -> seller.changeAccount(draft.getBankName(), accountNumber),
+                () -> registerSeller(memberId, draft.getBankName(), accountNumber)
+        );
 
+        sellerDraftPort.deleteDraft(draft.getDraftId());
+        sellerDraftPort.deleteCurrentDraft(memberId);
+    }
+
+    private void registerSeller(UUID memberId, String bankName, String accountNumber) {
         Member member = memberRepository.findById(memberId)
                 .orElseThrow(MemberNotFoundException::new);
 
         LocalDateTime now = LocalDateTime.now();
-        String accountNumber = accountEncryptionPort.decrypt(draft.getEncryptedAccountNumber());
-        Seller seller = Seller.create(
-                UUID.randomUUID(),
-                memberId,
-                draft.getBankName(),
-                accountNumber,
-                now
-        );
+        Seller seller = Seller.create(UUID.randomUUID(), memberId, bankName, accountNumber, now);
 
         sellerRepository.save(seller);
         member.changeRole(MemberRole.SELLER, now);
         memberEventPort.publishSellerPromoted(member, seller);
-
-        sellerDraftPort.deleteDraft(draft.getDraftId());
-        sellerDraftPort.deleteCurrentDraft(memberId);
     }
 }
