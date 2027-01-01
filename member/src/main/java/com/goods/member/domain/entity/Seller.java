@@ -45,7 +45,7 @@ public class Seller {
         return new Seller(sellerId, memberId, bankName, account, approvedAt);
     }
 
-    public void updateSettlementAccount(String bankName, String account) {
+    public void changeAccount(String bankName, String account) {
         this.bankName = bankName;
         this.account = account;
     }

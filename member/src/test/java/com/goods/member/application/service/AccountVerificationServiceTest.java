@@ -121,7 +121,7 @@ class AccountVerificationServiceTest {
     }
 
     @Test
-    void confirmAccountVerification_invalidCode_throwsException() {
+    void 인증번호가_틀리면_계좌를_반영하지_않는다() {
         AccountVerificationService service = new AccountVerificationService(
                 memberPersistencePort,
                 sessionStore,
@@ -159,6 +159,7 @@ class AccountVerificationServiceTest {
         );
 
         verify(sessionStore).saveSession(any(AccountVerificationSession.class), any(Duration.class));
+        verify(sellerPromotionService, never()).applyVerifiedAccount(memberId, sessionId);
         verify(sessionStore).releaseLock(sessionId);
         verify(memberEventPort, never()).publishAccountVerificationExpired(any(UUID.class), anyString(), anyString());
         verify(memberEventPort, never()).publishAccountVerificationFailed(any(UUID.class), anyString(), anyString());
@@ -219,7 +220,7 @@ class AccountVerificationServiceTest {
         assertEquals("Bearer", response.auth().tokenType());
         assertEquals(authSessionId, response.auth().sessionId());
         verify(sessionStore).saveSession(any(AccountVerificationSession.class), any(Duration.class));
-        verify(sellerPromotionService).promoteAfterAccountVerified(memberId, sessionId);
+        verify(sellerPromotionService).applyVerifiedAccount(memberId, sessionId);
         verify(refreshTokenStore).createSession(
                 memberId,
                 authSessionId,

@@ -138,7 +138,7 @@ public class AccountVerificationService {
             }
 
             if (session.isVerified()) {
-                sellerPromotionService.promoteAfterAccountVerified(memberId, sessionId);
+                sellerPromotionService.applyVerifiedAccount(memberId, sessionId);
                 return buildConfirmResponse(session, issuePromotedTokens(memberId, authSessionId));
             }
 
@@ -165,7 +165,7 @@ public class AccountVerificationService {
 
             session.markVerified(now);
             accountVerificationSessionPort.saveSession(session, properties.expiration());
-            sellerPromotionService.promoteAfterAccountVerified(memberId, sessionId);
+            sellerPromotionService.applyVerifiedAccount(memberId, sessionId);
             return buildConfirmResponse(session, issuePromotedTokens(memberId, authSessionId));
         } finally {
             accountVerificationSessionPort.releaseLock(sessionId);
