@@ -4,6 +4,7 @@ import com.goods.auction.application.dto.AuctionCreateCommand;
 import com.goods.auction.application.port.ProductPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.model.AuctionProduct;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -30,8 +31,8 @@ public class AuctionCreateService {
                 command.productTitle(),
                 command.thumbnailKey(),
                 sellerId,
-                command.startPrice(),
-                command.bidUnit(),
+                new Money(command.startPrice()),
+                new Money(command.bidUnit()),
                 command.startedAt(),
                 scheduledCloseAt
         );

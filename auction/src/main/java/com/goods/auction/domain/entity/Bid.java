@@ -4,7 +4,10 @@ import com.goods.auction.common.exception.domain.BidNotActiveException;
 import com.goods.auction.common.exception.domain.InvalidBidPriceException;
 import com.goods.auction.common.exception.domain.NotAuctionWinnerException;
 import com.goods.auction.domain.enumtype.BidStatus;
+import com.goods.auction.domain.model.Money;
+import com.goods.auction.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -13,7 +16,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -38,8 +40,9 @@ public class Bid {
     @Column(name = "bidder_id", nullable = false)
     private UUID bidderId;
 
-    @Column(name = "bid_price", nullable = false, precision = 19, scale = 2)
-    private BigDecimal bidPrice;
+    @Convert(converter = MoneyConverter.class)
+    @Column(name = "bid_price", nullable = false)
+    private Money bidPrice;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -58,7 +61,7 @@ public class Bid {
             UUID bidId,
             Auction auction,
             UUID bidderId,
-            BigDecimal bidPrice,
+            Money bidPrice,
             BidStatus status,
             LocalDateTime createdAt,
             LocalDateTime updatedAt
@@ -72,7 +75,7 @@ public class Bid {
         this.updatedAt = Objects.requireNonNull(updatedAt);
     }
 
-    public static Bid place(Auction auction, UUID bidderId, BigDecimal bidPrice) {
+    public static Bid place(Auction auction, UUID bidderId, Money bidPrice) {
         validateBidPrice(bidPrice);
         LocalDateTime now = LocalDateTime.now();
         return new Bid(
@@ -88,7 +91,7 @@ public class Bid {
 
     public static Bid placePending(Auction auction,
                                    UUID bidderId,
-                                   BigDecimal bidPrice,
+                                   Money bidPrice,
                                    LocalDateTime receivedAt)
     {
         validateBidPrice(bidPrice);
@@ -173,7 +176,7 @@ public class Bid {
         return this.status == BidStatus.INHERITED;
     }
 
-    public BigDecimal paymentAmount() {
+    public Money paymentAmount() {
         return isInherited() ? this.bidPrice : BidPolicy.calculateRemainingPayment(this.bidPrice);
     }
 
@@ -184,8 +187,8 @@ public class Bid {
         return dueAt == null || !paidAt.isAfter(dueAt);
     }
 
-    private static void validateBidPrice(BigDecimal bidPrice) {
-        if (bidPrice == null || bidPrice.compareTo(BigDecimal.ZERO) <= 0) {
+    private static void validateBidPrice(Money bidPrice) {
+        if (bidPrice == null || !bidPrice.isPositive()) {
             throw new InvalidBidPriceException();
         }
     }

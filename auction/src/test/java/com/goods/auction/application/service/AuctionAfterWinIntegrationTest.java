@@ -8,11 +8,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.AuctionStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
 import com.goods.common.security.auth.constant.AuthHeaders;
 import jakarta.persistence.EntityManager;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,9 +69,9 @@ class AuctionAfterWinIntegrationTest {
         Auction auction = auctionStartingAt(WON_AT.minusHours(1));
         auction.start();
         auctionId = auctionRepository.save(auction).getAuctionId();
-        saveOutbidBid(auction, UUID.randomUUID(), "80000");
-        saveOutbidBid(auction, secondBidderId, "95000");
-        bidRepository.save(Bid.place(auction, firstBidderId, new BigDecimal("100000")));
+        saveOutbidBid(auction, UUID.randomUUID(), 80_000);
+        saveOutbidBid(auction, secondBidderId, 95_000);
+        bidRepository.save(Bid.place(auction, firstBidderId, new Money(100_000)));
         flushAndClear();
         auctionCloseService.close(auctionId, WON_AT);
         flushAndClear();
@@ -82,14 +82,14 @@ class AuctionAfterWinIntegrationTest {
                               "낙찰 후 처리 테스트 상품",
                               "test/thumbnail.jpg",
                               sellerId,
-                              new BigDecimal("10000"),
-                              new BigDecimal("1000"),
+                              new Money(10_000),
+                              new Money(1_000),
                               startedAt,
                               startedAt.plusHours(1));
     }
 
-    private void saveOutbidBid(Auction auction, UUID bidderId, String price) {
-        Bid bid = Bid.place(auction, bidderId, new BigDecimal(price));
+    private void saveOutbidBid(Auction auction, UUID bidderId, long price) {
+        Bid bid = Bid.place(auction, bidderId, new Money(price));
         bid.outbid();
         bidRepository.save(bid);
     }
@@ -122,7 +122,7 @@ class AuctionAfterWinIntegrationTest {
         JsonNode message = outboxMessage("auction.won");
 
         assertThat(message.path("recipientId").asString()).isEqualTo(firstBidderId.toString());
-        assertThat(message.path("payload").path("orderPrice").decimalValue()).isEqualByComparingTo("90000");
+        assertThat(message.path("payload").path("orderPrice").longValue()).isEqualTo(90_000);
         assertThat(LocalDateTime.parse(message.path("payload").path("paymentDueAt").asString())).isEqualTo(PAYMENT_DUE_AT);
     }
 
@@ -136,7 +136,7 @@ class AuctionAfterWinIntegrationTest {
                 .isEqualTo(firstBidderId.toString());
         JsonNode message = outboxMessage("auction.runner-up-won");
         assertThat(message.path("recipientId").asString()).isEqualTo(secondBidderId.toString());
-        assertThat(message.path("payload").path("orderPrice").decimalValue()).isEqualByComparingTo("95000");
+        assertThat(message.path("payload").path("orderPrice").longValue()).isEqualTo(95_000);
         flushAndClear();
         assertThat(bidRepository.findWinner(auctionId)).get().extracting(Bid::getBidderId).isEqualTo(secondBidderId);
         assertThat(bidRepository.findWonBid(auctionId, firstBidderId)).get().extracting(Bid::isForfeited).isEqualTo(true);

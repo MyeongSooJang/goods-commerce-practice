@@ -9,9 +9,9 @@ import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -56,8 +56,8 @@ class BidConfirmationConcurrencyTest {
                                  "동시 확정 테스트 상품",
                                  "test/thumbnail.jpg",
                                  UUID.randomUUID(),
-                                 new BigDecimal("10000"),
-                                 new BigDecimal("1000"),
+                                 new Money(10_000),
+                                 new Money(1_000),
                                  now,
                                  now.plusHours(1));
         auction.start();
@@ -92,7 +92,7 @@ class BidConfirmationConcurrencyTest {
         assertThat(bidRepository.findActiveByAuctionId(auctionId)).get()
                 .extracting(Bid::getBidId)
                 .isEqualTo(bidIds.getLast());
-        assertThat(auctionRepository.findById(auctionId).getCurrentHighestPrice()).isEqualByComparingTo("20000");
+        assertThat(auctionRepository.findById(auctionId).getCurrentHighestPrice()).isEqualTo(new Money(20_000));
         assertThat(bidRepository.countByStatusForAuction(auctionId))
                 .containsEntry(BidStatus.ACTIVE, 1L)
                 .doesNotContainKey(BidStatus.PENDING);
@@ -101,7 +101,7 @@ class BidConfirmationConcurrencyTest {
     private UUID pendingBid(long price) {
         return bidRepository.save(Bid.placePending(auction,
                                                    UUID.randomUUID(),
-                                                   BigDecimal.valueOf(price),
+                                                   new Money(price),
                                                    LocalDateTime.now()))
                 .getBidId();
     }

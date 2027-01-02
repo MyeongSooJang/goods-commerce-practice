@@ -7,8 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.goods.auction.common.exception.CustomException;
 import com.goods.auction.common.exception.domain.ProductAlreadyInAuctionException;
 import com.goods.auction.domain.entity.Auction;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -90,8 +90,8 @@ class AuctionCreateConcurrencyTest {
                               "동시 등록 테스트 상품",
                               "test/thumbnail.jpg",
                               sellerId,
-                              new BigDecimal("10000"),
-                              new BigDecimal("1000"),
+                              new Money(10_000),
+                              new Money(1_000),
                               startedAt,
                               startedAt.plusHours(1));
     }

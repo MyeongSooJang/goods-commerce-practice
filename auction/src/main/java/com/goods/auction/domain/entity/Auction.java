@@ -11,14 +11,16 @@ import com.goods.auction.common.exception.domain.NotAuctionSellerException;
 import com.goods.auction.common.exception.domain.PendingBidExistsException;
 import com.goods.auction.common.exception.domain.SelfBidNotAllowedException;
 import com.goods.auction.domain.enumtype.AuctionStatus;
+import com.goods.auction.domain.model.Money;
+import com.goods.auction.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -40,7 +42,7 @@ public class Auction {
     private static final long PAYMENT_REMINDER_HOURS = 1L;
     private static final long CANCEL_DEADLINE_HOURS = 1L;
     private static final long PRODUCT_LOCK_HOURS = 1L;
-    private static final BigDecimal MIN_PRICE_UNIT = new BigDecimal("500");
+    private static final Money MIN_PRICE_UNIT = new Money(500);
 
     @Id
     @Column(name = "auction_id", nullable = false, updatable = false)
@@ -58,14 +60,17 @@ public class Auction {
     @Column(name = "seller_id", nullable = false)
     private UUID sellerId;
 
-    @Column(name = "start_price", nullable = false, precision = 19, scale = 2)
-    private BigDecimal startPrice;
+    @Convert(converter = MoneyConverter.class)
+    @Column(name = "start_price", nullable = false)
+    private Money startPrice;
 
-    @Column(name = "bid_unit", nullable = false, precision = 19, scale = 2)
-    private BigDecimal bidUnit;
+    @Convert(converter = MoneyConverter.class)
+    @Column(name = "bid_unit", nullable = false)
+    private Money bidUnit;
 
-    @Column(name = "current_highest_price", precision = 19, scale = 2)
-    private BigDecimal currentHighestPrice;
+    @Convert(converter = MoneyConverter.class)
+    @Column(name = "current_highest_price")
+    private Money currentHighestPrice;
 
     @Column(name = "started_at", nullable = false)
     private LocalDateTime startedAt;
@@ -102,8 +107,8 @@ public class Auction {
             String productTitle,
             String thumbnailKey,
             UUID sellerId,
-            BigDecimal startPrice,
-            BigDecimal bidUnit,
+            Money startPrice,
+            Money bidUnit,
             LocalDateTime startedAt,
             LocalDateTime scheduledCloseAt,
             LocalDateTime endedAt,
@@ -132,8 +137,8 @@ public class Auction {
             String productTitle,
             String thumbnailKey,
             UUID sellerId,
-            BigDecimal startPrice,
-            BigDecimal bidUnit,
+            Money startPrice,
+            Money bidUnit,
             LocalDateTime startedAt,
             LocalDateTime scheduledCloseAt
     ) {
@@ -159,20 +164,20 @@ public class Auction {
         );
     }
 
-    private static void validateBidUnit(BigDecimal bidUnit) {
-        if (bidUnit == null || bidUnit.compareTo(BigDecimal.ZERO) <= 0) {
+    private static void validateBidUnit(Money bidUnit) {
+        if (bidUnit == null || !bidUnit.isPositive()) {
             throw new IllegalArgumentException("최소 입찰 단위는 0보다 커야 합니다");
         }
-        if (bidUnit.remainder(MIN_PRICE_UNIT).signum() != 0) {
+        if (!bidUnit.isMultipleOf(MIN_PRICE_UNIT)) {
             throw new IllegalArgumentException("최소 입찰 단위는 500원 배수여야 합니다");
         }
     }
 
-    private static void validateStartPrice(BigDecimal startPrice) {
-        if (startPrice == null || startPrice.compareTo(BigDecimal.ZERO) <= 0) {
+    private static void validateStartPrice(Money startPrice) {
+        if (startPrice == null || !startPrice.isPositive()) {
             throw new IllegalArgumentException("시작가는 0보다 커야 합니다");
         }
-        if (startPrice.remainder(MIN_PRICE_UNIT).signum() != 0) {
+        if (!startPrice.isMultipleOf(MIN_PRICE_UNIT)) {
             throw new IllegalArgumentException("시작가는 500원 배수여야 합니다");
         }
     }
@@ -200,7 +205,7 @@ public class Auction {
     }
 
     public void validatePendingBid(UUID bidderId,
-                                   BigDecimal bidPrice,
+                                   Money bidPrice,
                                    UUID currentHighestBidderId,
                                    boolean hasPendingBid,
                                    LocalDateTime now)
@@ -217,20 +222,20 @@ public class Auction {
         if (hasPendingBid) {
             throw new PendingBidExistsException();
         }
-        if (bidPrice.remainder(this.bidUnit).signum() != 0) {
+        if (!bidPrice.isMultipleOf(this.bidUnit)) {
             throw new BidPriceUnitNotMetException();
         }
         validateBidPriceIncrement(bidPrice);
     }
 
-    public boolean isHigherThanCurrentBid(BigDecimal bidPrice) {
+    public boolean isHigherThanCurrentBid(Money bidPrice) {
         if (this.currentHighestPrice == null) {
-            return bidPrice.compareTo(this.startPrice) >= 0;
+            return !bidPrice.isLessThan(this.startPrice);
         }
-        return bidPrice.compareTo(this.currentHighestPrice) > 0;
+        return bidPrice.isGreaterThan(this.currentHighestPrice);
     }
 
-    public void updateHighestPrice(BigDecimal bidPrice) {
+    public void updateHighestPrice(Money bidPrice) {
         this.currentHighestPrice = bidPrice;
         this.updatedAt = LocalDateTime.now();
     }
@@ -332,13 +337,13 @@ public class Auction {
         this.updatedAt = LocalDateTime.now();
     }
 
-    private void validateBidPriceIncrement(BigDecimal bidPrice) {
+    private void validateBidPriceIncrement(Money bidPrice) {
         if (this.currentHighestPrice == null) {
-            if (bidPrice.compareTo(this.startPrice) < 0) {
+            if (bidPrice.isLessThan(this.startPrice)) {
                 throw new BidBelowStartPriceException();
             }
         } else {
-            if (bidPrice.compareTo(this.currentHighestPrice.add(this.bidUnit)) < 0) {
+            if (bidPrice.isLessThan(this.currentHighestPrice.plus(this.bidUnit))) {
                 throw new BidIncrementNotMetException();
             }
         }

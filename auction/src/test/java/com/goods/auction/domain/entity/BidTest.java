@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.goods.auction.common.exception.CustomException;
 import com.goods.auction.common.exception.ErrorCode;
 import com.goods.auction.domain.enumtype.BidStatus;
-import java.math.BigDecimal;
+import com.goods.auction.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,8 +27,8 @@ class BidTest {
                                  "테스트 상품",
                                  "test/thumbnail.jpg",
                                  UUID.randomUUID(),
-                                 new BigDecimal("10000"),
-                                 new BigDecimal("1000"),
+                                 new Money(10_000),
+                                 new Money(1_000),
                                  WON_AT.minusHours(1),
                                  WON_AT);
         auction.start();
@@ -36,11 +36,11 @@ class BidTest {
     }
 
     private Bid winningBid() {
-        return Bid.place(auction, UUID.randomUUID(), new BigDecimal("100000"));
+        return Bid.place(auction, UUID.randomUUID(), new Money(100_000));
     }
 
     private Bid outbidBid() {
-        Bid bid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("95000"));
+        Bid bid = Bid.place(auction, UUID.randomUUID(), new Money(95_000));
         bid.outbid();
         return bid;
     }
@@ -53,12 +53,12 @@ class BidTest {
 
     @Test
     void 낙찰자는_보증금을_뺀_90퍼센트를_결제한다() {
-        assertThat(winningBid().paymentAmount()).isEqualByComparingTo("90000");
+        assertThat(winningBid().paymentAmount()).isEqualTo(new Money(90_000));
     }
 
     @Test
     void 승계한_2위는_본인_입찰가_전액을_결제한다() {
-        assertThat(inheritedBid().paymentAmount()).isEqualByComparingTo("95000");
+        assertThat(inheritedBid().paymentAmount()).isEqualTo(new Money(95_000));
     }
 
     @Test

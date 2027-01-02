@@ -14,7 +14,6 @@ import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeForfeitReq
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeRefundRequestedMessage;
 import com.goods.auction.infrastructure.messaging.kafka.message.LatePaymentRefundRequestedMessage;
 import com.goods.common.event.contract.EventEnvelope;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +42,7 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
     private final ObjectMapper objectMapper;
 
     @Override
-    public void requestBidFeeCharge(UUID bidId, UUID auctionId, UUID bidderId, BigDecimal fee) {
+    public void requestBidFeeCharge(UUID bidId, UUID auctionId, UUID bidderId, long fee) {
         EventEnvelope<BidFeeChargeRequestedMessage> envelope = envelope(
                 AuctionEventTypes.AUCTION_BID_FEE_CHARGE_REQUESTED, auctionId, bidderId,
                 new BidFeeChargeRequestedMessage(bidId, auctionId, bidderId, fee));
@@ -99,7 +98,7 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
     }
 
     @Override
-    public void announceClosedSold(Auction auction, BigDecimal finalPrice) {
+    public void announceClosedSold(Auction auction, long finalPrice) {
         send(KafkaTopics.AUCTION_CLOSED, auction.getAuctionId().toString(), "auction-closed-sold",
                 envelope(AuctionEventTypes.AUCTION_CLOSED_SOLD, auction.getAuctionId(), auction.getSellerId(),
                         new AuctionClosedSoldPayload(auction.getProductTitle(), finalPrice)));
@@ -121,10 +120,10 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
                 eventType, auction.getAuctionId(), bid.getBidderId(),
                 new AuctionWonPayload(auction.getProductTitle(),
                                       auction.getThumbnailKey(),
-                                      bid.getBidPrice(),
+                                      bid.getBidPrice().amount(),
                                       auction.getProductId(),
                                       auction.getSellerId(),
-                                      bid.paymentAmount(),
+                                      bid.paymentAmount().amount(),
                                       auction.getPaymentDueAt()));
         saveOutbox(OutboxEvent.create(auction.getAuctionId(), "AUCTION", eventType,
                 topic, auction.getAuctionId().toString(), serializeForOutbox(envelope)));

@@ -15,7 +15,7 @@ import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.enumtype.BidStatus;
-import java.math.BigDecimal;
+import com.goods.auction.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,7 +37,7 @@ class BidConfirmationBatchEquivalenceTest {
     }
 
     /** 두 방식의 결과를 순번 기준으로 비교하기 위한 요약. */
-    private record Outcome(List<BidStatus> statuses, BigDecimal highestPrice, LocalDateTime endedAt,
+    private record Outcome(List<BidStatus> statuses, Money highestPrice, LocalDateTime endedAt,
                            List<Integer> refundedBidIndexes, List<UUID> outbidBidderIds, List<String> placedEvents,
                            List<BidFailedEvent> failedEvents) {
     }
@@ -54,15 +54,15 @@ class BidConfirmationBatchEquivalenceTest {
         /** createdAt은 두 세계가 같은 경매 일정(종료 시각)을 갖도록 함께 넘기는 기준 시각이다. */
         World(LocalDateTime createdAt, Long existingActivePrice, List<BidSpec> specs) {
             auction = Auction.create(UUID.randomUUID(), "상품", "thumb.jpg", UUID.randomUUID(),
-                    BigDecimal.valueOf(50_000), BigDecimal.valueOf(1_000), createdAt.minusHours(1), createdAt.plusDays(1));
+                    new Money(50_000), new Money(1_000), createdAt.minusHours(1), createdAt.plusDays(1));
             auctions.save(auction);
             if (existingActivePrice != null) {
-                Bid active = Bid.place(auction, bidders.get(0), BigDecimal.valueOf(existingActivePrice));
+                Bid active = Bid.place(auction, bidders.get(0), new Money(existingActivePrice));
                 auction.updateHighestPrice(active.getBidPrice());
                 bids.save(active);
             }
             specs.forEach(spec -> orderedBids.add(bids.save(
-                    Bid.placePending(auction, bidders.get(spec.bidderIndex()), BigDecimal.valueOf(spec.price()), createdAt))));
+                    Bid.placePending(auction, bidders.get(spec.bidderIndex()), new Money(spec.price()), createdAt))));
         }
 
         ApplicationEventPublisher eventPublisher() {
@@ -87,7 +87,7 @@ class BidConfirmationBatchEquivalenceTest {
 
         Outcome outcome(List<Integer> refundedBidIndexes, List<UUID> outbidBidderIds) {
             List<String> placed = placedEvents.stream()
-                    .map(event -> event.bidderId() + "/" + event.bidPrice().stripTrailingZeros() + "/" + event.endAt())
+                    .map(event -> event.bidderId() + "/" + event.bidPrice() + "/" + event.endAt())
                     .toList();
             return new Outcome(orderedBids.stream().map(Bid::getStatus).toList(), auction.getCurrentHighestPrice(),
                     auction.getEndedAt(), refundedBidIndexes, outbidBidderIds, placed, failedEvents);

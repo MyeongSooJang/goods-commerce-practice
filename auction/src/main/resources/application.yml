@@ -2,6 +2,11 @@ spring:
   application:
     name: auction-service
 
+  # 금액은 원 단위 정수다. 소수가 들어오면 잘라 쓰지 않고 거부한다.
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
   datasource:
     driver-class-name: org.postgresql.Driver
     url: "${DB_URL}?currentSchema=auction"

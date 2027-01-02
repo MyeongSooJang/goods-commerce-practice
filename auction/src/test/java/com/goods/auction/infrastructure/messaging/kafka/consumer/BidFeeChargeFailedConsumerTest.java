@@ -11,10 +11,10 @@ import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.enumtype.BidStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.BidRepository;
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeChargeFailedMessage;
 import com.goods.common.event.contract.EventEnvelope;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -53,8 +53,8 @@ class BidFeeChargeFailedConsumerTest {
                                  "테스트 상품",
                                  "test/thumbnail.jpg",
                                  UUID.randomUUID(),
-                                 new BigDecimal("10000"),
-                                 new BigDecimal("1000"),
+                                 new Money(10_000),
+                                 new Money(1_000),
                                  now,
                                  now.plusHours(1));
         auction.start();
@@ -65,7 +65,7 @@ class BidFeeChargeFailedConsumerTest {
 
         Bid bid = Bid.placePending(auction,
                                    UUID.randomUUID(),
-                                   new BigDecimal("11000"),
+                                   new Money(11_000),
                                    LocalDateTime.now());
 
         BidFeeChargeFailedMessage message = new BidFeeChargeFailedMessage(UUID.randomUUID(),
@@ -91,7 +91,7 @@ class BidFeeChargeFailedConsumerTest {
     void 입찰이_실패하면_이유를_구분해_알린다(String errorCode, BidFailureReason expectedReason) throws Exception {
         Bid bid = Bid.placePending(auction,
                                    UUID.randomUUID(),
-                                   new BigDecimal("11000"),
+                                   new Money(11_000),
                                    LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
 
@@ -108,10 +108,10 @@ class BidFeeChargeFailedConsumerTest {
 
     @Test
     void 낮은_입찰이_실패해도_확정된_최고가는_그대로다() throws Exception {
-        auction.updateHighestPrice(new BigDecimal("15000"));
+        auction.updateHighestPrice(new Money(15_000));
         Bid bid = Bid.placePending(auction,
                                    UUID.randomUUID(),
-                                   new BigDecimal("12000"),
+                                   new Money(12_000),
                                    LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
 
@@ -122,14 +122,14 @@ class BidFeeChargeFailedConsumerTest {
                                                                      "payment 메시지",
                                                                      Instant.now())));
 
-        assertThat(auction.getCurrentHighestPrice()).isEqualByComparingTo("15000");
+        assertThat(auction.getCurrentHighestPrice()).isEqualTo(new Money(15_000));
     }
 
     @Test
     void PENDING이_아닌_상태면_무시() throws Exception {
         Bid bid = Bid.place(auction,
                             UUID.randomUUID(),
-                            new BigDecimal("11000"));
+                            new Money(11_000));
 
         BidFeeChargeFailedMessage message = new BidFeeChargeFailedMessage(UUID.randomUUID(),
                                                                           bid.getBidId(),

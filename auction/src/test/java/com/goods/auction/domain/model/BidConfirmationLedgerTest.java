@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
@@ -18,11 +17,11 @@ class BidConfirmationLedgerTest {
 
     private Auction auctionClosingAt(LocalDateTime closeAt) {
         return Auction.create(UUID.randomUUID(), "상품", "thumb.jpg", UUID.randomUUID(),
-                BigDecimal.valueOf(50_000), BigDecimal.valueOf(1_000), NOW.minusHours(1), closeAt);
+                new Money(50_000), new Money(1_000), NOW.minusHours(1), closeAt);
     }
 
     private Bid pendingBid(Auction auction, long price) {
-        return Bid.placePending(auction, UUID.randomUUID(), BigDecimal.valueOf(price), NOW);
+        return Bid.placePending(auction, UUID.randomUUID(), new Money(price), NOW);
     }
 
     @Test
@@ -38,7 +37,7 @@ class BidConfirmationLedgerTest {
 
         assertThat(first.getStatus()).isEqualTo(BidStatus.OUTBID);
         assertThat(second.getStatus()).isEqualTo(BidStatus.ACTIVE);
-        assertThat(auction.getCurrentHighestPrice()).isEqualByComparingTo("52000");
+        assertThat(auction.getCurrentHighestPrice()).isEqualTo(new Money(52_000));
         assertThat(ledger.outbidBids()).containsExactly(first);
         assertThat(ledger.confirmations()).extracting(BidConfirmationLedger.Confirmation::bid)
                 .containsExactly(first, second);
@@ -79,7 +78,7 @@ class BidConfirmationLedgerTest {
     @DisplayName("묶음 시작 전 ACTIVE가 있으면 새 최고가 입찰이 그것을 OUTBID로 만든다")
     void apply_existingActiveBid_isOutbid() {
         Auction auction = auctionClosingAt(NOW.plusDays(1));
-        Bid existing = Bid.place(auction, UUID.randomUUID(), BigDecimal.valueOf(55_000));
+        Bid existing = Bid.place(auction, UUID.randomUUID(), new Money(55_000));
         auction.updateHighestPrice(existing.getBidPrice());
         BidConfirmationLedger ledger = BidConfirmationLedger.open(auction, existing);
         Bid higher = pendingBid(auction, 56_000);

@@ -2,7 +2,6 @@ package com.goods.auction.application.port;
 
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
-import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -12,7 +11,7 @@ import java.util.UUID;
 public interface AuctionEventPort {
 
     /** payment에 입찰 보증금 처리를 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void requestBidFeeCharge(UUID bidId, UUID auctionId, UUID bidderId, BigDecimal fee);
+    void requestBidFeeCharge(UUID bidId, UUID auctionId, UUID bidderId, long fee);
 
     /** payment에 취소된 입찰의 보증금 환불을 요청한다. */
     void requestBidFeeRefund(UUID bidId, UUID auctionId, UUID bidderId);
@@ -36,7 +35,7 @@ public interface AuctionEventPort {
     void requestLatePaymentRefund(UUID auctionId, UUID orderId, UUID buyerId);
 
     /** 판매자에게 경매가 낙찰로 끝났음을 알린다. */
-    void announceClosedSold(Auction auction, BigDecimal finalPrice);
+    void announceClosedSold(Auction auction, long finalPrice);
 
     /** 판매자에게 경매가 유찰로 끝났음을 알린다. */
     void announceClosedUnsold(Auction auction);
