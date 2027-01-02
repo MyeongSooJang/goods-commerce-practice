@@ -19,9 +19,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,11 +36,9 @@ public class BidConfirmationBatchService {
     private final ApplicationEventPublisher applicationEventPublisher;
 
     /** bidIds는 결과가 도착한 순서이며, 같은 입찰이 중복으로 들어 있어도 된다. */
-    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 3,
-            backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
     public BidConfirmationResult confirmAll(UUID auctionId, List<UUID> bidIds) {
-        Auction auction = auctionRepository.findById(auctionId);
+        Auction auction = auctionRepository.findByIdWithLock(auctionId);
         Map<UUID, Bid> bidsById = bidRepository.findAllByBidIds(bidIds).stream()
                 .collect(Collectors.toMap(Bid::getBidId, Function.identity()));
         Bid activeBid = bidRepository.findActiveByAuctionId(auctionId).orElse(null);

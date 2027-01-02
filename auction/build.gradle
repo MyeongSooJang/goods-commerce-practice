@@ -49,9 +49,6 @@ dependencies {
 
     // Kafka
     implementation project(':common-messaging')
-    // Retry
-    implementation 'org.springframework.retry:spring-retry'
-    implementation 'org.aspectj:aspectjweaver'
 }
 
 dependencyManagement {

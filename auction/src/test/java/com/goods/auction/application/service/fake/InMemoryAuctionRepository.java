@@ -28,7 +28,7 @@ public class InMemoryAuctionRepository implements AuctionRepository {
 
     @Override
     public Auction findByIdWithLock(UUID auctionId) {
-        throw new UnsupportedOperationException();
+        return findById(auctionId);
     }
 
     @Override

@@ -94,7 +94,7 @@ class BidConfirmationBatchEquivalenceTest {
         }
     }
 
-    /** 기존 경로: 결과 메시지 하나마다 컨슈머가 PENDING인지 보고 activate를 호출한다. */
+    /** 기존 경로: 결과 메시지 하나마다 컨슈머가 activate를 호출한다. */
     private Outcome confirmOneByOne(World world, List<Integer> deliveries) {
         List<UUID> outbidBidderIds = new ArrayList<>();
         List<Integer> refundedBidIndexes = new ArrayList<>();
@@ -106,10 +106,7 @@ class BidConfirmationBatchEquivalenceTest {
                 auctionEventPort);
 
         for (int index : deliveries) {
-            Bid bid = world.orderedBids.get(index);
-            if (bid.isPending()) {
-                service.activate(bid.getBidId());
-            }
+            service.activate(world.auction.getAuctionId(), world.orderedBids.get(index).getBidId());
         }
         return world.outcome(refundedBidIndexes, outbidBidderIds);
     }
