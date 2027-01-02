@@ -50,6 +50,10 @@ public class OrderAuctionCreateService {
                 wonProduct.thumbnailKey(),
                 wonProduct.paymentDueAt()
         );
+        order.recordAuctionDeposit(
+                wonProduct.finalPrice(),
+                wonProduct.orderPrice()
+        );
 
         order.addItem(
                 wonProduct.productId(),

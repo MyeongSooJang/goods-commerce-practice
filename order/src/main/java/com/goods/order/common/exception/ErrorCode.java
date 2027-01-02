@@ -34,6 +34,7 @@ public enum ErrorCode {
     RETURN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_404_3", "반품 요청이 존재하지 않습니다."),
     RETURN_ALREADY_REQUESTED(HttpStatus.CONFLICT, "ORDER_409_2", "이미 반품이 신청된 상품입니다."),
     AUCTION_PAYMENT_OVERDUE(HttpStatus.CONFLICT, "ORDER_409_3", "경매 결제 기한이 지났습니다."),
+    AUCTION_DEPOSIT_FORFEIT_NOT_ACKNOWLEDGED(HttpStatus.CONFLICT, "ORDER_409_4", "발송 전에 취소하면 보증금을 돌려받을 수 없습니다. 안내를 확인한 뒤 다시 시도해 주세요."),
 
     // 배송
     DELIVERY_NOT_FOUND(HttpStatus.NOT_FOUND, "DELIVERY_404_1", "배송이 존재하지 않습니다."),

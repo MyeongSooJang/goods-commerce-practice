@@ -114,7 +114,7 @@ class DeliveryShipCancelFlowTest {
 
     private OrderCancelResult cancel() {
         return orderRefundService.cancelOrder(orderId, buyerId,
-                new OrderCancelCommand(List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), RequesterType.BUYER));
+                new OrderCancelCommand(List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), RequesterType.BUYER, null));
     }
 
     private String itemStatus() {

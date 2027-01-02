@@ -725,6 +725,29 @@ class OrderTest {
         assertThat(canceledOrder().isLostWinPaidInTime(instant(NOW))).isFalse();
     }
 
+    @ParameterizedTest(name = "낙찰가 {0}, 결제 금액 {1} → 보증금 {2}")
+    @CsvSource({"110000.00, 99000.00, 11000", "99000, 99000.00, 0"})
+    void 낙찰가에서_결제_금액을_뺀_값을_보증금으로_남긴다(BigDecimal finalPrice, BigDecimal orderPrice, long expected) {
+        // given
+        Order order = auctionOrderWithItem(NOW);
+
+        // when
+        order.recordAuctionDeposit(finalPrice, orderPrice);
+
+        // then
+        assertThat(order.getAuctionDepositAmount()).isEqualTo(expected);
+    }
+
+    @Test
+    void 원_미만이_남는_보증금은_버리지_않고_거절한다() {
+        // given
+        Order order = auctionOrderWithItem(NOW);
+
+        // when & then
+        assertThatThrownBy(() -> order.recordAuctionDeposit(new BigDecimal("110000.50"), new BigDecimal("99000")))
+                .isInstanceOf(ArithmeticException.class);
+    }
+
     private Order paidAuctionOrder() {
         Order order = auctionOrderWithItem(NOW);
         order.confirm();

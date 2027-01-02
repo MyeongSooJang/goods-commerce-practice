@@ -169,7 +169,7 @@ class UnacceptedPaymentRefundFlowTest {
         givenRefundStatus(order, "SUCCEEDED");
         UUID orderItemId = order.getItems().getFirst().getOrderItemId();
         orderRefundService.cancelOrder(order.getOrderId(), buyerId, new OrderCancelCommand(
-                List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), RequesterType.BUYER));
+                List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), RequesterType.BUYER, true));
 
         // when
         receiveSuccess(order, DUE_INSTANT);

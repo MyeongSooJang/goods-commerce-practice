@@ -11,6 +11,7 @@ import com.goods.order.domain.enumtype.PaymentRefundType;
 import com.goods.order.domain.enumtype.PickupType;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -43,6 +44,23 @@ public record Claims(List<Claim> claims) {
 
     public int countReturns() {
         return (int) returns().count();
+    }
+
+    public void validateAuctionDepositForfeit(Boolean forfeitAcknowledged) {
+        if (hasCancel()
+                && findOrder().hasForfeitableAuctionDeposit()
+                && !Boolean.TRUE.equals(forfeitAcknowledged)) {
+            throw new CustomException(ErrorCode.AUCTION_DEPOSIT_FORFEIT_NOT_ACKNOWLEDGED);
+        }
+    }
+
+    public String findReturnRejectReason(OrderItem orderItem) {
+        return returns()
+                .filter(claim -> claim.isFor(orderItem))
+                .max(Comparator.comparing(Claim::getRequestedAt))
+                .filter(Claim::isRejected)
+                .map(Claim::getRejectReason)
+                .orElse(null);
     }
 
     public void startCancelRefund(UUID refundRequestId, LocalDateTime now) {

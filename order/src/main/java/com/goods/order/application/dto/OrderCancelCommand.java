@@ -14,6 +14,8 @@ public record OrderCancelCommand(
         List<ClaimItemCommand> items,
 
         @NotNull
-        RequesterType requesterType
+        RequesterType requesterType,
+
+        Boolean auctionDepositForfeitAcknowledged
 ) {
 }

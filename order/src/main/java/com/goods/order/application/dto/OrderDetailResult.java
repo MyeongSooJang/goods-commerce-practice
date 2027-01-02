@@ -3,6 +3,7 @@ package com.goods.order.application.dto;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
+import com.goods.order.domain.enumtype.OrderType;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -21,11 +22,13 @@ public record OrderDetailResult(
         String receiverPhone,
         Integer itemCount,
         OrderStatus status,
+        OrderType orderType,
+        Long auctionDepositAmount,
         boolean hasOngoingReturn,
         List<OrderItemDetailResult> items
 ) {
 
-    public static OrderDetailResult from(
+    public static OrderDetailResult create(
             Order order,
             List<OrderItemDetailResult> items
     ) {
@@ -43,6 +46,8 @@ public record OrderDetailResult(
                 order.getReceiverPhone(),
                 order.getItemCount(),
                 order.getStatus(),
+                order.getOrderType(),
+                order.getAuctionDepositAmount(),
                 hasOngoingReturn,
                 items
         );

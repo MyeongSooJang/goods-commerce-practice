@@ -115,6 +115,7 @@ public class OrderRefundService {
                 ))
                 .toList();
         Claims claims = new Claims(requestedClaims);
+        claims.validateAuctionDepositForfeit(command.auctionDepositForfeitAcknowledged());
         claims.findReturnItems().forEach(this::validateReturnNotDuplicated);
         claims.startCancelRefund(refundRequestId, LocalDateTime.now());
 

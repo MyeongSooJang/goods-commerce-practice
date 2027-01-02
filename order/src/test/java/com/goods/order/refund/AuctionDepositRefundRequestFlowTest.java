@@ -146,7 +146,7 @@ class AuctionDepositRefundRequestFlowTest {
     private void cancel(Order order, RequesterType requesterType) {
         UUID orderItemId = order.getItems().getFirst().getOrderItemId();
         orderRefundService.cancelOrder(order.getOrderId(), buyerId,
-                new OrderCancelCommand(List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), requesterType));
+                new OrderCancelCommand(List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), requesterType, true));
     }
 
     private UUID receivedReturnRequestId(Order order) {

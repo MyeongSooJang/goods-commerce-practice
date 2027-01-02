@@ -204,7 +204,8 @@ class PurchaseConfirmFlowTest {
                 buyerId,
                 new OrderCancelCommand(
                         List.of(new ClaimItemCommand(orderItem.getOrderItemId(), "단순 변심", null)),
-                        RequesterType.BUYER
+                        RequesterType.BUYER,
+                        null
                 )
         );
         ReturnRequest returnRequest = entityManager

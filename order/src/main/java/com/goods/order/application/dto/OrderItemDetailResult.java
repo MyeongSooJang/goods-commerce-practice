@@ -14,9 +14,14 @@ public record OrderItemDetailResult(
         Integer quantity,
         OrderItemStatus status,
         String thumbnailKey,
-        UUID deliveryId
+        UUID deliveryId,
+        String returnRejectReason
 ) {
-    public static OrderItemDetailResult from(OrderItem item, UUID deliveryId, String s3BaseUrl) {
+    public static OrderItemDetailResult create(OrderItem item,
+                                               UUID deliveryId,
+                                               String returnRejectReason,
+                                               String s3BaseUrl)
+    {
         String thumbnailKey = item.getThumbnailKeySnapshot();
         String thumbnailUrl = (thumbnailKey != null && !thumbnailKey.isBlank())
                 ? s3BaseUrl + "/" + thumbnailKey
@@ -29,7 +34,8 @@ public record OrderItemDetailResult(
                 item.getQuantity(),
                 item.getStatus(),
                 thumbnailUrl,
-                deliveryId
+                deliveryId,
+                returnRejectReason
         );
     }
 }

@@ -235,6 +235,14 @@ public class Claim {
         return this.type == ClaimType.PAYMENT_REFUND;
     }
 
+    public boolean isRejected() {
+        return this.status == ClaimStatus.REJECTED;
+    }
+
+    public boolean isFor(OrderItem orderItem) {
+        return this.orderItem.getOrderItemId().equals(orderItem.getOrderItemId());
+    }
+
     public AuctionDepositHandling findAuctionDepositHandling() {
         if (isCancel()) {
             return AuctionDepositHandling.FORFEIT;

@@ -99,6 +99,9 @@ public class Order {
     @Column(name = "payment_due_at")
     private LocalDateTime paymentDueAt;
 
+    @Column(name = "auction_deposit_amount")
+    private Long auctionDepositAmount;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private final List<OrderItem> items = new ArrayList<>();
 
@@ -206,6 +209,18 @@ public class Order {
                 Objects.requireNonNull(auctionId),
                 paymentDueAt
         );
+    }
+
+    public void recordAuctionDeposit(BigDecimal finalPrice,
+                                     BigDecimal orderPrice)
+    {
+        this.auctionDepositAmount = finalPrice == null
+                ? null
+                : finalPrice.subtract(orderPrice).longValueExact();
+    }
+
+    public boolean hasForfeitableAuctionDeposit() {
+        return isAuction() && !Long.valueOf(0L).equals(this.auctionDepositAmount);
     }
 
     public void acceptWin(String address,

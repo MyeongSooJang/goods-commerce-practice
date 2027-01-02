@@ -6,6 +6,7 @@ import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderType;
+import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -39,6 +40,9 @@ class OrderSearchServiceTest {
 
     @Mock
     private DeliveryRepository deliveryRepository;
+
+    @Mock
+    private ClaimRepository claimRepository;
 
     @InjectMocks
     private OrderSearchService orderSearchService;
@@ -128,7 +132,7 @@ class OrderSearchServiceTest {
             when(order.getOrderId()).thenReturn(orderId);
             when(order.getItems()).thenReturn(List.of());
 
-            OrderDetailResult result = orderSearchService.getOrderDetail(orderId, memberId);
+            OrderDetailResult result = orderSearchService.findOrderDetail(orderId, memberId);
 
             assertThat(result.orderId()).isEqualTo(orderId);
             assertThat(result.items()).isEmpty();
@@ -143,7 +147,7 @@ class OrderSearchServiceTest {
             when(orderRepository.findByOrderIdAndBuyerId(orderId, memberId))
                     .thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> orderSearchService.getOrderDetail(orderId, memberId))
+            assertThatThrownBy(() -> orderSearchService.findOrderDetail(orderId, memberId))
                     .isInstanceOf(CustomException.class)
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.ORDER_NOT_FOUND);

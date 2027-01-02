@@ -59,11 +59,11 @@ public class AuctionEventConsumer {
         return new AuctionOrderCreateCommand(
                 envelope.aggregateId(),
                 envelope.recipientId(),
-                toWonProduct(envelope.payload())
+                createWonProduct(envelope.payload())
         );
     }
 
-    private AuctionOrderCreateCommand.WonProduct toWonProduct(AuctionWonEvent event) {
+    private AuctionOrderCreateCommand.WonProduct createWonProduct(AuctionWonEvent event) {
         if (event == null) {
             return null;
         }
@@ -72,6 +72,7 @@ public class AuctionEventConsumer {
                 event.sellerId(),
                 event.auctionTitle(),
                 event.thumbnailKey(),
+                event.finalPrice(),
                 event.orderPrice(),
                 event.paymentDueAt()
         );
