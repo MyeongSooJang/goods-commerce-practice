@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -597,6 +599,101 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
                 .isInstanceOf(PaymentGatewayException.class);
         assertThat(refundStatusOf(orderId)).isEqualTo("PROCESSING");
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
+    }
+
+    @Test
+    void 승인_성공_메시지_저장이_실패하면_카드_거래는_대기로_남고_판매자_몫이_보관되지_않는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        tossApproves(orderId, 50_000);
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId, FIXED_AT);
+
+        // when
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cardConfirmBody(orderId, 50_000)));
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+        assertThat(escrowsOf(orderId)).isEmpty();
+    }
+
+    @Test
+    void 승인_성공_메시지는_결제를_반영하는_트랜잭션_안에서_저장한다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        tossApproves(orderId, 50_000);
+        AtomicBoolean transactionActive = new AtomicBoolean(false);
+        willAnswer(invocation -> {
+            transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return null;
+        }).given(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId, FIXED_AT);
+
+        // when
+        confirmCard(orderId, buyerId, 50_000);
+
+        // then
+        assertThat(transactionActive).isTrue();
+    }
+
+    @Test
+    void 토스_거절_메시지_저장이_실패하면_카드_거래는_대기로_남는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        given(tossPaymentGateway.confirm(anyString(), anyString(), anyLong()))
+                .willThrow(new PaymentGatewayRejectedException(
+                        "승인 거절", 400, "{\"code\":\"REJECT_CARD_COMPANY\"}", new RuntimeException()));
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishConfirmFailed(eq(orderId), anyString());
+
+        // when
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cardConfirmBody(orderId, 50_000)));
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
+    @Test
+    void 승인_취소_메시지_저장이_실패하면_대기_결제는_대기로_남는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(canceledTossPayment(orderId, 50_000));
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishApprovalCanceled(eq(orderId), eq(FIXED_AT), anyString());
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
+    @Test
+    void 미승인_실패_메시지_저장이_실패하면_대기_결제는_대기로_남는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(tossPayment("EXPIRED", List.of()));
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishConfirmFailed(eq(orderId), anyString());
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
     }
 
     private List<String> cardTransactionStatusesOf(UUID orderId) {

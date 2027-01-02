@@ -24,15 +24,24 @@ class OrderPaymentValidationGatewayImplTest {
     private final OrderPaymentValidationGatewayImpl gateway =
             new OrderPaymentValidationGatewayImpl(orderClient, JsonMapper.builder().build());
 
-    @ParameterizedTest
-    @ValueSource(strings = {"ORDER_409_1", "ORDER_409_3"})
-    void 주문이_취소됐거나_기한이_지났으면_결제할_수_없는_주문_예외를_던진다(String code) {
+    @Test
+    void 주문이_결제_대기_상태가_아니면_결제할_수_없는_주문_예외를_던진다() {
         // given
-        orderFailsWith(409, errorBody(code));
+        orderFailsWith(409, errorBody("ORDER_409_1"));
 
         // when, then
         assertThatThrownBy(() -> gateway.validate(UUID.randomUUID(), UUID.randomUUID(), 50_000))
                 .isInstanceOf(OrderNotPayableException.class);
+    }
+
+    @Test
+    void 기한만_지난_주문은_결제할_수_없는_주문으로_단정하지_않는다() {
+        // given
+        orderFailsWith(409, errorBody("ORDER_409_3"));
+
+        // when, then
+        assertThatThrownBy(() -> gateway.validate(UUID.randomUUID(), UUID.randomUUID(), 50_000))
+                .isExactlyInstanceOf(InvalidCardPaymentRequestException.class);
     }
 
     @Test

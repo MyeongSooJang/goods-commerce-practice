@@ -69,9 +69,7 @@ public class CardPaymentConfirmService {
         UUID groupId = transactionTemplate.execute(status -> savePendingPayment(command, validationData));
         TossPaymentConfirmation confirmation = confirmWithToss(command, groupId);
 
-        CardPaymentConfirmResult result = completePayment(command, groupId, validationData, confirmation);
-        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId(), confirmation.approvedAt());
-        return result;
+        return completePayment(command, groupId, validationData, confirmation);
     }
 
     public void recoverPendingPayment(UUID groupId) {
@@ -105,8 +103,9 @@ public class CardPaymentConfirmService {
 
         if (tossPayment.isNeverApproved()) {
             log.warn("토스에서 승인되지 않은 결제라 실패 처리합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
-            failPayment(groupId);
-            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), "토스에서 승인되지 않은 결제입니다.");
+            failPayment(groupId, () -> cardConfirmResultEventPublisher.publishConfirmFailed(
+                    command.orderId(),
+                    "토스에서 승인되지 않은 결제입니다."));
             return;
         }
 
@@ -121,7 +120,6 @@ public class CardPaymentConfirmService {
             return;
         }
         completePayment(command, groupId, validationData, confirmation);
-        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId(), confirmation.approvedAt());
     }
 
     private void cancelApprovedPayment(CardPaymentConfirmCommand command,
@@ -145,8 +143,10 @@ public class CardPaymentConfirmService {
                                        UUID groupId,
                                        LocalDateTime approvedAt)
     {
-        failPayment(groupId);
-        cardConfirmResultEventPublisher.publishApprovalCanceled(command.orderId(), approvedAt, ORDER_NOT_PAYABLE_REASON);
+        failPayment(groupId, () -> cardConfirmResultEventPublisher.publishApprovalCanceled(
+                command.orderId(),
+                approvedAt,
+                ORDER_NOT_PAYABLE_REASON));
     }
 
     private OrderPaymentValidationData validateOrderPaymentOrPublishFailure(CardPaymentConfirmCommand command) {
@@ -196,8 +196,9 @@ public class CardPaymentConfirmService {
                     command.amount());
         } catch (PaymentGatewayRejectedException exception) {
             saveRejectionRecord(command, exception);
-            failPayment(groupId);
-            cardConfirmResultEventPublisher.publishConfirmFailed(command.orderId(), resolveFailureReason(exception));
+            failPayment(groupId, () -> cardConfirmResultEventPublisher.publishConfirmFailed(
+                    command.orderId(),
+                    resolveFailureReason(exception)));
             throw exception;
         } catch (PaymentGatewayException exception) {
             saveRejectionRecord(command, exception);
@@ -237,6 +238,13 @@ public class CardPaymentConfirmService {
         });
     }
 
+    private void failPayment(UUID groupId, Runnable publishResult) {
+        transactionTemplate.executeWithoutResult(status -> {
+            failPayment(groupId);
+            publishResult.run();
+        });
+    }
+
     private CardPaymentConfirmResult completePayment(
             CardPaymentConfirmCommand command,
             UUID groupId,
@@ -267,6 +275,7 @@ public class CardPaymentConfirmService {
                 confirmation.approvedAt());
         escrowRepository.saveAll(heldEscrows.findEscrows());
         saveOrderPaymentRecords(command, group, confirmation.approvedAt());
+        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId(), confirmation.approvedAt());
 
         return new CardPaymentConfirmResult(
                 groupId,
