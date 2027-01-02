@@ -5,6 +5,7 @@ import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.PaymentRefundType;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
@@ -19,7 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -112,7 +112,7 @@ class LostWinOrderCancelFlowTest {
                                              "낙찰 상품",
                                              null,
                                              PAYMENT_DUE_AT);
-        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new BigDecimal("90000"), 1, null);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new Money(90_000), 1, null);
         order.confirm();
         List<Delivery> deliveries = order.prepareDeliveries();
         transactionTemplate.executeWithoutResult(status -> {
@@ -124,7 +124,7 @@ class LostWinOrderCancelFlowTest {
 
     private void givenRefundSucceeded(Order order) {
         given(paymentClient.requestRefund(any())).willReturn(ApiResponse.success(new PaymentRefundResultResponse(
-                order.getOrderId(), order.getTotalPrice(), "SUCCEEDED", PAYMENT_DUE_AT)));
+                order.getOrderId(), order.getTotalPrice().amount(), "SUCCEEDED", PAYMENT_DUE_AT)));
     }
 
     private ExternalPaymentRefundRequest fullRefundOf(Order order) {

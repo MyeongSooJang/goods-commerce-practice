@@ -237,7 +237,7 @@ class FailedPaymentRefundRetryFlowTest {
 
     private void givenRefundStatus(Order order, String refundStatus) {
         given(paymentClient.requestRefund(any())).willReturn(ApiResponse.success(new PaymentRefundResultResponse(
-                order.getOrderId(), order.getTotalPrice(), refundStatus, CANCELED_AT)));
+                order.getOrderId(), order.getTotalPrice().amount(), refundStatus, CANCELED_AT)));
     }
 
     private String refundResultMessage(Order order,

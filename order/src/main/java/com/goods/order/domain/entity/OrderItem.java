@@ -6,7 +6,10 @@ import com.goods.order.domain.enumtype.ClaimType;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
+import com.goods.order.domain.model.Money;
+import com.goods.order.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -19,7 +22,6 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -47,8 +49,9 @@ public class OrderItem {
     @Column(name = "product_name_snapshot", nullable = false, length = 255)
     private String productNameSnapshot;
 
-    @Column(name = "unit_price_snapshot", nullable = false, precision = 19, scale = 2)
-    private BigDecimal unitPriceSnapshot;
+    @Convert(converter = MoneyConverter.class)
+    @Column(name = "unit_price_snapshot", nullable = false)
+    private Money unitPriceSnapshot;
 
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
@@ -72,7 +75,7 @@ public class OrderItem {
             Order order,
             UUID sellerId,
             String productNameSnapshot,
-            BigDecimal unitPriceSnapshot,
+            Money unitPriceSnapshot,
             Integer quantity,
             OrderItemStatus status,
             String thumbnailKeySnapshot,
@@ -97,16 +100,12 @@ public class OrderItem {
             Order order,
             UUID sellerId,
             String productNameSnapshot,
-            BigDecimal unitPriceSnapshot,
+            Money unitPriceSnapshot,
             Integer quantity,
             String thumbnailKeySnapshot
     ) {
         if (quantity == null || quantity <= 0) {
             throw new IllegalArgumentException("수량은 0개보다 많아야 합니다.");
-        }
-
-        if (unitPriceSnapshot == null || unitPriceSnapshot.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("가격이 0원보다 높아야 합니다.");
         }
 
         return new OrderItem(
@@ -124,8 +123,8 @@ public class OrderItem {
         );
     }
 
-    public BigDecimal calculateTotalPrice() {
-        return unitPriceSnapshot.multiply(BigDecimal.valueOf(quantity));
+    public Money calculateTotalPrice() {
+        return unitPriceSnapshot.times(quantity);
     }
 
     public void prepare() {

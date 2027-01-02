@@ -1,10 +1,14 @@
 package com.goods.order.presentation.dto.request;
 
-import java.math.BigDecimal;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+
 import java.util.UUID;
 
 public record PaymentValidationRequest(
         UUID buyerId,
-        BigDecimal amount
+        @NotNull
+        @PositiveOrZero
+        Long amount
 ) {
 }

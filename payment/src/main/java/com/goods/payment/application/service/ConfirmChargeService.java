@@ -95,7 +95,7 @@ public class ConfirmChargeService {
     private ChargeConfirmResult approveCharge(ChargeConfirmCommand command, TossPaymentConfirmation confirmation) {
         Charge charge = chargeRepository.findByIdForUpdate(command.chargeId())
                 .orElseThrow(ChargeNotFoundException::new);
-        confirmation.validateChargeConfirmation(command.paymentKey(), command.pgOrderId(), command.amount());
+        confirmation.validateChargeConfirmation(command.paymentKey(), command.pgOrderId(), new Money(command.amount()));
         Wallet wallet = walletRepository.findByMemberIdForUpdate(charge.getMemberId())
                 .orElseThrow(WalletNotFoundException::new);
 

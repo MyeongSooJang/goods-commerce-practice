@@ -102,10 +102,10 @@ public class OrderPayment extends AssignedIdEntity {
     }
 
     public void updateRefundStatus(List<PaymentRefund> succeededRefunds, LocalDateTime updatedAt) {
-        long totalRefundedAmount = succeededRefunds.stream()
-                .mapToLong(refund -> refund.getTotalRefundAmount().amount())
-                .sum();
-        markRefundStatusByTotalRefundedAmount(new Money(totalRefundedAmount), updatedAt);
+        Money totalRefundedAmount = succeededRefunds.stream()
+                .map(PaymentRefund::getTotalRefundAmount)
+                .reduce(Money.ZERO, Money::plus);
+        markRefundStatusByTotalRefundedAmount(totalRefundedAmount, updatedAt);
     }
 
     public void markRefundStatusByTotalRefundedAmount(Money totalRefundedAmount, LocalDateTime updatedAt) {

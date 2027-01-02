@@ -6,7 +6,6 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.PaymentStatus;
 import org.junit.jupiter.api.Test;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 import static com.goods.order.OrderFixture.order;
@@ -20,7 +19,7 @@ class PaymentResultTest {
 
     @Test
     void 주문_금액만큼_결제에_성공했으면_통과한다() {
-        PaymentResult result = new PaymentResult(order.getOrderId(), new BigDecimal("1000"), PaymentStatus.SUCCESS, null);
+        PaymentResult result = new PaymentResult(order.getOrderId(), 1_000L, PaymentStatus.SUCCESS, null);
 
         assertThatCode(() -> result.validatePaid(order)).doesNotThrowAnyException();
     }
@@ -32,12 +31,12 @@ class PaymentResultTest {
 
     @Test
     void 결제된_금액이_주문_금액과_다르면_거절한다() {
-        assertPaymentFailed(new PaymentResult(order.getOrderId(), new BigDecimal("999"), PaymentStatus.SUCCESS, null));
+        assertPaymentFailed(new PaymentResult(order.getOrderId(), 999L, PaymentStatus.SUCCESS, null));
     }
 
     @Test
     void 다른_주문의_결제_결과면_거절한다() {
-        assertPaymentFailed(new PaymentResult(UUID.randomUUID(), new BigDecimal("1000"), PaymentStatus.SUCCESS, null));
+        assertPaymentFailed(new PaymentResult(UUID.randomUUID(), 1_000L, PaymentStatus.SUCCESS, null));
     }
 
     private void assertPaymentFailed(PaymentResult result) {

@@ -4,7 +4,6 @@ import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.OrderCreatedMessage;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.common.event.contract.EventEnvelope;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -52,7 +51,7 @@ public class OrderCreatedNotificationEventHandler implements NotificationEventHa
                 typedEvent.traceId(),
                 payload.orderId(),
                 payload.buyerId(),
-                toLongAmount(payload.totalPrice()),
+                payload.totalPrice(),
                 payload.orderLines().stream()
                         .map(OrderCreatedMessage.OrderLine::sellerId)
                         .filter(Objects::nonNull)
@@ -107,13 +106,5 @@ public class OrderCreatedNotificationEventHandler implements NotificationEventHa
 
     private LocalDateTime toKoreaLocalDateTime(Instant instant) {
         return LocalDateTime.ofInstant(instant, KOREA_ZONE_ID);
-    }
-
-    private long toLongAmount(BigDecimal amount) {
-        try {
-            return amount.longValueExact();
-        } catch (ArithmeticException e) {
-            throw new InvalidEventPayloadException("payload.totalPrice는 정수 금액이어야 합니다.", e);
-        }
     }
 }

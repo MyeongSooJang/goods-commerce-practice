@@ -6,9 +6,9 @@ import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,9 +68,9 @@ class ProductJpaRepositoryTest {
         @Test
         void 필터_없이_ACTIVE_상품_전체를_조회한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("부대찌개", new BigDecimal("12000"), 0, ProductStatus.SOLD_OUT, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("부대찌개", new Money(12_000), 0, ProductStatus.SOLD_OUT, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
@@ -90,8 +90,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 카테고리_ID로_상품을_필터링한다() {
             // given
-            Product product1 = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            Product product2 = saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            Product product1 = saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            Product product2 = saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
 
             List<UUID> categoryIds = List.of(childCategory.getCategoryId());
             Pageable pageable = PageRequest.of(0, 10);
@@ -108,9 +108,9 @@ class ProductJpaRepositoryTest {
         @Test
         void 키워드로_상품을_검색한다() {
             // given
-            saveProduct("김치찌개", "매콤한 김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", "구수한 된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("비빔밥", "신선한 나물 비빔밥", new BigDecimal("9000"), 40, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", "매콤한 김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", "구수한 된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("비빔밥", "신선한 나물 비빔밥", new Money(9_000), 40, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
@@ -130,8 +130,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 키워드가_제목_또는_설명에_포함된_상품을_검색한다() {
             // given
-            saveProduct("김치찌개", "매콤한 맛", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("매운 떡볶이", "달콤한 맛", new BigDecimal("5000"), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", "매콤한 맛", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("매운 떡볶이", "달콤한 맛", new Money(5_000), 30, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
@@ -148,13 +148,13 @@ class ProductJpaRepositoryTest {
         @Test
         void 최소_가격으로_필터링한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("비빔밥", new BigDecimal("9000"), 40, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("비빔밥", new Money(9_000), 40, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
-            BigDecimal minPrice = new BigDecimal("8000");
+            Money minPrice = new Money(8_000);
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
@@ -165,19 +165,19 @@ class ProductJpaRepositoryTest {
             assertThat(result.getContent()).hasSize(2);
             assertThat(result.getContent())
                     .extracting(Product::getPrice)
-                    .allMatch(price -> price.compareTo(minPrice) >= 0);
+                    .allMatch(price -> price.amount() >= minPrice.amount());
         }
 
         @Test
         void 최대_가격으로_필터링한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("비빔밥", new BigDecimal("9000"), 40, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("비빔밥", new Money(9_000), 40, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
-            BigDecimal maxPrice = new BigDecimal("8000");
+            Money maxPrice = new Money(8_000);
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
@@ -188,22 +188,22 @@ class ProductJpaRepositoryTest {
             assertThat(result.getContent()).hasSize(2);
             assertThat(result.getContent())
                     .extracting(Product::getPrice)
-                    .allMatch(price -> price.compareTo(maxPrice) <= 0);
+                    .allMatch(price -> price.amount() <= maxPrice.amount());
         }
 
         @Test
         void 가격_범위로_필터링한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("비빔밥", new BigDecimal("9000"), 40, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("저렴한 메뉴", new BigDecimal("5000"), 20, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("비싼 메뉴", new BigDecimal("15000"), 10, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("비빔밥", new Money(9_000), 40, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("저렴한 메뉴", new Money(5_000), 20, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("비싼 메뉴", new Money(15_000), 10, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
-            BigDecimal minPrice = new BigDecimal("7000");
-            BigDecimal maxPrice = new BigDecimal("9000");
+            Money minPrice = new Money(7_000);
+            Money maxPrice = new Money(9_000);
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
@@ -214,21 +214,21 @@ class ProductJpaRepositoryTest {
             assertThat(result.getContent()).hasSize(3);
             assertThat(result.getContent())
                     .extracting(Product::getPrice)
-                    .allMatch(price -> price.compareTo(minPrice) >= 0 && price.compareTo(maxPrice) <= 0);
+                    .allMatch(price -> price.amount() >= minPrice.amount() && price.amount() <= maxPrice.amount());
         }
 
         @Test
         void 모든_필터를_조합하여_검색한다() {
             // given
-            saveProduct("김치찌개", "매콤한 김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", "구수한 된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("부대찌개", "햄과 소시지", new BigDecimal("12000"), 40, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", "매콤한 김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", "구수한 된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("부대찌개", "햄과 소시지", new Money(12_000), 40, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             List<UUID> categoryIds = List.of(childCategory.getCategoryId());
             String keyword = "찌개";
-            BigDecimal minPrice = new BigDecimal("7000");
-            BigDecimal maxPrice = new BigDecimal("10000");
+            Money minPrice = new Money(7_000);
+            Money maxPrice = new Money(10_000);
             Pageable pageable = PageRequest.of(0, 10);
 
             // when
@@ -246,8 +246,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 삭제된_상품은_검색_결과에서_제외된다() {
             // given
-            Product product1 = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            Product product2 = saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            Product product1 = saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            Product product2 = saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
             product2.delete();
             entityManager.persist(product2);
             entityManager.flush();
@@ -267,8 +267,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 종류를_주면_그_종류의_상품만_조회하고_총개수도_그_종류만_센다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
             saveAuctionProduct("한정판 뚝배기");
             entityManager.flush();
 
@@ -289,8 +289,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 키워드가_빈_문자열이면_전체_상품을_조회한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
@@ -307,11 +307,11 @@ class ProductJpaRepositoryTest {
         @Test
         void 조건에_맞는_상품이_없으면_빈_결과를_반환한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
-            BigDecimal minPrice = new BigDecimal("20000");
+            Money minPrice = new Money(20_000);
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
@@ -330,9 +330,9 @@ class ProductJpaRepositoryTest {
         @Test
         void 조회수가_높은_순으로_상품을_조회한다() {
             // given
-            Product product1 = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            Product product2 = saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            Product product3 = saveProduct("비빔밥", new BigDecimal("9000"), 40, ProductStatus.ACTIVE, sellerId1);
+            Product product1 = saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            Product product2 = saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            Product product3 = saveProduct("비빔밥", new Money(9_000), 40, ProductStatus.ACTIVE, sellerId1);
 
             increaseViewCount(product1, 100);
             increaseViewCount(product2, 200);
@@ -354,7 +354,7 @@ class ProductJpaRepositoryTest {
         @Test
         void 일반_상품만_요청하면_조회수가_높은_경매_상품은_인기_상품에서_빠진다() {
             // given
-            Product general = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
+            Product general = saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
             Product auction = saveAuctionProduct("한정판 뚝배기");
             increaseViewCount(general, 1_000_000);
             increaseViewCount(auction, 1_000_001);
@@ -370,8 +370,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 삭제된_상품은_인기_상품에서_제외된다() {
             // given
-            Product product1 = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            Product product2 = saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            Product product1 = saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            Product product2 = saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
 
             increaseViewCount(product1, 100);
             increaseViewCount(product2, 200);
@@ -393,8 +393,8 @@ class ProductJpaRepositoryTest {
         @Test
         void 조회수가_같으면_최신순으로_정렬한다() {
             // given
-            Product product1 = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            Product product2 = saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            Product product1 = saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            Product product2 = saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
 
             increaseViewCount(product1, 100);
             increaseViewCount(product2, 100);
@@ -420,9 +420,9 @@ class ProductJpaRepositoryTest {
         @Test
         void 특정_판매자의_상품만_조회한다() {
             // given
-            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
-            saveProduct("짜장면", new BigDecimal("6000"), 60, ProductStatus.ACTIVE, sellerId2);
+            saveProduct("김치찌개", new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new Money(7_500), 30, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("짜장면", new Money(6_000), 60, ProductStatus.ACTIVE, sellerId2);
             entityManager.flush();
 
             Pageable pageable = PageRequest.of(0, 10);
@@ -459,7 +459,7 @@ class ProductJpaRepositoryTest {
         void 페이지_크기만큼_상품을_조회한다() {
             // given
             for (int i = 0; i < 15; i++) {
-                saveProduct("상품" + i, new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
+                saveProduct("상품" + i, new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
             }
             entityManager.flush();
 
@@ -480,7 +480,7 @@ class ProductJpaRepositoryTest {
         void 두_번째_페이지를_조회한다() {
             // given
             for (int i = 0; i < 15; i++) {
-                saveProduct("상품" + i, new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
+                saveProduct("상품" + i, new Money(8_000), 50, ProductStatus.ACTIVE, sellerId1);
             }
             entityManager.flush();
 
@@ -512,12 +512,12 @@ class ProductJpaRepositoryTest {
                 .toList();
     }
 
-    private Product saveProduct(String title, BigDecimal price, Integer stock,
+    private Product saveProduct(String title, Money price, Integer stock,
                                  ProductStatus status, UUID sellerId) {
         return saveProduct(title, title + " 설명", price, stock, status, sellerId);
     }
 
-    private Product saveProduct(String title, String description, BigDecimal price,
+    private Product saveProduct(String title, String description, Money price,
                                  Integer stock, ProductStatus status, UUID sellerId) {
         Product product = Product.create(
                 sellerId.toString(),
@@ -537,7 +537,7 @@ class ProductJpaRepositoryTest {
         Product product = Product.create(sellerId1.toString(),
                                          title,
                                          "설명",
-                                         new BigDecimal("10000"),
+                                         new Money(10_000),
                                          1,
                                          childCategory,
                                          ProductType.AUCTION);

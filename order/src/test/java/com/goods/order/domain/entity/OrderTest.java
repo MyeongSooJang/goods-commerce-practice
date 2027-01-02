@@ -11,6 +11,7 @@ import com.goods.order.domain.enumtype.ProductOrderStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.model.Claims;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.model.OrderProduct;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -92,7 +92,7 @@ class OrderTest {
         Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1), product(SECOND_SELLER_ID, 5_000, 2));
 
         // then
-        assertThat(order.getTotalPrice()).isEqualByComparingTo("20000");
+        assertThat(order.getTotalPrice()).isEqualTo(new Money(20_000));
         assertThat(order.getItemCount()).isEqualTo(2);
         assertThat(order.getRepresentativeProductName()).isEqualTo("상품");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
@@ -102,7 +102,7 @@ class OrderTest {
     @CsvSource({"INSUFFICIENT_STOCK, INSUFFICIENT_STOCK", "NOT_FOR_SALE, PRODUCT_NOT_ORDERABLE"})
     void 구매할_수_없는_상품이_있으면_주문을_만들_수_없다(ProductOrderStatus status, ErrorCode errorCode) {
         // given
-        OrderProduct product = product(FIRST_SELLER_ID, BigDecimal.TEN, 1, status);
+        OrderProduct product = product(FIRST_SELLER_ID, 10, 1, status);
 
         // when & then
         assertErrorCode(() -> order(BUYER_ID, product), errorCode);
@@ -114,16 +114,16 @@ class OrderTest {
         Order order = confirmedOrder();
 
         // when & then
-        assertErrorCode(() -> order.validatePaymentAmount(new BigDecimal("19999")), ErrorCode.INVALID_PAYMENT_AMOUNT);
+        assertErrorCode(() -> order.validatePaymentAmount(new Money(19_999)), ErrorCode.INVALID_PAYMENT_AMOUNT);
     }
 
     @Test
-    void 결제_금액은_소수점_자릿수가_달라도_값이_같으면_통과한다() {
+    void 결제_금액이_주문_금액과_같으면_통과한다() {
         // given
         Order order = confirmedOrder();
 
         // when & then
-        assertThatCode(() -> order.validatePaymentAmount(new BigDecimal("20000.00"))).doesNotThrowAnyException();
+        assertThatCode(() -> order.validatePaymentAmount(new Money(20_000))).doesNotThrowAnyException();
     }
 
     @Test
@@ -394,7 +394,7 @@ class OrderTest {
     @Test
     void 낙찰을_잃어_취소된_주문의_상품은_취소나_환불을_신청할_수_없다() {
         Order order = auctionOrder(NOW);
-        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new BigDecimal("90000"), 1, null);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new Money(90_000), 1, null);
 
         assertThat(order.cancelByLostWin(NOW)).isTrue();
 
@@ -582,7 +582,7 @@ class OrderTest {
 
     private Order auctionOrderWithItem(LocalDateTime paymentDueAt) {
         Order order = auctionOrder(paymentDueAt);
-        order.addItem(UUID.randomUUID(), FIRST_SELLER_ID, "낙찰 상품", new BigDecimal("90000"), 1, null);
+        order.addItem(UUID.randomUUID(), FIRST_SELLER_ID, "낙찰 상품", new Money(90_000), 1, null);
         return order;
     }
 
@@ -726,26 +726,26 @@ class OrderTest {
     }
 
     @ParameterizedTest(name = "낙찰가 {0}, 결제 금액 {1} → 보증금 {2}")
-    @CsvSource({"110000.00, 99000.00, 11000", "99000, 99000.00, 0"})
-    void 낙찰가에서_결제_금액을_뺀_값을_보증금으로_남긴다(BigDecimal finalPrice, BigDecimal orderPrice, long expected) {
+    @CsvSource({"110000, 99000, 11000", "99000, 99000, 0"})
+    void 낙찰가에서_결제_금액을_뺀_값을_보증금으로_남긴다(long finalPrice, long orderPrice, long expected) {
         // given
         Order order = auctionOrderWithItem(NOW);
 
         // when
-        order.recordAuctionDeposit(finalPrice, orderPrice);
+        order.recordAuctionDeposit(new Money(finalPrice), new Money(orderPrice));
 
         // then
-        assertThat(order.getAuctionDepositAmount()).isEqualTo(expected);
+        assertThat(order.getAuctionDepositAmount()).isEqualTo(new Money(expected));
     }
 
     @Test
-    void 원_미만이_남는_보증금은_버리지_않고_거절한다() {
+    void 결제_금액이_낙찰가보다_크면_보증금을_남기지_않고_거절한다() {
         // given
         Order order = auctionOrderWithItem(NOW);
 
         // when & then
-        assertThatThrownBy(() -> order.recordAuctionDeposit(new BigDecimal("110000.50"), new BigDecimal("99000")))
-                .isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> order.recordAuctionDeposit(new Money(99_000), new Money(99_001)))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private Order paidAuctionOrder() {

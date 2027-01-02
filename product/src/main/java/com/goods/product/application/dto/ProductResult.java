@@ -3,7 +3,6 @@ package com.goods.product.application.dto;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -17,7 +16,7 @@ public record ProductResult(
         UUID sellerId,
         String title,
         String description,
-        BigDecimal price,
+        long price,
         Integer count,
         ProductStatus status,
         ProductType type,
@@ -33,7 +32,7 @@ public record ProductResult(
                 product.getSellerId(),
                 product.getTitle(),
                 product.getDescription(),
-                product.getPrice(),
+                product.getPrice().amount(),
                 product.getStockQuantity(),
                 product.getStatus(),
                 product.getType(),

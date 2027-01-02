@@ -8,6 +8,7 @@ import com.goods.order.application.service.OrderRefundService;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.PaymentRefundType;
 import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
@@ -30,7 +31,6 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -79,7 +79,7 @@ class UnacceptedPaymentRefundFlowTest {
         assertThat(request.refundType()).isEqualTo(PaymentRefundType.FULL);
         assertThat(request.reason()).isNotBlank();
         assertThat(request.items()).extracting(ExternalPaymentRefundLineRequest::refundAmount)
-                .containsExactlyInAnyOrder(new BigDecimal("10000"), new BigDecimal("10000"));
+                .containsExactlyInAnyOrder(10_000L, 10_000L);
         assertThat(claimStatuses(order)).containsExactly("COMPLETED", "COMPLETED");
         assertCanceledWithoutEvents(order);
     }
@@ -339,7 +339,7 @@ class UnacceptedPaymentRefundFlowTest {
                                              "낙찰 상품",
                                              null,
                                              paymentDueAt);
-        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new BigDecimal("90000"), 1, null);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new Money(90_000), 1, null);
         return order;
     }
 
@@ -367,7 +367,7 @@ class UnacceptedPaymentRefundFlowTest {
 
     private ApiResponse<PaymentRefundResultResponse> response(Order order, String refundStatus) {
         return ApiResponse.success(new PaymentRefundResultResponse(
-                order.getOrderId(), order.getTotalPrice(), refundStatus, PAYMENT_DUE_AT));
+                order.getOrderId(), order.getTotalPrice().amount(), refundStatus, PAYMENT_DUE_AT));
     }
 
     private String refundResultMessage(Order order, String status) {

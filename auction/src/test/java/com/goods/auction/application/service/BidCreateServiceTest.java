@@ -9,9 +9,9 @@ import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,8 +46,8 @@ class BidCreateServiceTest {
                                  "테스트 상품",
                                  "test/thumbnail.jpg",
                                  UUID.randomUUID(),
-                                 new BigDecimal("10000"),
-                                 new BigDecimal("1000"),
+                                 new Money(10_000),
+                                 new Money(1_000),
                                  now,
                                  now.plusHours(1));
 
@@ -62,24 +62,24 @@ class BidCreateServiceTest {
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.empty());
         given(bidRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        Bid bid = bidCreateService.place(auctionId, bidderId, new BigDecimal("11000"));
+        Bid bid = bidCreateService.place(auctionId, bidderId, 11_000);
 
         assertThat(bid.getStatus()).isEqualTo(BidStatus.PENDING);
         then(auctionEventPort).should()
-                .requestBidFeeCharge(bid.getBidId(), auctionId, bidderId, new BigDecimal("1100"));
+                .requestBidFeeCharge(bid.getBidId(), auctionId, bidderId, 1_100);
     }
 
     @Test
     void 다른_입찰자가_최고가일_때_더_높게_입찰하면_보증금_처리를_요청한다() {
-        Bid previousBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        Bid previousBid = Bid.place(auction, UUID.randomUUID(), new Money(11_000));
         given(auctionRepository.findByIdWithLock(auctionId)).willReturn(auction);
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.of(previousBid));
         given(bidRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
-        Bid bid = bidCreateService.place(auctionId, bidderId, new BigDecimal("12000"));
+        Bid bid = bidCreateService.place(auctionId, bidderId, 12_000);
 
         assertThat(bid.getStatus()).isEqualTo(BidStatus.PENDING);
         then(auctionEventPort).should()
-                .requestBidFeeCharge(bid.getBidId(), auctionId, bidderId, new BigDecimal("1200"));
+                .requestBidFeeCharge(bid.getBidId(), auctionId, bidderId, 1_200);
     }
 }

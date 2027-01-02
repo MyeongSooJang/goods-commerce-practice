@@ -8,9 +8,9 @@ import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.AuctionStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,8 +48,8 @@ class AuctionCloseServiceTest {
                                  "테스트 상품",
                                  "test/thumbnail.jpg",
                                  UUID.randomUUID(),
-                                 new BigDecimal("10000"),
-                                 new BigDecimal("1000"),
+                                 new Money(10_000),
+                                 new Money(1_000),
                                  ENDED_AT.minusHours(1),
                                  ENDED_AT);
         auction.start();
@@ -59,21 +59,21 @@ class AuctionCloseServiceTest {
 
     @Test
     void 최고_입찰이_있으면_낙찰을_알리고_보증금을_뺀_금액을_청구한다() {
-        Bid winningBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        Bid winningBid = Bid.place(auction, UUID.randomUUID(), new Money(11_000));
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.of(winningBid));
 
         auctionCloseService.close(auctionId, ENDED_AT);
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
         then(auctionEventPort).should().announceAuctionWon(auction, winningBid);
-        assertThat(winningBid.paymentAmount()).isEqualByComparingTo("9900");
-        then(auctionEventPort).should().announceClosedSold(auction, new BigDecimal("11000"));
+        assertThat(winningBid.paymentAmount()).isEqualTo(new Money(9_900));
+        then(auctionEventPort).should().announceClosedSold(auction, 11_000);
     }
 
     @Test
     void 마감이_늦게_처리되면_처리된_시각부터_결제_기한을_센다() {
         LocalDateTime closedAt = ENDED_AT.plusSeconds(40);
-        Bid winningBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        Bid winningBid = Bid.place(auction, UUID.randomUUID(), new Money(11_000));
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.of(winningBid));
 
         auctionCloseService.close(auctionId, closedAt);

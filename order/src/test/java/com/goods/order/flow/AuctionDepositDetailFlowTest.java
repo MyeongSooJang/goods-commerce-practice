@@ -1,6 +1,5 @@
 package com.goods.order.flow;
 
-import com.goods.common.event.contract.EventEnvelope;
 import com.goods.order.application.dto.ClaimItemCommand;
 import com.goods.order.application.dto.OrderCancelCommand;
 import com.goods.order.application.dto.OrderDetailResult;
@@ -18,15 +17,12 @@ import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
 import com.goods.order.infrastructure.kafka.consumer.AuctionEventConsumer;
-import com.goods.order.infrastructure.kafka.event.AuctionWonEvent;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.UUID;
@@ -46,7 +42,6 @@ class AuctionDepositDetailFlowTest {
     @Autowired private OrderSearchService orderSearchService;
     @Autowired private OrderRefundService orderRefundService;
     @Autowired private EntityManager entityManager;
-    @Autowired private JsonMapper jsonMapper;
     @MockitoBean private PaymentClient paymentClient;
 
     private final UUID auctionId = UUID.randomUUID();
@@ -64,7 +59,7 @@ class AuctionDepositDetailFlowTest {
         // then
         assertThat(detail.orderType()).isEqualTo(OrderType.AUCTION);
         assertThat(detail.auctionDepositAmount()).isEqualTo(11_000L);
-        assertThat(detail.totalPrice()).isEqualByComparingTo("99000");
+        assertThat(detail.totalPrice()).isEqualTo(99_000L);
     }
 
     @Test
@@ -89,7 +84,7 @@ class AuctionDepositDetailFlowTest {
         OrderDetailResult detail = findAuctionOrderDetail();
 
         // then
-        assertThat(detail.totalPrice()).isEqualByComparingTo("99000");
+        assertThat(detail.totalPrice()).isEqualTo(99_000L);
         assertThat(detail.auctionDepositAmount()).isNull();
     }
 
@@ -164,12 +159,11 @@ class AuctionDepositDetailFlowTest {
         );
     }
 
-    private EventEnvelope<AuctionWonEvent> message(String eventType, String prices) {
-        String message = """
+    private String message(String eventType, String prices) {
+        return """
                 {"eventId": "%s", "eventType": "%s", "aggregateId": "%s", "recipientId": "%s",
                  "payload": {"auctionTitle": "낙찰 상품", %s,
                              "productId": "%s", "sellerId": "%s", "paymentDueAt": "2099-01-01T12:00:00"}}
                 """.formatted(UUID.randomUUID(), eventType, auctionId, buyerId, prices, UUID.randomUUID(), sellerId);
-        return jsonMapper.readValue(message, new TypeReference<>() {});
     }
 }

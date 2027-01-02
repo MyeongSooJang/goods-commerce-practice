@@ -51,7 +51,7 @@ public class BidConfirmationBatchService {
 
         // 가격 방송은 BidBroadcastListener가 커밋 뒤(AFTER_COMMIT)에 보낸다.
         ledger.confirmations().forEach(confirmation -> applicationEventPublisher.publishEvent(new BidPlacedEvent(
-                auctionId, confirmation.bid().getBidderId(), confirmation.bid().getBidPrice(), confirmation.endedAt())));
+                auctionId, confirmation.bid().getBidderId(), confirmation.bid().getBidPrice().amount(), confirmation.endedAt())));
 
         ledger.canceledBids().forEach(bid -> applicationEventPublisher.publishEvent(
                 new BidFailedEvent(bid.getBidderId(), BidFailureReason.HIGHER_BID_EXISTS)));

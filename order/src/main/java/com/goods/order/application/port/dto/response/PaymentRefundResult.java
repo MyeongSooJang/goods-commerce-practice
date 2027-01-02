@@ -4,7 +4,6 @@ import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.RefundStatus;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -12,17 +11,17 @@ import java.util.UUID;
 
 public record PaymentRefundResult(
         UUID orderId,
-        BigDecimal totalRefundAmount,
+        long totalRefundAmount,
         RefundStatus status,
         Instant processedAt
 ) {
 
     public static PaymentRefundResult createProcessing(UUID orderId) {
-        return new PaymentRefundResult(orderId, BigDecimal.ZERO, RefundStatus.PROCESSING, Instant.now());
+        return new PaymentRefundResult(orderId, 0L, RefundStatus.PROCESSING, Instant.now());
     }
 
     public static PaymentRefundResult createFailed(UUID orderId) {
-        return new PaymentRefundResult(orderId, BigDecimal.ZERO, RefundStatus.FAILED, Instant.now());
+        return new PaymentRefundResult(orderId, 0L, RefundStatus.FAILED, Instant.now());
     }
 
     public boolean isProcessing() {
@@ -43,8 +42,8 @@ public record PaymentRefundResult(
         }
     }
 
-    public BigDecimal calculateRefundedAmount() {
-        return isSucceeded() ? totalRefundAmount : BigDecimal.ZERO;
+    public long calculateRefundedAmount() {
+        return isSucceeded() ? totalRefundAmount : 0L;
     }
 
     public LocalDateTime findProcessedDateTime() {

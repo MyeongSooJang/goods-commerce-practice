@@ -9,7 +9,6 @@ import com.goods.auction.common.exception.domain.NotProductSellerException;
 import com.goods.auction.common.exception.domain.ProductAlreadyInAuctionException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.model.AuctionProduct;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -50,8 +49,8 @@ class AuctionCreateServiceTest {
         return new AuctionCreateCommand(PRODUCT_ID,
                                         "경매 상품",
                                         "test/thumbnail.jpg",
-                                        new BigDecimal("10000"),
-                                        new BigDecimal("1000"),
+                                        10_000L,
+                                        1_000L,
                                         LocalDateTime.of(2027, 1, 1, 12, 0),
                                         60);
     }

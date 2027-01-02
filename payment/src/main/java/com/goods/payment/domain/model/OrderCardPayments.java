@@ -56,7 +56,7 @@ public class OrderCardPayments {
     {
         Money cardRefundAmount = sumCardRefundAmount(refundItems);
         Money recordedAmount = sumCanceledAmount();
-        Money pgCanceledAmount = new Money(tossPayment.findCanceledAmount());
+        Money pgCanceledAmount = tossPayment.findCanceledAmount();
         if (!cardRefundAmount.isPositive() || !pgCanceledAmount.isEnough(recordedAmount)) {
             return false;
         }
@@ -94,13 +94,13 @@ public class OrderCardPayments {
 
     public List<CardTransaction> cancel(PaymentRefund refund,
                                         List<PaymentRefundItem> refundItems,
-                                        long canceledAmount,
+                                        Money canceledAmount,
                                         UUID cancelTransactionGroupId,
                                         IdGenerator idGenerator,
                                         LocalDateTime canceledAt)
     {
         validateCancelable(refundItems, refund.getBuyerMemberId());
-        if (!sumCardRefundAmount(refundItems).equals(new Money(canceledAmount))) {
+        if (!sumCardRefundAmount(refundItems).equals(canceledAmount)) {
             throw new InvalidOrderPaymentRequestException("카드 취소 금액이 요청 금액과 일치하지 않습니다.");
         }
 

@@ -6,9 +6,9 @@ import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.common.exception.CustomException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.enumtype.BidStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -51,8 +51,8 @@ class BidCreateConcurrencyTest {
                                          "동시 입찰 테스트 상품",
                                          "test/thumbnail.jpg",
                                          UUID.randomUUID(),
-                                         new BigDecimal("10000"),
-                                         new BigDecimal("1000"),
+                                         new Money(10_000),
+                                         new Money(1_000),
                                          now,
                                          now.plusHours(1));
         auction.start();
@@ -101,7 +101,7 @@ class BidCreateConcurrencyTest {
     private String placeAfter(CountDownLatch start, UUID bidderId) {
         try {
             start.await();
-            bidCreateService.place(auctionId, bidderId, new BigDecimal("11000"));
+            bidCreateService.place(auctionId, bidderId, 11_000);
             return "ACCEPTED";
         } catch (CustomException e) {
             return e.getErrorCode().name();

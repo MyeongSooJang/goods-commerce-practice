@@ -3,7 +3,7 @@ package com.goods.product.infrastructure.repository;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
-import java.math.BigDecimal;
+import com.goods.product.domain.model.Money;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,8 +33,8 @@ public interface ProductJpaRepository extends JpaRepository<Product, UUID> {
     Page<Product> findDisplayProductsWithFilters(
             @Param("categoryIds") List<UUID> categoryIds,
             @Param("keyword") String keyword,
-            @Param("minPrice") BigDecimal minPrice,
-            @Param("maxPrice") BigDecimal maxPrice,
+            @Param("minPrice") Money minPrice,
+            @Param("maxPrice") Money maxPrice,
             @Param("type") ProductType type,
             @Param("status") ProductStatus status,
             Pageable pageable

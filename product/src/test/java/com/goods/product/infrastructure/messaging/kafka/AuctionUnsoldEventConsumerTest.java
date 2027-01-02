@@ -12,9 +12,9 @@ import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.repository.ProductRepository;
 import com.goods.product.infrastructure.config.JacksonConfig;
-import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,7 +98,7 @@ class AuctionUnsoldEventConsumerTest {
         Product product = Product.create(UUID.randomUUID().toString(),
                                          "상품",
                                          "설명",
-                                         new BigDecimal("1000"),
+                                         new Money(1_000),
                                          1,
                                          Category.createRoot("잡화", "잡화", 1),
                                          type);

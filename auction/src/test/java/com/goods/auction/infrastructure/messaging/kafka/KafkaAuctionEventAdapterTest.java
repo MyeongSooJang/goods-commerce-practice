@@ -8,8 +8,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.entity.OutboxEvent;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.OutboxEventRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,8 @@ class KafkaAuctionEventAdapterTest {
                                          "경매 상품",
                                          "test/thumbnail.jpg",
                                          UUID.randomUUID(),
-                                         new BigDecimal("10000"),
-                                         new BigDecimal("1000"),
+                                         new Money(10_000),
+                                         new Money(1_000),
                                          STARTED_AT,
                                          STARTED_AT.plusHours(1));
 
@@ -65,11 +65,11 @@ class KafkaAuctionEventAdapterTest {
                                          "경매 상품",
                                          "test/thumbnail.jpg",
                                          UUID.randomUUID(),
-                                         new BigDecimal("10000"),
-                                         new BigDecimal("1000"),
+                                         new Money(10_000),
+                                         new Money(1_000),
                                          STARTED_AT,
                                          STARTED_AT.plusHours(1));
-        Bid bid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("100000"));
+        Bid bid = Bid.place(auction, UUID.randomUUID(), new Money(100_000));
 
         adapter.requestForfeitedDepositReturn(bid);
 

@@ -9,8 +9,8 @@ import static org.mockito.BDDMockito.willThrow;
 
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.enumtype.AuctionStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -46,8 +46,8 @@ class AuctionSchedulerServiceTest {
                                         "테스트 상품",
                                         "test/thumbnail.jpg",
                                         UUID.randomUUID(),
-                                        new BigDecimal("10000"),
-                                        new BigDecimal("1000"),
+                                        new Money(10_000),
+                                        new Money(1_000),
                                         now.minusHours(1),
                                         now.plusHours(1));
     }

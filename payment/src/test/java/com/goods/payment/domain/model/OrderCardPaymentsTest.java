@@ -121,7 +121,7 @@ class OrderCardPaymentsTest {
         List<CardTransaction> cancelTransactions = cardPayments.cancel(
                 refund(PaymentRefundType.PARTIAL),
                 List.of(refundItem(cardItemId, 5_000)),
-                5_000,
+                new Money(5_000),
                 groupId,
                 new IdGenerator(),
                 NOW
@@ -144,7 +144,7 @@ class OrderCardPaymentsTest {
         List<CardTransaction> cancelTransactions = cardPayments.cancel(
                 refund(PaymentRefundType.FULL),
                 List.of(refundItem(cardItemId, 22_000)),
-                22_000,
+                new Money(22_000),
                 UUID.randomUUID(),
                 new IdGenerator(),
                 NOW
@@ -160,7 +160,7 @@ class OrderCardPaymentsTest {
         assertThatThrownBy(() -> cardPayments.cancel(
                 refund(PaymentRefundType.FULL),
                 List.of(refundItem(cardItemId, 22_000)),
-                10_000,
+                new Money(10_000),
                 UUID.randomUUID(),
                 new IdGenerator(),
                 NOW
@@ -176,7 +176,7 @@ class OrderCardPaymentsTest {
         assertThatThrownBy(() -> cardPayments.cancel(
                 refund(PaymentRefundType.PARTIAL),
                 List.of(refundItem(cardItemId, 22_000), refundItem(walletItemId, 5_000)),
-                22_000,
+                new Money(22_000),
                 UUID.randomUUID(),
                 new IdGenerator(),
                 NOW

@@ -9,6 +9,7 @@ import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderType;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.model.Claims;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
@@ -20,7 +21,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -71,12 +71,12 @@ public class OrderSearchService {
         return OrderDetailResult.create(order, orderItems);
     }
 
-    public PaymentValidationResult getPaymentValidation(UUID orderId, BigDecimal amount) {
+    public PaymentValidationResult getPaymentValidation(UUID orderId, long amount) {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
 
         order.validatePayableAt(LocalDateTime.now());
-        order.validatePaymentAmount(amount);
+        order.validatePaymentAmount(new Money(amount));
 
         return PaymentValidationResult.from(order);
     }

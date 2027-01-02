@@ -3,7 +3,6 @@ package com.goods.auction.domain.model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.goods.auction.domain.entity.Auction;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -95,8 +94,8 @@ class ProductAuctionsTest {
                               "경매 상품",
                               "test/thumbnail.jpg",
                               SELLER_ID,
-                              new BigDecimal("10000"),
-                              new BigDecimal("1000"),
+                              new Money(10_000),
+                              new Money(1_000),
                               STARTED_AT,
                               STARTED_AT.plusHours(1));
     }

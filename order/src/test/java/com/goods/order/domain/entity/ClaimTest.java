@@ -12,12 +12,12 @@ import com.goods.order.domain.enumtype.PickupType;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
+import com.goods.order.domain.model.Money;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -182,7 +182,7 @@ class ClaimTest {
     void 두_상품_중_하나만_취소되면_주문은_일부_취소가_된다() {
         // given
         Order order = paidOrder();
-        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "상품2", BigDecimal.valueOf(5_000), 1, null);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "상품2", new Money(5_000), 1, null);
         Claim claim = cancelClaim(order.getItems().getFirst());
         claim.startRefund(UUID.randomUUID(), NOW);
         claim.completeRefund(NOW);

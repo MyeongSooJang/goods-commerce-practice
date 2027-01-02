@@ -5,13 +5,13 @@ import com.goods.product.common.exception.ProductAlreadyDeletedException;
 import com.goods.product.common.exception.SellerNotAuthorizedException;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
@@ -83,7 +83,7 @@ class ProductTest {
             return Product.create(SELLER_ID,
                                   "경매 상품",
                                   "설명",
-                                  new BigDecimal("1000"),
+                                  new Money(1_000),
                                   stock,
                                   createCategory("잡화"),
                                   ProductType.AUCTION);
@@ -100,7 +100,7 @@ class ProductTest {
             Category category = createCategory("한식");
             String title = "김치찌개";
             String description = "매콤한 김치찌개";
-            BigDecimal price = new BigDecimal("8000");
+            Money price = new Money(8_000);
             Integer stock = 50;
 
             // when
@@ -129,7 +129,7 @@ class ProductTest {
 
             // when & then
             assertThatThrownBy(() -> Product.create(
-                    SELLER_ID, null, "설명", new BigDecimal("8000"), 50, category, ProductType.GENERAL
+                    SELLER_ID, null, "설명", new Money(8_000), 50, category, ProductType.GENERAL
             )).isInstanceOf(NullPointerException.class);
         }
 
@@ -148,7 +148,7 @@ class ProductTest {
         void 카테고리가_null이면_예외가_발생한다() {
             // when & then
             assertThatThrownBy(() -> Product.create(
-                    SELLER_ID, "김치찌개", "설명", new BigDecimal("8000"), 50, null, ProductType.GENERAL
+                    SELLER_ID, "김치찌개", "설명", new Money(8_000), 50, null, ProductType.GENERAL
             )).isInstanceOf(NullPointerException.class);
         }
 
@@ -159,7 +159,7 @@ class ProductTest {
 
             // when
             Product product = Product.create(
-                    SELLER_ID, "김치찌개", "매콤한 김치찌개", new BigDecimal("8000"), 0, category, ProductType.GENERAL
+                    SELLER_ID, "김치찌개", "매콤한 김치찌개", new Money(8_000), 0, category, ProductType.GENERAL
             );
 
             // then
@@ -205,7 +205,7 @@ class ProductTest {
             Product product = createProduct(SELLER_ID);
             String newTitle = "된장찌개";
             String newDescription = "구수한 된장찌개";
-            BigDecimal newPrice = new BigDecimal("7500");
+            Money newPrice = new Money(7_500);
 
             // when
             product.updateProductInfo(newTitle, newDescription, newPrice);
@@ -224,7 +224,7 @@ class ProductTest {
 
             // when & then
             assertThatThrownBy(() ->
-                    product.updateProductInfo(longTitle, "설명", new BigDecimal("8000"))
+                    product.updateProductInfo(longTitle, "설명", new Money(8_000))
             ).isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("상품명은 255자를 초과할 수 없습니다");
         }
@@ -236,7 +236,7 @@ class ProductTest {
             String title255 = "a".repeat(255);
 
             // when
-            product.updateProductInfo(title255, "설명", new BigDecimal("8000"));
+            product.updateProductInfo(title255, "설명", new Money(8_000));
 
             // then
             assertThat(product.getTitle()).hasSize(255);
@@ -248,7 +248,7 @@ class ProductTest {
             Product product = createProduct(SELLER_ID);
 
             // when
-            product.updateProductInfo("김치찌개", null, new BigDecimal("8000"));
+            product.updateProductInfo("김치찌개", null, new Money(8_000));
 
             // then
             assertThat(product.getDescription()).isNull();
@@ -667,7 +667,7 @@ class ProductTest {
                 sellerId,
                 "김치찌개",
                 "매콤한 김치찌개",
-                new BigDecimal("8000"),
+                new Money(8_000),
                 50,
                 category,
                 ProductType.GENERAL

@@ -5,7 +5,7 @@ import com.goods.ai.application.dto.AuctionPriceRecommendationResult;
 import com.goods.ai.common.exception.AuctionPriceRecommendationProcessingException;
 import com.goods.ai.common.exception.AuctionPriceRecommendationRequestInvalidException;
 import com.goods.ai.application.port.AuctionPriceRecommendationPort;
-import java.math.BigDecimal;
+import com.goods.ai.domain.model.Money;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -69,12 +69,12 @@ public class AuctionPriceRecommendationService {
             AuctionPriceRecommendationCommand command,
             String notes
     ) {
-        BigDecimal recommendedPrice = auctionPriceCalculator.calculateRecommendedBidPrice(command);
-        BigDecimal expectedFinalPrice = auctionPriceCalculator.calculateExpectedFinalPrice(command);
+        Money recommendedPrice = auctionPriceCalculator.calculateRecommendedBidPrice(command);
+        Money expectedFinalPrice = auctionPriceCalculator.calculateExpectedFinalPrice(command);
 
         return new AuctionPriceRecommendationResult(
-                expectedFinalPrice,
-                recommendedPrice,
+                expectedFinalPrice.amount(),
+                recommendedPrice.amount(),
                 auctionPriceReasonGenerator.generate(command),
                 notes
         );
@@ -85,22 +85,22 @@ public class AuctionPriceRecommendationService {
     }
 
     private void validateCommand(AuctionPriceRecommendationCommand command) {
-        if (command.currentBidPrice() == null || command.currentBidPrice().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.currentBidPrice() <= 0) {
             throw new AuctionPriceRecommendationRequestInvalidException("currentBidPrice는 0보다 커야 합니다.");
         }
-        if (command.startPrice() == null || command.startPrice().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.startPrice() <= 0) {
             throw new AuctionPriceRecommendationRequestInvalidException("startPrice는 0보다 커야 합니다.");
         }
-        if (command.bidUnit() == null || command.bidUnit().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.bidUnit() <= 0) {
             throw new AuctionPriceRecommendationRequestInvalidException("bidUnit은 0보다 커야 합니다.");
         }
-        if (command.nextMinimumBidPrice() == null || command.nextMinimumBidPrice().compareTo(BigDecimal.ZERO) <= 0) {
+        if (command.nextMinimumBidPrice() <= 0) {
             throw new AuctionPriceRecommendationRequestInvalidException("nextMinimumBidPrice는 0보다 커야 합니다.");
         }
-        if (command.currentBidPrice().compareTo(command.startPrice()) < 0) {
+        if (command.currentBidPrice() < command.startPrice()) {
             throw new AuctionPriceRecommendationRequestInvalidException("currentBidPrice는 startPrice보다 작을 수 없습니다.");
         }
-        if (command.nextMinimumBidPrice().compareTo(command.currentBidPrice()) < 0) {
+        if (command.nextMinimumBidPrice() < command.currentBidPrice()) {
             throw new AuctionPriceRecommendationRequestInvalidException(
                     "nextMinimumBidPrice는 currentBidPrice보다 작을 수 없습니다."
             );

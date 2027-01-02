@@ -1,8 +1,7 @@
 package com.goods.ai.application.service;
 
 import com.goods.ai.application.dto.AuctionPriceRecommendationCommand;
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import com.goods.ai.domain.model.Money;
 import org.springframework.stereotype.Component;
 
 /**
@@ -13,75 +12,58 @@ import org.springframework.stereotype.Component;
 @Component
 public class AuctionPriceCalculator {
 
-    private static final BigDecimal BASE_RATE = new BigDecimal("0.05");
-    private static final BigDecimal BID_BONUS_PER_TEN_BIDS = new BigDecimal("0.01");
+    private static final int BASE_PERCENT = 5;
     private static final int MAX_BID_BONUS_PERCENT = 5;
     private static final long LONG_REMAINING_THRESHOLD_SECONDS = 3600L;
     private static final long SHORT_REMAINING_THRESHOLD_SECONDS = 1800L;
-    private static final BigDecimal LONG_REMAINING_BONUS = new BigDecimal("0.03");
-    private static final BigDecimal SHORT_REMAINING_BONUS = new BigDecimal("0.01");
-    private static final int PRICE_SCALE = 0;
+    private static final int LONG_REMAINING_BONUS_PERCENT = 3;
+    private static final int SHORT_REMAINING_BONUS_PERCENT = 1;
 
     /**
      * 현재 시점 기준 추천 입찰가를 계산한다.
      * 기본 상승률 + 입찰 경쟁 보정을 반영한다.
      */
-    public BigDecimal calculateRecommendedBidPrice(AuctionPriceRecommendationCommand command) {
-        BigDecimal totalRate = BASE_RATE.add(resolveBidBonus(command.bidCount()));
-        BigDecimal rawRecommendedPrice = applyRate(command.currentBidPrice(), totalRate);
-        BigDecimal candidatePrice = rawRecommendedPrice.max(command.nextMinimumBidPrice());
-        return alignToBidUnit(candidatePrice, command.bidUnit());
+    public Money calculateRecommendedBidPrice(AuctionPriceRecommendationCommand command) {
+        return raisePrice(command, BASE_PERCENT + resolveBidBonusPercent(command.bidCount()));
     }
 
     /**
      * 예상 최종 형성 가격을 계산한다.
      * 기본 상승률 + 입찰 경쟁 보정 + 남은 시간 보정을 반영한다.
      */
-    public BigDecimal calculateExpectedFinalPrice(AuctionPriceRecommendationCommand command) {
-        BigDecimal totalRate = BASE_RATE
-                .add(resolveBidBonus(command.bidCount()))
-                .add(resolveTimeBonus(command.remainingSeconds()));
-        BigDecimal expectedFinalPrice = applyRate(command.currentBidPrice(), totalRate);
-        return alignToBidUnit(expectedFinalPrice.max(command.nextMinimumBidPrice()), command.bidUnit());
+    public Money calculateExpectedFinalPrice(AuctionPriceRecommendationCommand command) {
+        return raisePrice(command,
+                          BASE_PERCENT
+                                  + resolveBidBonusPercent(command.bidCount())
+                                  + resolveTimeBonusPercent(command.remainingSeconds()));
     }
 
-    private BigDecimal resolveBidBonus(Integer bidCount) {
+    private Money raisePrice(AuctionPriceRecommendationCommand command,
+                             int percent)
+    {
+        return new Money(command.currentBidPrice())
+                .raiseByPercent(percent)
+                .max(new Money(command.nextMinimumBidPrice()))
+                .roundUpTo(new Money(command.bidUnit()));
+    }
+
+    private int resolveBidBonusPercent(Integer bidCount) {
         if (bidCount == null || bidCount <= 0) {
-            return BigDecimal.ZERO;
+            return 0;
         }
-        int bonusSteps = Math.min(bidCount / 10, MAX_BID_BONUS_PERCENT);
-        return BID_BONUS_PER_TEN_BIDS.multiply(BigDecimal.valueOf(bonusSteps));
+        return Math.min(bidCount / 10, MAX_BID_BONUS_PERCENT);
     }
 
-    private BigDecimal resolveTimeBonus(Long remainingSeconds) {
+    private int resolveTimeBonusPercent(Long remainingSeconds) {
         if (remainingSeconds == null) {
-            return BigDecimal.ZERO;
+            return 0;
         }
         if (remainingSeconds >= LONG_REMAINING_THRESHOLD_SECONDS) {
-            return LONG_REMAINING_BONUS;
+            return LONG_REMAINING_BONUS_PERCENT;
         }
         if (remainingSeconds >= SHORT_REMAINING_THRESHOLD_SECONDS) {
-            return SHORT_REMAINING_BONUS;
+            return SHORT_REMAINING_BONUS_PERCENT;
         }
-        return BigDecimal.ZERO;
-    }
-
-    private BigDecimal applyRate(BigDecimal basePrice, BigDecimal rate) {
-        return basePrice
-                .multiply(BigDecimal.ONE.add(rate))
-                .setScale(PRICE_SCALE, RoundingMode.HALF_UP);
-    }
-
-    private BigDecimal alignToBidUnit(BigDecimal price, BigDecimal bidUnit) {
-        BigDecimal normalizedBidUnit = bidUnit.setScale(PRICE_SCALE, RoundingMode.HALF_UP);
-        BigDecimal normalizedPrice = price.setScale(PRICE_SCALE, RoundingMode.HALF_UP);
-        BigDecimal remainder = normalizedPrice.remainder(normalizedBidUnit);
-        if (remainder.compareTo(BigDecimal.ZERO) == 0) {
-            return normalizedPrice;
-        }
-        return normalizedPrice
-                .subtract(remainder)
-                .add(normalizedBidUnit);
+        return 0;
     }
 }
-

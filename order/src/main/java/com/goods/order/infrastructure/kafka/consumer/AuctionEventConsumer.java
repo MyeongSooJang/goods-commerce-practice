@@ -1,5 +1,7 @@
 package com.goods.order.infrastructure.kafka.consumer;
 
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
 import com.goods.order.application.dto.AuctionOrderCreateCommand;
 import com.goods.order.application.service.OrderAuctionCancelService;
 import com.goods.order.application.service.OrderAuctionCreateService;
@@ -19,22 +21,25 @@ import org.springframework.stereotype.Component;
 public class AuctionEventConsumer {
 
     private static final String AUCTION_CLOSED_UNSOLD = "AUCTION_CLOSED_UNSOLD";
+    private static final TypeReference<EventEnvelope<AuctionWonEvent>> ENVELOPE_TYPE = new TypeReference<>() {};
 
     private final OrderAuctionCreateService orderAuctionCreateService;
     private final OrderAuctionCancelService orderAuctionCancelService;
+    private final ObjectMapper objectMapper;
 
     @KafkaListener(topics = KafkaTopics.AUCTION_WON, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
-    public void consumeWon(EventEnvelope<AuctionWonEvent> envelope) {
-        process(envelope, orderAuctionCreateService::createFromAuctionWon);
+    public void consumeWon(String message) {
+        process(message, orderAuctionCreateService::createFromAuctionWon);
     }
 
     @KafkaListener(topics = KafkaTopics.AUCTION_SECOND_WON, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
-    public void consumeSecondWon(EventEnvelope<AuctionWonEvent> envelope) {
-        process(envelope, command -> orderAuctionCreateService.createFromSecondWon(command, LocalDateTime.now()));
+    public void consumeSecondWon(String message) {
+        process(message, command -> orderAuctionCreateService.createFromSecondWon(command, LocalDateTime.now()));
     }
 
     @KafkaListener(topics = KafkaTopics.AUCTION_CLOSED, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
-    public void consumeClosed(EventEnvelope<AuctionWonEvent> envelope) {
+    public void consumeClosed(String message) {
+        EventEnvelope<AuctionWonEvent> envelope = objectMapper.readValue(message, ENVELOPE_TYPE);
         if (!AUCTION_CLOSED_UNSOLD.equals(envelope.eventType())) {
             return;
         }
@@ -42,7 +47,8 @@ public class AuctionEventConsumer {
         orderAuctionCancelService.cancelUnpaidOrders(envelope.aggregateId(), LocalDateTime.now());
     }
 
-    private void process(EventEnvelope<AuctionWonEvent> envelope, Consumer<AuctionOrderCreateCommand> creation) {
+    private void process(String message, Consumer<AuctionOrderCreateCommand> creation) {
+        EventEnvelope<AuctionWonEvent> envelope = objectMapper.readValue(message, ENVELOPE_TYPE);
         log.info("낙찰 이벤트 수신. eventType={}, auctionId={}, winnerId={}",
                 envelope.eventType(), envelope.aggregateId(), envelope.recipientId());
         try {

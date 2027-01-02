@@ -6,6 +6,7 @@ import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
@@ -24,7 +25,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -132,8 +132,8 @@ class ProductSearchServiceTest {
         @Test
         void 가격_범위를_주면_그_범위로_조회한_상품을_반환한다() {
             // given
-            BigDecimal minPrice = new BigDecimal("5000");
-            BigDecimal maxPrice = new BigDecimal("10000");
+            Long minPrice = 5_000L;
+            Long maxPrice = 10_000L;
             given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), eq(minPrice), eq(maxPrice), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
@@ -152,8 +152,8 @@ class ProductSearchServiceTest {
             // given
             UUID categoryId = category.getCategoryId();
             String keyword = "김치";
-            BigDecimal minPrice = new BigDecimal("5000");
-            BigDecimal maxPrice = new BigDecimal("10000");
+            Long minPrice = 5_000L;
+            Long maxPrice = 10_000L;
             given(categoryRepository.findAllDescendantIds(categoryId)).willReturn(List.of());
             given(productRepository.findDisplayProductsWithFilters(eq(List.of(categoryId)), eq(keyword), eq(minPrice), eq(maxPrice), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
@@ -377,7 +377,7 @@ class ProductSearchServiceTest {
                 sellerId,
                 title,
                 "맛있는 " + title,
-                new BigDecimal("8000"),
+                new Money(8_000),
                 50,
                 category,
                 ProductType.GENERAL

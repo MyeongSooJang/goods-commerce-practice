@@ -11,6 +11,7 @@ import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.model.Claims;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
@@ -29,7 +30,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -128,7 +128,7 @@ class AuctionDepositRefundRequestFlowTest {
     private Order auctionOrder() {
         Order order = Order.createForAuction(
                 UUID.randomUUID().toString().substring(0, 14), auctionId, buyerId, "낙찰 상품", null, null);
-        order.addItem(UUID.randomUUID(), sellerId, "낙찰 상품", BigDecimal.valueOf(10_000), 1, null);
+        order.addItem(UUID.randomUUID(), sellerId, "낙찰 상품", new Money(10_000), 1, null);
         return order;
     }
 
@@ -167,6 +167,6 @@ class AuctionDepositRefundRequestFlowTest {
 
     private ApiResponse<PaymentRefundResultResponse> response(Order order) {
         return ApiResponse.success(new PaymentRefundResultResponse(
-                order.getOrderId(), BigDecimal.valueOf(10_000), "SUCCEEDED", LocalDateTime.of(2026, 1, 1, 12, 0)));
+                order.getOrderId(), 10_000L, "SUCCEEDED", LocalDateTime.of(2026, 1, 1, 12, 0)));
     }
 }

@@ -12,9 +12,9 @@ import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.AuctionStatus;
 import com.goods.auction.domain.enumtype.BidStatus;
+import com.goods.auction.domain.model.Money;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,15 +53,15 @@ class AuctionWinnerChangeServiceTest {
                                  "테스트 상품",
                                  "test/thumbnail.jpg",
                                  UUID.randomUUID(),
-                                 new BigDecimal("10000"),
-                                 new BigDecimal("1000"),
+                                 new Money(10_000),
+                                 new Money(1_000),
                                  WON_AT.minusHours(1),
                                  WON_AT);
         auction.start();
         auction.changeToPendingPayment(WON_AT);
         auctionId = auction.getAuctionId();
-        firstBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("100000"));
-        secondBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("95000"));
+        firstBid = Bid.place(auction, UUID.randomUUID(), new Money(100_000));
+        secondBid = Bid.place(auction, UUID.randomUUID(), new Money(95_000));
         secondBid.outbid();
         given(auctionRepository.findByIdWithLock(auctionId)).willReturn(auction);
     }

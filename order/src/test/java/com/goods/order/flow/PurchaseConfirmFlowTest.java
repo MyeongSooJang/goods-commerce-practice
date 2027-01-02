@@ -14,6 +14,7 @@ import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.model.OrderProduct;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
@@ -28,7 +29,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -168,7 +168,7 @@ class PurchaseConfirmFlowTest {
                                              "경매 상품",
                                              null,
                                              LocalDateTime.now().plusDays(1));
-        order.addItem(UUID.randomUUID(), sellerId, "경매 상품", BigDecimal.valueOf(1_000), 1, null);
+        order.addItem(UUID.randomUUID(), sellerId, "경매 상품", new Money(1_000), 1, null);
         order.acceptWin("주소", "상세", "12345", "수령인", "01000000000", LocalDateTime.now());
         return deliver(orderRepository.save(order));
     }
@@ -219,7 +219,7 @@ class PurchaseConfirmFlowTest {
     private void inspect(ReturnRequest returnRequest, InspectionResult result) {
         given(paymentClient.requestSellerRefund(any())).willReturn(ApiResponse.success(new PaymentRefundResultResponse(
                 returnRequest.getOrderItem().getOrder().getOrderId(),
-                BigDecimal.valueOf(2_000),
+                2_000,
                 "SUCCEEDED",
                 LocalDateTime.of(2026, 1, 1, 12, 0)
         )));

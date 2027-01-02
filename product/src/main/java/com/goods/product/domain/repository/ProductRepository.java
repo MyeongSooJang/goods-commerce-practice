@@ -3,7 +3,6 @@ package com.goods.product.domain.repository;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.enumtype.ProductType;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,8 +18,8 @@ public interface ProductRepository {
     Page<Product> findDisplayProductsWithFilters(
             List<UUID> categoryIds,
             String keyword,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
+            Long minPrice,
+            Long maxPrice,
             ProductType type,
             Pageable pageable
     );

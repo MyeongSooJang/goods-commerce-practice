@@ -1,11 +1,10 @@
 package com.goods.ai.presentation.dto.response;
 
 import com.goods.ai.application.dto.AuctionPriceRecommendationResult;
-import java.math.BigDecimal;
 
 public record AuctionPriceRecommendationResponse(
-        BigDecimal expectedFinalPrice,
-        BigDecimal recommendedBidPrice,
+        long expectedFinalPrice,
+        long recommendedBidPrice,
         String priceReason,
         String notes
 ) {

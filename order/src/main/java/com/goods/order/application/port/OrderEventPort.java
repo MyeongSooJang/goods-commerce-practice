@@ -5,7 +5,6 @@ import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.PurchaseConfirmationType;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -34,5 +33,5 @@ public interface OrderEventPort {
     void announceReturnRequested(Order order, List<OrderItem> returnItems);
 
     /** 반품 완료(환불 끝)를 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceReturnCompleted(Order order, ReturnRequest returnRequest, OrderItem orderItem, BigDecimal refundedAmount);
+    void announceReturnCompleted(Order order, ReturnRequest returnRequest, OrderItem orderItem, long refundedAmount);
 }

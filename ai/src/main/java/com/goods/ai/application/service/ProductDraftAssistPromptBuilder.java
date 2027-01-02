@@ -61,7 +61,7 @@ public class ProductDraftAssistPromptBuilder {
         builder.append("- PRICE 필드가 있으면 suggestedPrice를 채운다.\n");
         builder.append("- suggestedKeywords는 검색/요약 참고용 핵심 키워드 3~5개 이내로 작성한다.\n");
         builder.append("- notes에는 판매자가 추가 확인해야 할 내용을 짧게 정리한다.\n");
-        builder.append("- 가격은 숫자만 반환하고 통화 기호나 쉼표를 넣지 않는다.\n");
+        builder.append("- 가격은 원 단위 정수만 반환하고 소수점, 통화 기호, 쉼표를 넣지 않는다.\n");
         builder.append("- PRICE 필드가 없으면 suggestedPrice는 0으로 반환한다.\n");
         builder.append("- TITLE, DESCRIPTION, PRICE 외 필드는 무시한다.\n");
         builder.append("- 각 텍스트 응답은 해당 입력칸의 maxLength를 초과하지 않도록 작성한다.\n");

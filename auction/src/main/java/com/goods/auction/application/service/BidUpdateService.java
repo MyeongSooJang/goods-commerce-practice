@@ -61,7 +61,7 @@ public class BidUpdateService {
         applicationEventPublisher.publishEvent(new BidPlacedEvent(
                 auctionId,
                 bid.getBidderId(),
-                bid.getBidPrice(),
+                bid.getBidPrice().amount(),
                 auction.getEndedAt()
         ));
     }

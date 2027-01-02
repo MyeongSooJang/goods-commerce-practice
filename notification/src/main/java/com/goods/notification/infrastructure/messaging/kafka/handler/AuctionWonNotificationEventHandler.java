@@ -4,7 +4,6 @@ import com.goods.notification.application.service.NotificationService;
 import com.goods.notification.infrastructure.messaging.kafka.contract.AuctionWonPayload;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.common.event.contract.EventEnvelope;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -49,7 +48,7 @@ public class AuctionWonNotificationEventHandler implements NotificationEventHand
                 typedEvent.aggregateId(),
                 typedEvent.recipientId(),
                 typedEvent.payload().auctionTitle(),
-                toLongAmount(typedEvent.payload().finalPrice()),
+                typedEvent.payload().finalPrice(),
                 toKoreaLocalDateTime(typedEvent.occurredAt())
         );
     }
@@ -74,13 +73,5 @@ public class AuctionWonNotificationEventHandler implements NotificationEventHand
 
     private LocalDateTime toKoreaLocalDateTime(Instant instant) {
         return LocalDateTime.ofInstant(instant, KOREA_ZONE_ID);
-    }
-
-    private long toLongAmount(BigDecimal amount) {
-        try {
-            return amount.longValueExact();
-        } catch (ArithmeticException e) {
-            throw new InvalidEventPayloadException("payload.finalPrice는 정수 금액이어야 합니다.", e);
-        }
     }
 }

@@ -2,6 +2,7 @@ package com.goods.order.application.service;
 
 import com.goods.order.application.dto.AuctionOrderCreateCommand;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.OrderRepository;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
@@ -51,15 +52,15 @@ public class OrderAuctionCreateService {
                 wonProduct.paymentDueAt()
         );
         order.recordAuctionDeposit(
-                wonProduct.finalPrice(),
-                wonProduct.orderPrice()
+                Money.ofNullable(wonProduct.finalPrice()),
+                new Money(wonProduct.orderPrice())
         );
 
         order.addItem(
                 wonProduct.productId(),
                 wonProduct.sellerId(),
                 wonProduct.auctionTitle(),
-                wonProduct.orderPrice(),
+                new Money(wonProduct.orderPrice()),
                 1,
                 wonProduct.thumbnailKey()
         );

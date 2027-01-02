@@ -4,16 +4,17 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
+import com.goods.order.domain.model.Money;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public record OrderDetailResult(
         UUID orderId,
         String orderNumber,
-        BigDecimal totalPrice,
+        long totalPrice,
         LocalDateTime createdAt,
         String address,
         String addressDetail,
@@ -37,7 +38,7 @@ public record OrderDetailResult(
         return new OrderDetailResult(
                 order.getOrderId(),
                 order.getOrderNumber(),
-                order.getTotalPrice(),
+                order.getTotalPrice().amount(),
                 order.getCreatedAt(),
                 order.getAddress(),
                 order.getAddressDetail(),
@@ -47,7 +48,7 @@ public record OrderDetailResult(
                 order.getItemCount(),
                 order.getStatus(),
                 order.getOrderType(),
-                order.getAuctionDepositAmount(),
+                Optional.ofNullable(order.getAuctionDepositAmount()).map(Money::amount).orElse(null),
                 hasOngoingReturn,
                 items
         );

@@ -1,6 +1,5 @@
 package com.goods.order.application.dto;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -19,8 +18,8 @@ public record AuctionOrderCreateCommand(
             UUID sellerId,
             String auctionTitle,
             String thumbnailKey,
-            BigDecimal finalPrice,
-            BigDecimal orderPrice,
+            Long finalPrice,
+            long orderPrice,
             LocalDateTime paymentDueAt
     ) {
     }

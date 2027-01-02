@@ -6,6 +6,7 @@ import com.goods.common.security.auth.resolver.CurrentMemberArgumentResolver;
 import com.goods.order.OrderFixture;
 import com.goods.order.common.exception.GlobalExceptionHandler;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
@@ -26,7 +27,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -69,7 +69,7 @@ class AuctionDepositForfeitAcknowledgeFlowTest {
             "null, null",
             "null, false"
     }, nullValues = "null")
-    void 보증금을_잃을_수_있는_발송_전_취소는_확인하지_않으면_409이고_아무것도_바꾸지_않는다(BigDecimal finalPrice,
+    void 보증금을_잃을_수_있는_발송_전_취소는_확인하지_않으면_409이고_아무것도_바꾸지_않는다(Long finalPrice,
                                                                   Boolean acknowledged) throws Exception
     {
         // given
@@ -88,7 +88,7 @@ class AuctionDepositForfeitAcknowledgeFlowTest {
 
     @ParameterizedTest(name = "낙찰가 {0}")
     @CsvSource(value = {"110000", "null"}, nullValues = "null")
-    void 보증금_몰수를_확인한_발송_전_취소는_진행한다(BigDecimal finalPrice) throws Exception {
+    void 보증금_몰수를_확인한_발송_전_취소는_진행한다(Long finalPrice) throws Exception {
         // given
         Order order = saveConfirmed(auctionOrder(finalPrice));
 
@@ -104,7 +104,7 @@ class AuctionDepositForfeitAcknowledgeFlowTest {
     @Test
     void 보증금이_0인_이위_주문은_확인_값_없이_취소한다() throws Exception {
         // given
-        Order order = saveConfirmed(auctionOrder(BigDecimal.valueOf(99_000)));
+        Order order = saveConfirmed(auctionOrder(99_000L));
 
         // when
         ResultActions response = cancel(order, null);
@@ -130,7 +130,7 @@ class AuctionDepositForfeitAcknowledgeFlowTest {
     @Test
     void 보증금이_있는_주문도_반품만_신청하면_확인_값이_필요_없다() throws Exception {
         // given
-        Order order = saveConfirmed(auctionOrder(BigDecimal.valueOf(110_000)));
+        Order order = saveConfirmed(auctionOrder(110_000L));
         jdbcTemplate.update("UPDATE order_service.order_items SET order_item_status = 'DELIVERED' WHERE order_id = ?", order.getOrderId());
         jdbcTemplate.update("UPDATE order_service.orders SET order_status = 'DELIVERED' WHERE order_id = ?", order.getOrderId());
 
@@ -142,12 +142,12 @@ class AuctionDepositForfeitAcknowledgeFlowTest {
         assertThat(statuses(order)).isEqualTo("DELIVERED/RETURN_REQUESTED");
     }
 
-    private Order auctionOrder(BigDecimal finalPrice) {
-        BigDecimal orderPrice = BigDecimal.valueOf(99_000);
+    private Order auctionOrder(Long finalPrice) {
+        Money orderPrice = new Money(99_000);
         Order order = Order.createForAuction(
                 UUID.randomUUID().toString().substring(0, 14), UUID.randomUUID(), buyerId, "낙찰 상품", null, null);
         order.addItem(UUID.randomUUID(), sellerId, "낙찰 상품", orderPrice, 1, null);
-        order.recordAuctionDeposit(finalPrice, orderPrice);
+        order.recordAuctionDeposit(Money.ofNullable(finalPrice), orderPrice);
         return order;
     }
 
@@ -158,7 +158,7 @@ class AuctionDepositForfeitAcknowledgeFlowTest {
             deliveryRepository.saveAll(saved.prepareDeliveries());
         });
         given(paymentClient.requestRefund(any())).willReturn(ApiResponse.success(new PaymentRefundResultResponse(
-                order.getOrderId(), order.getTotalPrice(), "SUCCEEDED", LocalDateTime.of(2026, 1, 1, 12, 0))));
+                order.getOrderId(), order.getTotalPrice().amount(), "SUCCEEDED", LocalDateTime.of(2026, 1, 1, 12, 0))));
         return order;
     }
 

@@ -58,11 +58,11 @@ public record TossPayment(
         );
     }
 
-    public long findCanceledAmount() {
+    public Money findCanceledAmount() {
         return cancels.stream()
                 .filter(TossPaymentCancel::isDone)
-                .mapToLong(TossPaymentCancel::cancelAmount)
-                .sum();
+                .map(cancel -> new Money(cancel.cancelAmount()))
+                .reduce(Money.ZERO, Money::plus);
     }
 
     public LocalDateTime findLastCanceledAt() {

@@ -42,7 +42,7 @@ public class AuctionCloseService {
     {
         auction.changeToPendingPayment(wonAt);
         auctionEventPort.announceAuctionWon(auction, winningBid);
-        auctionEventPort.announceClosedSold(auction, winningBid.getBidPrice());
+        auctionEventPort.announceClosedSold(auction, winningBid.getBidPrice().amount());
     }
 
     private void closeAsUnsold(Auction auction) {

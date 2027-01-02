@@ -7,7 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.goods.auction.common.exception.CustomException;
 import com.goods.auction.common.exception.ErrorCode;
 import com.goods.auction.domain.enumtype.AuctionStatus;
-import java.math.BigDecimal;
+import com.goods.auction.domain.model.Money;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,8 +28,8 @@ class AuctionTest {
                                          "테스트 상품",
                                          "test/thumbnail.jpg",
                                          UUID.randomUUID(),
-                                         new BigDecimal("10000"),
-                                         new BigDecimal("1000"),
+                                         new Money(10_000),
+                                         new Money(1_000),
                                          STARTED_AT,
                                          ENDED_AT);
         auction.start();
@@ -40,7 +40,7 @@ class AuctionTest {
     void 확인_중인_입찰이_있으면_다시_입찰할_수_없다() {
         Auction auction = ongoingAuction();
 
-        assertThatThrownBy(() -> auction.validatePendingBid(bidderId, new BigDecimal("12000"), null, true, STARTED_AT))
+        assertThatThrownBy(() -> auction.validatePendingBid(bidderId, new Money(12_000), null, true, STARTED_AT))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.PENDING_BID_EXISTS);
@@ -50,7 +50,7 @@ class AuctionTest {
     void 현재_최고_입찰자는_다시_입찰할_수_없다() {
         Auction auction = ongoingAuction();
 
-        assertThatThrownBy(() -> auction.validatePendingBid(bidderId, new BigDecimal("12000"), bidderId, false, STARTED_AT))
+        assertThatThrownBy(() -> auction.validatePendingBid(bidderId, new Money(12_000), bidderId, false, STARTED_AT))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.HIGHEST_BIDDER_CANNOT_REBID);
@@ -60,7 +60,7 @@ class AuctionTest {
     void 확인_중인_입찰이_없으면_시작가로_첫_입찰을_할_수_있다() {
         Auction auction = ongoingAuction();
 
-        assertThatCode(() -> auction.validatePendingBid(bidderId, new BigDecimal("10000"), null, false, STARTED_AT))
+        assertThatCode(() -> auction.validatePendingBid(bidderId, new Money(10_000), null, false, STARTED_AT))
                 .doesNotThrowAnyException();
     }
 
@@ -69,7 +69,7 @@ class AuctionTest {
         Auction auction = ongoingAuction();
 
         assertThatCode(() -> auction.validatePendingBid(bidderId,
-                                                        new BigDecimal("10000"),
+                                                        new Money(10_000),
                                                         null,
                                                         false,
                                                         ENDED_AT.minusNanos(1_000)))
@@ -81,7 +81,7 @@ class AuctionTest {
         Auction auction = ongoingAuction();
 
         assertThatThrownBy(() -> auction.validatePendingBid(bidderId,
-                                                        new BigDecimal("10000"),
+                                                        new Money(10_000),
                                                         null,
                                                         false,
                                                         ENDED_AT))
@@ -213,8 +213,8 @@ class AuctionTest {
                               "테스트 상품",
                               "test/thumbnail.jpg",
                               sellerId,
-                              new BigDecimal("10000"),
-                              new BigDecimal("1000"),
+                              new Money(10_000),
+                              new Money(1_000),
                               STARTED_AT,
                               ENDED_AT);
     }

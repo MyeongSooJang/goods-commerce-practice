@@ -85,7 +85,7 @@ public class TossPaymentGatewayImpl implements TossPaymentGateway {
             return new TossPaymentConfirmation(
                     approvedPaymentKey,
                     approvedOrderId,
-                    totalAmount.asLong(),
+                    objectMapper.treeToValue(totalAmount, Long.class),
                     OffsetDateTime.parse(approvedAt).toLocalDateTime(),
                     findText(response, "method"),
                     findText(response.path("transfer"), "bankCode"),

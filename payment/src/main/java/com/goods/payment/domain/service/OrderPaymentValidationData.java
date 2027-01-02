@@ -8,7 +8,7 @@ public record OrderPaymentValidationData(
         List<OrderPaymentValidationItemData> orderItems
 ) {
 
-    public void validatePayableAmount(long requestedAmount) {
+    public void validatePayableAmount(Money requestedAmount) {
         if (orderItems == null || orderItems.isEmpty()) {
             throw new InvalidCardPaymentRequestException("주문 결제 검증 결과에 주문 항목이 없습니다.");
         }
@@ -19,7 +19,7 @@ public record OrderPaymentValidationData(
             }
             total = total.plus(orderItem.validateAndFindLineAmount());
         }
-        if (!total.equals(new Money(requestedAmount))) {
+        if (!total.equals(requestedAmount)) {
             throw new InvalidCardPaymentRequestException("주문 항목 합계와 요청 결제 금액이 일치하지 않습니다.");
         }
     }

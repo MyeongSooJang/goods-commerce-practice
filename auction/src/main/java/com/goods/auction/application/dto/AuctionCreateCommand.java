@@ -1,10 +1,9 @@
 package com.goods.auction.application.dto;
 
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import java.math.BigDecimal;
+import jakarta.validation.constraints.Positive;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -20,12 +19,12 @@ public record AuctionCreateCommand(
         String thumbnailKey,
 
         @NotNull
-        @DecimalMin(value = "0", inclusive = false)
-        BigDecimal startPrice,
+        @Positive
+        Long startPrice,
 
         @NotNull
-        @DecimalMin(value = "0", inclusive = false)
-        BigDecimal bidUnit,
+        @Positive
+        Long bidUnit,
 
         @NotNull
         LocalDateTime startedAt,

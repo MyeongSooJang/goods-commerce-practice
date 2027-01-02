@@ -5,7 +5,6 @@ import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.InspectionResult;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -13,7 +12,7 @@ public record ReturnInspectResult(
         UUID returnRequestId,
         ReturnRequestStatus status,
         InspectionResult inspectionResult,
-        BigDecimal refundedAmount,
+        long refundedAmount,
         LocalDateTime processedAt
 ) {
 
@@ -35,7 +34,7 @@ public record ReturnInspectResult(
                 returnRequest.getReturnRequestId(),
                 returnRequest.getStatus(),
                 returnRequest.getInspectionResult(),
-                BigDecimal.ZERO,
+                0L,
                 processedAt
         );
     }

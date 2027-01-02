@@ -1,19 +1,18 @@
 package com.goods.auction.domain.entity;
 
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
+import com.goods.auction.domain.model.Money;
 import org.springframework.stereotype.Component;
 
 @Component
 public class BidPolicy {
-    private static final BigDecimal FEE_RATE = new BigDecimal("0.10");
+    private static final long FEE_RATE_PERCENT = 10L;
 
-    public static BigDecimal calculateBidFee(BigDecimal bidPrice) {
-        return bidPrice.multiply(FEE_RATE).setScale(0, RoundingMode.HALF_UP);
+    public static Money calculateBidFee(Money bidPrice) {
+        return bidPrice.percent(FEE_RATE_PERCENT);
     }
 
-    public static BigDecimal calculateRemainingPayment(BigDecimal finalPrice) {
-        return finalPrice.subtract(calculateBidFee(finalPrice));
+    public static Money calculateRemainingPayment(Money finalPrice) {
+        return finalPrice.minus(calculateBidFee(finalPrice));
     }
 }

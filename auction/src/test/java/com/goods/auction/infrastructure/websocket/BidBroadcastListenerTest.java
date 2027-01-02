@@ -5,7 +5,6 @@ import static org.mockito.Mockito.verify;
 import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.domain.enumtype.BidFailureReason;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -32,7 +31,7 @@ class BidBroadcastListenerTest {
         BidPlacedEvent event = new BidPlacedEvent(
                 auctionId,
                 UUID.randomUUID(),
-                new BigDecimal("11000"),
+                11_000,
                 LocalDateTime.now().plusMinutes(30)
         );
 

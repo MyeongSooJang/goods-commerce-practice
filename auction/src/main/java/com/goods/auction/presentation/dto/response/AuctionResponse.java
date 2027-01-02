@@ -2,7 +2,6 @@ package com.goods.auction.presentation.dto.response;
 
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.enumtype.AuctionStatus;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -12,9 +11,9 @@ public record AuctionResponse(
         String productTitle,
         String thumbnailKey,
         UUID sellerId,
-        BigDecimal startPrice,
-        BigDecimal bidUnit,
-        BigDecimal currentHighestPrice,
+        long startPrice,
+        long bidUnit,
+        Long currentHighestPrice,
         LocalDateTime startedAt,
         LocalDateTime scheduledCloseAt,
         LocalDateTime endedAt,
@@ -30,9 +29,9 @@ public record AuctionResponse(
                 auction.getProductTitle(),
                 auction.getThumbnailKey(),
                 auction.getSellerId(),
-                auction.getStartPrice(),
-                auction.getBidUnit(),
-                auction.getCurrentHighestPrice(),
+                auction.getStartPrice().amount(),
+                auction.getBidUnit().amount(),
+                auction.getCurrentHighestPrice() == null ? null : auction.getCurrentHighestPrice().amount(),
                 auction.getStartedAt(),
                 auction.getScheduledCloseAt(),
                 auction.getEndedAt(),

@@ -14,6 +14,7 @@ public class JacksonConfig {
     public JsonMapper objectMapper() {
         return JsonMapper.builder()
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
                 .findAndAddModules()
                 .build();
     }
