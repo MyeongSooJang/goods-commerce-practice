@@ -27,6 +27,8 @@ public interface EscrowRepository {
      */
     List<Escrow> findAllByOrderIdAndSellerMemberId(UUID orderId, UUID sellerMemberId);
 
+    List<Escrow> findAllByOrderIdAndSellerMemberIdForUpdate(UUID orderId, UUID sellerMemberId);
+
     /**
      * 배송완료처럼 주문 단위 이벤트가 들어올 때 해당 주문의 escrow 전체를 조회한다.
      */

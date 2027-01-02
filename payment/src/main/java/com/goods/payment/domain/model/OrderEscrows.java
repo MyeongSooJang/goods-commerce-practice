@@ -53,6 +53,12 @@ public class OrderEscrows {
         return escrows;
     }
 
+    public Optional<Escrow> findHeldEscrow() {
+        return escrows.stream()
+                .filter(Escrow::isHeld)
+                .findFirst();
+    }
+
     public List<UUID> findEscrowIds() {
         return escrows.stream()
                 .map(Escrow::getId)

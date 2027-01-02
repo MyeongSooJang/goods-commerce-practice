@@ -16,6 +16,8 @@ class AuctionDepositTest {
     private static final LocalDateTime FORFEITED_AT = HELD_AT.plusDays(2);
     private static final LocalDateTime RETURNED_AT = HELD_AT.plusDays(3);
 
+    private static final LocalDateTime APPLIED_AT = HELD_AT.plusDays(5);
+
     private final UUID bidderId = UUID.randomUUID();
 
     @Test
@@ -108,6 +110,100 @@ class AuctionDepositTest {
         assertThatThrownBy(() -> forfeiture.recordReturn(RETURNED_AT.plusDays(1)))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(forfeiture.getReturnedAt()).isEqualTo(RETURNED_AT);
+    }
+
+    @Test
+    void 보증금을_판매_대금에_합치면_APPLIED가_되고_에스크로_금액이_보증금만큼_늘어난다() {
+        AuctionDeposit deposit = heldDeposit();
+        Escrow escrow = heldEscrow();
+
+        deposit.applyTo(escrow, bidderId, APPLIED_AT);
+
+        assertThat(deposit.getStatus()).isEqualTo(AuctionDepositStatus.APPLIED);
+        assertThat(deposit.getUpdatedAt()).isEqualTo(APPLIED_AT);
+        assertThat(escrow.getAmount()).isEqualTo(new Money(30_000));
+        assertThat(escrow.getOriginalAmount()).isEqualTo(new Money(27_000));
+        assertThat(escrow.hasAuctionDeposit()).isTrue();
+    }
+
+    @Test
+    void 구매자가_다른_보증금은_합칠_수_없다() {
+        AuctionDeposit deposit = heldDeposit();
+        Escrow escrow = heldEscrow();
+
+        assertThatThrownBy(() -> deposit.applyTo(escrow, UUID.randomUUID(), APPLIED_AT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(deposit.getStatus()).isEqualTo(AuctionDepositStatus.HELD);
+        assertThat(escrow.getAmount()).isEqualTo(new Money(27_000));
+    }
+
+    @Test
+    void 반환한_보증금은_합칠_수_없다() {
+        AuctionDeposit deposit = heldDeposit();
+        deposit.refundTo(walletOf(bidderId),
+                         UUID.randomUUID(),
+                         RETURNED_AT);
+        Escrow escrow = heldEscrow();
+
+        assertThatThrownBy(() -> deposit.applyTo(escrow, bidderId, APPLIED_AT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(escrow.getAmount()).isEqualTo(new Money(27_000));
+    }
+
+    @Test
+    void 몰수한_보증금은_합칠_수_없다() {
+        AuctionDeposit deposit = heldDeposit();
+        forfeit(deposit);
+        Escrow escrow = heldEscrow();
+
+        assertThatThrownBy(() -> deposit.applyTo(escrow, bidderId, APPLIED_AT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(escrow.getAmount()).isEqualTo(new Money(27_000));
+    }
+
+    @Test
+    void 이미_풀린_에스크로에는_합칠_수_없다() {
+        AuctionDeposit deposit = heldDeposit();
+        Escrow escrow = heldEscrow();
+        escrow.release(HELD_AT.plusHours(1));
+
+        assertThatThrownBy(() -> deposit.applyTo(escrow, bidderId, APPLIED_AT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(deposit.getStatus()).isEqualTo(AuctionDepositStatus.HELD);
+        assertThat(escrow.getAmount()).isEqualTo(new Money(27_000));
+    }
+
+    @Test
+    void 판매_대금에_합친_보증금은_몰수할_수_없다() {
+        AuctionDeposit deposit = heldDeposit();
+        deposit.applyTo(heldEscrow(), bidderId, APPLIED_AT);
+
+        assertThatThrownBy(() -> forfeit(deposit))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(deposit.getStatus()).isEqualTo(AuctionDepositStatus.APPLIED);
+    }
+
+    @Test
+    void 판매_대금에_합친_보증금은_반환할_수_없다() {
+        AuctionDeposit deposit = heldDeposit();
+        deposit.applyTo(heldEscrow(), bidderId, APPLIED_AT);
+        Wallet wallet = walletOf(bidderId);
+
+        assertThat(deposit.isRefundable()).isFalse();
+        assertThatThrownBy(() -> deposit.refundTo(wallet,
+                                                  UUID.randomUUID(),
+                                                  RETURNED_AT))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(wallet.getBalance()).isEqualTo(new Money(10_000));
+    }
+
+    private Escrow heldEscrow() {
+        return Escrow.hold(UUID.randomUUID(),
+                           UUID.randomUUID(),
+                           UUID.randomUUID(),
+                           UUID.randomUUID(),
+                           new Money(27_000),
+                           HELD_AT);
     }
 
     private AuctionDeposit heldDeposit() {

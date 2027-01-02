@@ -7,7 +7,9 @@ import java.util.UUID;
 public record EscrowReleaseCommand(
         UUID orderId,
         UUID sellerMemberId,
-        ConfirmationType confirmationType
+        ConfirmationType confirmationType,
+        UUID auctionId,
+        UUID buyerMemberId
 ) {
 
     public EscrowReleaseCommand {
@@ -20,5 +22,9 @@ public record EscrowReleaseCommand(
         if (confirmationType == null) {
             throw new InvalidOrderPaymentRequestException("구매 확정 유형은 필수입니다.");
         }
+    }
+
+    public boolean isAuctionPurchase() {
+        return auctionId != null && buyerMemberId != null;
     }
 }

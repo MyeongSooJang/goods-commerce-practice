@@ -142,6 +142,16 @@ public class AuctionDeposit extends AssignedIdEntity {
                                                forfeitedAt);
     }
 
+    public void applyTo(Escrow escrow,
+                        UUID buyerMemberId,
+                        LocalDateTime appliedAt)
+    {
+        validateApplicable(buyerMemberId);
+        escrow.addAuctionDeposit(depositAmount);
+        this.status = AuctionDepositStatus.APPLIED;
+        this.updatedAt = Objects.requireNonNull(appliedAt);
+    }
+
     public boolean isRefundable() {
         return isHeld() || this.status == AuctionDepositStatus.FORFEITED;
     }
@@ -154,6 +164,10 @@ public class AuctionDeposit extends AssignedIdEntity {
         return isHeld() && bidId.equals(this.bidId);
     }
 
+    public boolean isHeldBy(UUID memberId) {
+        return isHeld() && bidderId.equals(memberId);
+    }
+
     public void validateOutbidBy(Money newDepositAmount) {
         if (!newDepositAmount.isGreaterThan(depositAmount)) {
             throw new AuctionDepositNotHigherException();
@@ -163,6 +177,12 @@ public class AuctionDeposit extends AssignedIdEntity {
     private void validateHeld() {
         if (!isHeld()) {
             throw new IllegalStateException("현재 HOLD 상태의 경매 예치금만 몰수할 수 있습니다.");
+        }
+    }
+
+    private void validateApplicable(UUID buyerMemberId) {
+        if (!isHeldBy(buyerMemberId)) {
+            throw new IllegalStateException("구매자가 건 HOLD 상태의 경매 예치금만 판매 대금에 합칠 수 있습니다.");
         }
     }
 

@@ -12,6 +12,8 @@ public record OrderPurchaseConfirmedMessage(
         UUID orderId,
         UUID sellerMemberId,
         Instant confirmedAt,
-        ConfirmationType confirmationType // 구매 확정 방식
+        ConfirmationType confirmationType, // 구매 확정 방식
+        UUID auctionId,
+        UUID buyerMemberId
 ) {
 }
