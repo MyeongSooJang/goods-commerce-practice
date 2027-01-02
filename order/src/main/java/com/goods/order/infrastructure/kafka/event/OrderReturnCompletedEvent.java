@@ -6,7 +6,6 @@ import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.OrderEventType;
 import com.goods.common.event.contract.EventEnvelope;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -16,14 +15,14 @@ public record OrderReturnCompletedEvent(
         UUID sellerId,
         UUID returnRequestId,
         UUID orderItemId,
-        BigDecimal refundedAmount,
+        long refundedAmount,
         Instant completedAt
 ) {
     public static EventEnvelope<OrderReturnCompletedEvent> envelopeOf(
             Order order,
             ReturnRequest returnRequest,
             OrderItem orderItem,
-            BigDecimal refundedAmount
+            long refundedAmount
     ) {
         UUID eventId = UUID.randomUUID();
         Instant now = Instant.now();

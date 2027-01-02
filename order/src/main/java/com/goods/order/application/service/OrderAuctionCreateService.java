@@ -2,6 +2,7 @@ package com.goods.order.application.service;
 
 import com.goods.order.application.dto.AuctionOrderCreateCommand;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,7 +41,7 @@ public class OrderAuctionCreateService {
                 wonProduct.productId(),
                 wonProduct.sellerId(),
                 wonProduct.auctionTitle(),
-                wonProduct.orderPrice(),
+                new Money(wonProduct.orderPrice()),
                 1,
                 wonProduct.thumbnailKey()
         );

@@ -8,13 +8,13 @@ import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.ProductOrderStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.model.OrderProduct;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -84,7 +84,7 @@ class OrderTest {
         Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1), product(SECOND_SELLER_ID, 5_000, 2));
 
         // then
-        assertThat(order.getTotalPrice()).isEqualByComparingTo("20000");
+        assertThat(order.getTotalPrice()).isEqualTo(new Money(20_000));
         assertThat(order.getItemCount()).isEqualTo(2);
         assertThat(order.getRepresentativeProductName()).isEqualTo("상품");
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
@@ -94,7 +94,7 @@ class OrderTest {
     @CsvSource({"INSUFFICIENT_STOCK, INSUFFICIENT_STOCK", "NOT_FOR_SALE, PRODUCT_NOT_ORDERABLE"})
     void 구매할_수_없는_상품이_있으면_주문을_만들_수_없다(ProductOrderStatus status, ErrorCode errorCode) {
         // given
-        OrderProduct product = product(FIRST_SELLER_ID, BigDecimal.TEN, 1, status);
+        OrderProduct product = product(FIRST_SELLER_ID, 10, 1, status);
 
         // when & then
         assertErrorCode(() -> order(BUYER_ID, product), errorCode);
@@ -106,16 +106,16 @@ class OrderTest {
         Order order = confirmedOrder();
 
         // when & then
-        assertErrorCode(() -> order.validatePaymentAmount(new BigDecimal("19999")), ErrorCode.INVALID_PAYMENT_AMOUNT);
+        assertErrorCode(() -> order.validatePaymentAmount(new Money(19_999)), ErrorCode.INVALID_PAYMENT_AMOUNT);
     }
 
     @Test
-    void 결제_금액은_소수점_자릿수가_달라도_값이_같으면_통과한다() {
+    void 결제_금액이_주문_금액과_같으면_통과한다() {
         // given
         Order order = confirmedOrder();
 
         // when & then
-        assertThatCode(() -> order.validatePaymentAmount(new BigDecimal("20000.00"))).doesNotThrowAnyException();
+        assertThatCode(() -> order.validatePaymentAmount(new Money(20_000))).doesNotThrowAnyException();
     }
 
     @Test

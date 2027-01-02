@@ -29,7 +29,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -144,7 +143,7 @@ class OrderCreateServiceTest {
             );
 
             when(productPort.deductStock(anyList()))
-                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1000))));
+                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, 1_000L)));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
@@ -170,7 +169,7 @@ class OrderCreateServiceTest {
             );
 
             when(productPort.deductStock(anyList()))
-                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.INSUFFICIENT_STOCK, BigDecimal.valueOf(1000))));
+                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.INSUFFICIENT_STOCK, 1_000L)));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
@@ -196,7 +195,7 @@ class OrderCreateServiceTest {
             );
 
             when(productPort.deductStock(anyList()))
-                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.NOT_FOR_SALE, BigDecimal.valueOf(1000))));
+                    .thenReturn(List.of(productInfo(productId1, sellerId1, ProductOrderStatus.NOT_FOR_SALE, 1_000L)));
 
             assertThatThrownBy(() -> orderCreateService.createByDeposit(memberId, command))
                     .isInstanceOf(CustomException.class)
@@ -305,8 +304,8 @@ class OrderCreateServiceTest {
 
         private List<ProductInfo> validProducts() {
             return List.of(
-                    productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1000)),
-                    productInfo(productId2, sellerId2, ProductOrderStatus.ORDERABLE, BigDecimal.valueOf(1500))
+                    productInfo(productId1, sellerId1, ProductOrderStatus.ORDERABLE, 1_000L),
+                    productInfo(productId2, sellerId2, ProductOrderStatus.ORDERABLE, 1_500L)
             );
         }
 
@@ -318,7 +317,7 @@ class OrderCreateServiceTest {
                 UUID productId,
                 UUID sellerId,
                 ProductOrderStatus status,
-                BigDecimal price
+                Long price
         ) {
             return new ProductInfo(
                     productId,

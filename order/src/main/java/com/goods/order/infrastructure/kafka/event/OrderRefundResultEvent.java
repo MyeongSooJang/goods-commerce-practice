@@ -5,14 +5,13 @@ import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.RefundStatus;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 public record OrderRefundResultEvent(
         UUID orderId,
         UUID orderCancelRequestId,
-        BigDecimal totalRefundAmount,
+        Long totalRefundAmount,
         String status,
         Instant occurredAt
 ) {

@@ -20,7 +20,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -69,9 +68,9 @@ class PaymentClientAdapterTest {
     }
 
     @Test
-    void 결제_금액은_payment가_받을_수_있는_원_단위_정수로_보낸다() {
+    void 주문_금액과_상품별_금액을_그대로_payment에_보낸다() {
         // given
-        BigDecimal price = new BigDecimal("6900.00");
+        long price = 6_900;
         PaymentRequestOrderLine line = new PaymentRequestOrderLine(UUID.randomUUID(), UUID.randomUUID(), price, 1, price);
         given(paymentClient.requestPayment(any()))
                 .willReturn(ApiResponse.success(new PaymentResultResponse(UUID.randomUUID(), price, "SUCCESS", null)));
@@ -83,9 +82,9 @@ class PaymentClientAdapterTest {
         // then
         ArgumentCaptor<ExternalPaymentRequest> request = ArgumentCaptor.forClass(ExternalPaymentRequest.class);
         verify(paymentClient).requestPayment(request.capture());
-        assertThat(request.getValue().totalPrice()).hasToString("6900");
-        assertThat(request.getValue().orderLines().getFirst().unitPriceSnapshot()).hasToString("6900");
-        assertThat(request.getValue().orderLines().getFirst().lineTotalPrice()).hasToString("6900");
+        assertThat(request.getValue().totalPrice()).isEqualTo(6_900);
+        assertThat(request.getValue().orderLines().getFirst().unitPriceSnapshot()).isEqualTo(6_900);
+        assertThat(request.getValue().orderLines().getFirst().lineTotalPrice()).isEqualTo(6_900);
     }
 
     private PaymentRefundRequest refundRequest() {

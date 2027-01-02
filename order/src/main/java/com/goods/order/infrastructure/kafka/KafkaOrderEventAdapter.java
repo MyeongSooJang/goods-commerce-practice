@@ -18,7 +18,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -92,7 +91,7 @@ public class KafkaOrderEventAdapter implements OrderEventPort {
             Order order,
             ReturnRequest returnRequest,
             OrderItem orderItem,
-            BigDecimal refundedAmount
+            long refundedAmount
     ) {
         try {
             String payload = objectMapper.writeValueAsString(

@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.goods.order.OrderFixture.order;
+import static com.goods.order.OrderFixture.product;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -49,8 +51,8 @@ class OrderSearchServiceTest {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
-        Order order1 = mock(Order.class);
-        Order order2 = mock(Order.class);
+        Order order1 = order(memberId, product(UUID.randomUUID(), 1_000, 1));
+        Order order2 = order(memberId, product(UUID.randomUUID(), 1_000, 1));
 
         Page<Order> orderPage = new PageImpl<>(List.of(order1, order2), pageable, 2);
 
@@ -85,7 +87,7 @@ class OrderSearchServiceTest {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
-        Order order = mock(Order.class);
+        Order order = order(memberId, product(UUID.randomUUID(), 1_000, 1));
         Page<Order> orderPage = new PageImpl<>(List.of(order), pageable, 1);
 
         when(orderRepository.findByBuyerIdAndOrderType(memberId, OrderType.AUCTION, null, DEFAULT_FROM, DEFAULT_TO, pageable)).thenReturn(orderPage);
@@ -101,7 +103,7 @@ class OrderSearchServiceTest {
         UUID memberId = UUID.randomUUID();
         Pageable pageable = PageRequest.of(0, 10);
 
-        Order order = mock(Order.class);
+        Order order = order(memberId, product(UUID.randomUUID(), 1_000, 1));
         Page<Order> orderPage = new PageImpl<>(List.of(order), pageable, 1);
 
         when(orderRepository.findByBuyerIdAndOrderType(memberId, null, "닭갈비", DEFAULT_FROM, DEFAULT_TO, pageable)).thenReturn(orderPage);
@@ -118,20 +120,19 @@ class OrderSearchServiceTest {
         @Test
         @DisplayName("주문이 존재하면 상세 정보를 반환한다")
         void 본인_주문이_있으면_그_주문의_상세를_반환한다() {
-            UUID orderId = UUID.randomUUID();
             UUID memberId = UUID.randomUUID();
 
-            Order order = mock(Order.class);
+            Order order = order(memberId, product(UUID.randomUUID(), 1_000, 1));
+            UUID orderId = order.getOrderId();
 
             when(orderRepository.findByOrderIdAndBuyerId(orderId, memberId))
                     .thenReturn(Optional.of(order));
-            when(order.getOrderId()).thenReturn(orderId);
-            when(order.getItems()).thenReturn(List.of());
 
             OrderDetailResult result = orderSearchService.getOrderDetail(orderId, memberId);
 
             assertThat(result.orderId()).isEqualTo(orderId);
-            assertThat(result.items()).isEmpty();
+            assertThat(result.totalPrice()).isEqualTo(1_000);
+            assertThat(result.items()).hasSize(1);
         }
 
         @Test

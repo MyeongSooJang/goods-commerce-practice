@@ -34,7 +34,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -94,7 +93,7 @@ class OrderRefundFlowTest {
 
         // then
         assertThat(result.refundStatus()).isEqualTo(RefundStatus.SUCCEEDED);
-        assertThat(result.refundedAmount()).isEqualByComparingTo("10000");
+        assertThat(result.refundedAmount()).isEqualTo(10_000);
         assertThat(itemStatus()).isEqualTo("CANCELED");
         assertThat(orderStatus()).isEqualTo("CANCELED");
         assertThat(deliveryStatus()).isEqualTo("CANCELED");
@@ -111,7 +110,7 @@ class OrderRefundFlowTest {
 
         // then
         assertThat(result.refundStatus()).isEqualTo(RefundStatus.PROCESSING);
-        assertThat(result.refundedAmount()).isEqualByComparingTo("0");
+        assertThat(result.refundedAmount()).isZero();
         assertThat(itemStatus()).isEqualTo("CANCEL_PROCESSING");
         assertThat(canceledEventCount()).isZero();
     }
@@ -239,7 +238,7 @@ class OrderRefundFlowTest {
 
         // then
         assertThat(result.status()).isEqualTo(ReturnRequestStatus.FAILED);
-        assertThat(result.refundedAmount()).isEqualByComparingTo("0");
+        assertThat(result.refundedAmount()).isZero();
         assertThat(returnStatus(returnRequestId)).isEqualTo("FAILED");
         assertThat(itemStatus()).isEqualTo("DELIVERED");
         verifyNoInteractions(paymentClient);
@@ -289,7 +288,7 @@ class OrderRefundFlowTest {
 
     private ApiResponse<PaymentRefundResultResponse> response(String refundStatus) {
         return ApiResponse.success(new PaymentRefundResultResponse(
-                orderId, BigDecimal.valueOf(10_000), refundStatus, LocalDateTime.of(2026, 1, 1, 12, 0)));
+                orderId, 10_000, refundStatus, LocalDateTime.of(2026, 1, 1, 12, 0)));
     }
 
     private String resultMessage(UUID refundRequestId, String status) {

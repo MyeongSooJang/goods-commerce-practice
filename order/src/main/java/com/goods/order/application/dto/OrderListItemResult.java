@@ -5,14 +5,13 @@ import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record OrderListItemResult(
         UUID orderId,
         String orderNumber,
-        BigDecimal totalPrice,
+        long totalPrice,
         OrderStatus status,
         OrderType orderType,
         LocalDateTime createdAt,
@@ -31,7 +30,7 @@ public record OrderListItemResult(
         return new OrderListItemResult(
                 order.getOrderId(),
                 order.getOrderNumber(),
-                order.getTotalPrice(),
+                order.getTotalPrice().amount(),
                 order.getStatus(),
                 order.getOrderType(),
                 order.getCreatedAt(),

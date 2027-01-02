@@ -10,6 +10,7 @@ import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.PaymentStatus;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +22,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -51,7 +51,7 @@ class AuctionWinAcceptServiceTest {
     @BeforeEach
     void setUp() {
         order = Order.createForAuction("20260101000001", UUID.randomUUID(), WINNER_ID, "낙찰 상품", null, null);
-        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", BigDecimal.valueOf(1_000), 1, null);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new Money(1_000), 1, null);
         command = new AuctionWinAcceptCommand(order.getOrderId(), "주소", "상세", "12345", "수령인", "01000000000");
         given(orderRepository.findByOrderIdAndBuyerIdForUpdate(order.getOrderId(), WINNER_ID)).willReturn(Optional.of(order));
     }
@@ -99,6 +99,6 @@ class AuctionWinAcceptServiceTest {
 
     private void givenPaymentStatus(PaymentStatus status) {
         given(paymentPort.requestPayment(any()))
-                .willReturn(new PaymentResult(order.getOrderId(), order.getTotalPrice(), status, null));
+                .willReturn(new PaymentResult(order.getOrderId(), order.getTotalPrice().amount(), status, null));
     }
 }

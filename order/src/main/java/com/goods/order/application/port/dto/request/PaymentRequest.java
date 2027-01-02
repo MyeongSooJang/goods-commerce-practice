@@ -2,7 +2,6 @@ package com.goods.order.application.port.dto.request;
 
 import com.goods.order.domain.entity.Order;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -10,7 +9,7 @@ import java.util.UUID;
 public record PaymentRequest(
         UUID orderId,
         UUID buyerId,
-        BigDecimal totalPrice,
+        long totalPrice,
         Instant requestedAt,
         List<PaymentRequestOrderLine> paymentRequestOrderLines
 ) {
@@ -22,7 +21,7 @@ public record PaymentRequest(
         return new PaymentRequest(
                 order.getOrderId(),
                 order.getBuyerId(),
-                order.getTotalPrice(),
+                order.getTotalPrice().amount(),
                 requestedAt,
                 orderLines
         );

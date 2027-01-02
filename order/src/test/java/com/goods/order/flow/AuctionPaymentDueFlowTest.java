@@ -5,6 +5,7 @@ import com.goods.order.application.service.OrderSearchService;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
 import com.goods.order.infrastructure.kafka.consumer.AuctionEventConsumer;
@@ -18,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -49,16 +49,31 @@ class AuctionPaymentDueFlowTest {
 
         // then
         assertThat(order.getPaymentDueAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 12, 0));
-        assertThatThrownBy(() -> orderSearchService.getPaymentValidation(order.getOrderId(), new BigDecimal("90000")))
+        assertThatThrownBy(() -> orderSearchService.getPaymentValidation(order.getOrderId(), 90_000))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.AUCTION_PAYMENT_OVERDUE);
     }
 
+    @Test
+    void 소수점_자리가_붙은_낙찰_금액도_원_단위_주문_금액으로_저장한다() {
+        // given
+        UUID auctionId = UUID.randomUUID();
+
+        // when
+        auctionEventConsumer.consume(wonMessage(auctionId, "2026-01-01T12:00:00"));
+        entityManager.flush();
+        entityManager.clear();
+
+        // then
+        Order order = orderRepository.findByAuctionId(auctionId).orElseThrow();
+        assertThat(order.getTotalPrice()).isEqualTo(new Money(90_000));
+    }
+
     private EventEnvelope<AuctionWonEvent> wonMessage(UUID auctionId, String paymentDueAt) {
         String message = """
                 {"eventId": "%s", "eventType": "AUCTION_WON", "aggregateId": "%s", "recipientId": "%s",
-                 "payload": {"auctionTitle": "낙찰 상품", "finalPrice": 100000, "orderPrice": 90000,
+                 "payload": {"auctionTitle": "낙찰 상품", "finalPrice": 100000.00, "orderPrice": 90000.00,
                              "productId": "%s", "sellerId": "%s", "paymentDueAt": "%s"}}
                 """.formatted(UUID.randomUUID(), auctionId, UUID.randomUUID(),
                               UUID.randomUUID(), UUID.randomUUID(), paymentDueAt);

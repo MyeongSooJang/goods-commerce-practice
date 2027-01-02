@@ -28,7 +28,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -165,7 +164,7 @@ class PurchaseConfirmFlowTest {
     private void inspect(ReturnRequest returnRequest, InspectionResult result) {
         given(paymentClient.requestSellerRefund(any())).willReturn(ApiResponse.success(new PaymentRefundResultResponse(
                 returnRequest.getOrderItem().getOrder().getOrderId(),
-                BigDecimal.valueOf(2_000),
+                2_000,
                 "SUCCEEDED",
                 LocalDateTime.of(2026, 1, 1, 12, 0)
         )));

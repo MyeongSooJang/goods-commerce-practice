@@ -3,14 +3,13 @@ package com.goods.order.application.dto;
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 
-import java.math.BigDecimal;
 import java.util.UUID;
 
 public record OrderItemDetailResult(
         UUID orderItemId,
         UUID productId,
         String productName,
-        BigDecimal unitPrice,
+        long unitPrice,
         Integer quantity,
         OrderItemStatus status,
         String thumbnailKey,
@@ -25,7 +24,7 @@ public record OrderItemDetailResult(
                 item.getOrderItemId(),
                 item.getProductId(),
                 item.getProductNameSnapshot(),
-                item.getUnitPriceSnapshot(),
+                item.getUnitPriceSnapshot().amount(),
                 item.getQuantity(),
                 item.getStatus(),
                 thumbnailUrl,

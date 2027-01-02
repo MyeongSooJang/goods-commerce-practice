@@ -3,18 +3,16 @@ package com.goods.order.application.dto;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 
 public record PaymentValidationResult(
-        BigDecimal totalAmount,
+        long totalAmount,
         List<OrderLine> items
 ) {
     public static PaymentValidationResult from(Order order) {
         return new PaymentValidationResult(
-                order.getTotalPrice().setScale(0, RoundingMode.HALF_UP),
+                order.getTotalPrice().amount(),
                 order.getItems().stream()
                         .map(OrderLine::from)
                         .toList()
@@ -24,13 +22,13 @@ public record PaymentValidationResult(
     record OrderLine(
             UUID orderItemId,
             UUID sellerId,
-            BigDecimal lineAmount
+            long lineAmount
     ) {
         static OrderLine from(OrderItem item) {
             return new OrderLine(
                     item.getOrderItemId(),
                     item.getSellerId(),
-                    item.calculateTotalPrice().setScale(0, RoundingMode.HALF_UP)
+                    item.calculateTotalPrice().amount()
             );
         }
     }

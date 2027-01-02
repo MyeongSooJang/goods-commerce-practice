@@ -2,9 +2,9 @@ package com.goods.order;
 
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.ProductOrderStatus;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.model.OrderProduct;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -27,10 +27,10 @@ public final class OrderFixture {
     }
 
     public static OrderProduct product(UUID sellerId, long price, int quantity) {
-        return product(sellerId, BigDecimal.valueOf(price), quantity, ProductOrderStatus.ORDERABLE);
+        return product(sellerId, price, quantity, ProductOrderStatus.ORDERABLE);
     }
 
-    public static OrderProduct product(UUID sellerId, BigDecimal price, int quantity, ProductOrderStatus status) {
-        return new OrderProduct(UUID.randomUUID(), sellerId, "상품", price, quantity, null, status);
+    public static OrderProduct product(UUID sellerId, long price, int quantity, ProductOrderStatus status) {
+        return new OrderProduct(UUID.randomUUID(), sellerId, "상품", new Money(price), quantity, null, status);
     }
 }

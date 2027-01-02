@@ -6,7 +6,6 @@ import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.enumtype.ReturnRequestStatus;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -19,7 +18,7 @@ public record ReturnRequestListItemResult(
         String productName,
         String thumbnailKey,
         Integer quantity,
-        BigDecimal refundableAmount,
+        long refundableAmount,
         String reason,
         String detailReason,
         LocalDateTime requestedAt,
@@ -27,14 +26,14 @@ public record ReturnRequestListItemResult(
         ReturnRequestStatus status,
         LocalDateTime processedAt,
         ResponsibilityType responsibilityType,
-        BigDecimal refundedAmount,
+        Long refundedAmount,
         String rejectReason
 ) {
 
     public static ReturnRequestListItemResult from(ReturnRequest returnRequest) {
         OrderItem item = returnRequest.getOrderItem();
         Claim claim = returnRequest.getClaim();
-        BigDecimal refundable = item.getUnitPriceSnapshot().multiply(BigDecimal.valueOf(item.getQuantity()));
+        long refundable = item.calculateTotalPrice().amount();
 
         boolean isCompleted = returnRequest.getStatus() == ReturnRequestStatus.COMPLETED;
         boolean isFailed = returnRequest.getStatus() == ReturnRequestStatus.FAILED;

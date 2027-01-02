@@ -6,22 +6,23 @@ import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
 import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.model.Money;
+import com.goods.order.domain.model.MoneyConverter;
 import com.goods.order.domain.model.OrderProduct;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,9 +45,9 @@ public class Order {
     @Column(name = "buyer_id", nullable = false)
     private UUID buyerId;
 
-    @DecimalMin("0.00")
-    @Column(name = "total_price", nullable = false, precision = 19, scale = 2)
-    private BigDecimal totalPrice;
+    @Convert(converter = MoneyConverter.class)
+    @Column(name = "total_price", nullable = false)
+    private Money totalPrice;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "order_status", nullable = false, length = 30)
@@ -103,7 +104,7 @@ public class Order {
             UUID orderId,
             String orderNumber,
             UUID buyerId,
-            BigDecimal totalPrice,
+            Money totalPrice,
             OrderStatus status,
             OrderType orderType,
             LocalDateTime createdAt,
@@ -155,7 +156,7 @@ public class Order {
                 UUID.randomUUID(),
                 orderNumber,
                 buyerId,
-                BigDecimal.ZERO,
+                Money.ZERO,
                 OrderStatus.CREATED,
                 OrderType.NORMAL,
                 LocalDateTime.now(),
@@ -187,7 +188,7 @@ public class Order {
                 UUID.randomUUID(),
                 orderNumber,
                 buyerId,
-                BigDecimal.ZERO,
+                Money.ZERO,
                 OrderStatus.CREATED,
                 OrderType.AUCTION,
                 LocalDateTime.now(),
@@ -259,7 +260,7 @@ public class Order {
             UUID productId,
             UUID sellerId,
             String productName,
-            BigDecimal unitPrice,
+            Money unitPrice,
             Integer quantity,
             String thumbnailKeySnapshot
     ) {
@@ -272,7 +273,7 @@ public class Order {
                 quantity,
                 thumbnailKeySnapshot);
         this.items.add(orderItem);
-        this.totalPrice = this.totalPrice.add(orderItem.calculateTotalPrice());
+        this.totalPrice = this.totalPrice.plus(orderItem.calculateTotalPrice());
     }
 
     public boolean cancelByPaymentFailure() {
@@ -378,14 +379,14 @@ public class Order {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void validatePaymentAmount(BigDecimal amount) {
+    public void validatePaymentAmount(Money amount) {
         if (!hasTotalPrice(amount)) {
             throw new CustomException(ErrorCode.INVALID_PAYMENT_AMOUNT);
         }
     }
 
-    public boolean hasTotalPrice(BigDecimal amount) {
-        return amount.compareTo(this.totalPrice) == 0;
+    public boolean hasTotalPrice(Money amount) {
+        return this.totalPrice.equals(amount);
     }
 
     public boolean hasItemCount(int count) {

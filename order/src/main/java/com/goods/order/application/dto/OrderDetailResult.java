@@ -4,7 +4,6 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -12,7 +11,7 @@ import java.util.UUID;
 public record OrderDetailResult(
         UUID orderId,
         String orderNumber,
-        BigDecimal totalPrice,
+        long totalPrice,
         LocalDateTime createdAt,
         String address,
         String addressDetail,
@@ -34,7 +33,7 @@ public record OrderDetailResult(
         return new OrderDetailResult(
                 order.getOrderId(),
                 order.getOrderNumber(),
-                order.getTotalPrice(),
+                order.getTotalPrice().amount(),
                 order.getCreatedAt(),
                 order.getAddress(),
                 order.getAddressDetail(),

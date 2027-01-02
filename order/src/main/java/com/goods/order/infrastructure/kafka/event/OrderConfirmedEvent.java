@@ -4,16 +4,15 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderEventType;
 import com.goods.common.event.contract.EventEnvelope;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
 public record OrderConfirmedEvent(
-        BigDecimal totalPrice,
+        long totalPrice,
         UUID auctionId
 ) {
     public static EventEnvelope<OrderConfirmedEvent> envelopeOf(Order order) {
-        OrderConfirmedEvent payload = new OrderConfirmedEvent(order.getTotalPrice(), order.getAuctionId());
+        OrderConfirmedEvent payload = new OrderConfirmedEvent(order.getTotalPrice().amount(), order.getAuctionId());
         return new EventEnvelope<>(
                 UUID.randomUUID(),
                 OrderEventType.ORDER_CONFIRMED.name(),
