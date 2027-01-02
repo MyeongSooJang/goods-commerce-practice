@@ -34,13 +34,16 @@ public class AuctionCloseService {
             return;
         }
         bidRepository.findActiveByAuctionId(auctionId)
-                .ifPresentOrElse(winningBid -> closeAsSold(auction, winningBid),
+                .ifPresentOrElse(winningBid -> closeAsSold(auction, winningBid, now),
                                  () -> closeAsUnsold(auction));
     }
 
-    private void closeAsSold(Auction auction, Bid winningBid) {
+    private void closeAsSold(Auction auction,
+                             Bid winningBid,
+                             LocalDateTime wonAt)
+    {
         BigDecimal finalPrice = winningBid.getBidPrice();
-        auction.changeToPendingPayment();
+        auction.changeToPendingPayment(wonAt);
         auctionEventPort.announceAuctionWon(auction,
                                             winningBid.getBidderId(),
                                             finalPrice,

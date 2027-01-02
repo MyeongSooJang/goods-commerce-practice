@@ -73,6 +73,17 @@ class AuctionCloseServiceTest {
     }
 
     @Test
+    void 마감이_늦게_처리되면_처리된_시각부터_결제_기한을_센다() {
+        LocalDateTime closedAt = ENDED_AT.plusSeconds(40);
+        Bid winningBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.of(winningBid));
+
+        auctionCloseService.close(auctionId, closedAt);
+
+        assertThat(auction.getPaymentDueAt()).isEqualTo(closedAt.plusHours(24));
+    }
+
+    @Test
     void 입찰이_없으면_유찰로_마감한다() {
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.empty());
 

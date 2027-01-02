@@ -121,7 +121,7 @@ stateDiagram-v2
 | 상황 | 처리 |
 |---|---|
 | 확인 중인 입찰이 있음 | 마감을 미룸. 1분을 넘으면 `[관리자 확인 필요]` 경고 로그 |
-| 최고 입찰이 있음 | `PENDING_PAYMENT`. 보증금을 뺀 90%로 낙찰 발행 |
+| 최고 입찰이 있음 | `PENDING_PAYMENT`. 결제 기한을 처리 시각부터 24시간으로 저장하고, 보증금을 뺀 90%로 낙찰 발행 |
 | 입찰이 없음 | `FAILED` |
 
 연장은 입찰이 **확정될 때** 판단한다.
@@ -215,8 +215,8 @@ Note over SC: AuctionSchedulerService.endExpiredAuctions (10초 주기)
 SC->>AS: 만료된 경매 종료 처리 (findEndableIds + 경매별 비관락)
 Note over AS: PENDING bid가 있으면 결과가 올 때까지 마감을 미룸 (1분 초과 시 경고 로그)
 alt ACTIVE bid 존재
-    Note over AS: status → PENDING_PAYMENT
-    AS->>K: AUCTION_WON 발행 (productId, sellerId, finalPrice, orderPrice, 낙찰자)
+    Note over AS: status → PENDING_PAYMENT, 결제 기한 저장
+    AS->>K: AUCTION_WON 발행 (productId, sellerId, finalPrice, orderPrice, paymentDueAt, 낙찰자)
     AS->>K: AUCTION_CLOSED_SOLD 발행
 else ACTIVE bid 없음
     Note over AS: status → FAILED (유찰)

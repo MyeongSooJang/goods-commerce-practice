@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.goods.auction.common.exception.CustomException;
 import com.goods.auction.common.exception.ErrorCode;
+import com.goods.auction.domain.enumtype.AuctionStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -127,5 +128,25 @@ class AuctionTest {
     @CsvSource({"60, false", "61, true"})
     void 마감이_1분을_넘게_미뤄지면_지연으로_본다(long secondsAfterEnd, boolean delayed) {
         assertThat(ongoingAuction().isCloseDelayedAt(ENDED_AT.plusSeconds(secondsAfterEnd))).isEqualTo(delayed);
+    }
+
+    @Test
+    void 낙찰되면_결제_대기가_되고_결제_기한은_낙찰된_때부터_24시간이다() {
+        Auction auction = ongoingAuction();
+
+        auction.changeToPendingPayment(LocalDateTime.of(2027, 1, 1, 13, 0, 5));
+
+        assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
+        assertThat(auction.getPaymentDueAt()).isEqualTo(LocalDateTime.of(2027, 1, 2, 13, 0, 5));
+    }
+
+    @Test
+    void 이미_낙찰된_경매는_결제_기한을_다시_정할_수_없다() {
+        Auction auction = ongoingAuction();
+        auction.changeToPendingPayment(ENDED_AT);
+
+        assertThatThrownBy(() -> auction.changeToPendingPayment(ENDED_AT.plusHours(1)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(auction.getPaymentDueAt()).isEqualTo(ENDED_AT.plusHours(24));
     }
 }

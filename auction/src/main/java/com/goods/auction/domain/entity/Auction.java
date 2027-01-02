@@ -32,6 +32,7 @@ public class Auction {
     private static final long EXTEND_THRESHOLD_SECONDS = 30L;
     private static final long EXTEND_AMOUNT_SECONDS = 10L;
     private static final long CLOSE_DELAY_WARNING_MINUTES = 1L;
+    private static final long PAYMENT_PERIOD_HOURS = 24L;
     private static final BigDecimal MIN_PRICE_UNIT = new BigDecimal("500");
 
     @Id
@@ -71,6 +72,9 @@ public class Auction {
 
     @Column(name = "ended_at", nullable = false)
     private LocalDateTime endedAt;
+
+    @Column(name = "payment_due_at")
+    private LocalDateTime paymentDueAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -221,11 +225,12 @@ public class Auction {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void changeToPendingPayment() {
+    public void changeToPendingPayment(LocalDateTime wonAt) {
         if (this.status != AuctionStatus.ONGOING) {
             throw new IllegalStateException("진행 중인 경매만 결제 대기로 전환할 수 있습니다");
         }
         this.status = AuctionStatus.PENDING_PAYMENT;
+        this.paymentDueAt = wonAt.plusHours(PAYMENT_PERIOD_HOURS);
         this.updatedAt = LocalDateTime.now();
     }
 

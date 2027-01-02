@@ -52,8 +52,13 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
     public void announceAuctionWon(Auction auction, UUID winnerId, BigDecimal finalPrice, BigDecimal orderPrice) {
         EventEnvelope<AuctionWonPayload> envelope = envelope(
                 AuctionEventTypes.AUCTION_WON, auction.getAuctionId(), winnerId,
-                new AuctionWonPayload(auction.getProductTitle(), auction.getThumbnailKey(), finalPrice,
-                        auction.getProductId(), auction.getSellerId(), orderPrice));
+                new AuctionWonPayload(auction.getProductTitle(),
+                                      auction.getThumbnailKey(),
+                                      finalPrice,
+                                      auction.getProductId(),
+                                      auction.getSellerId(),
+                                      orderPrice,
+                                      auction.getPaymentDueAt()));
         saveOutbox(OutboxEvent.create(auction.getAuctionId(), "AUCTION", AuctionEventTypes.AUCTION_WON,
                 KafkaTopics.AUCTION_WON, auction.getAuctionId().toString(), serializeForOutbox(envelope)));
     }
