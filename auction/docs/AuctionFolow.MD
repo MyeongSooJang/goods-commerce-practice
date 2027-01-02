@@ -299,6 +299,6 @@ THINK_MIN_MS=2000 THINK_MAX_MS=5000 bash auction/k6/local/live-auction.sh    # 2
 ## 9. 아직 구현하지 않은 것
 
 - payment: 보증금 몰수 처리, 늦은 결제 환불
-- order: 2위 주문 생성(지금은 `auctionId`당 주문 1건만 허용), 1위 주문 정리, 주문 취소와 낙찰 포기 연결
+- order: 2위 주문 생성(지금은 `auctionId`당 주문 1건만 허용), 1위 주문 정리, 주문 취소와 낙찰 포기 연결 (결제 기한 저장, 기한 후 결제 거절, 기한 안 재결제는 구현됨)
 - notification: 2위 승계와 기한 1시간 전 안내 발송
 - 낙찰 메시지의 결제 금액과 기한 표시

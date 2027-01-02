@@ -32,7 +32,8 @@ public class OrderAuctionCreateService {
                 command.auctionId(),
                 command.winnerId(),
                 wonProduct.auctionTitle(),
-                wonProduct.thumbnailKey()
+                wonProduct.thumbnailKey(),
+                wonProduct.paymentDueAt()
         );
 
         order.addItem(

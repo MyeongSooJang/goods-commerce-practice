@@ -119,17 +119,68 @@ class OrderTest {
     }
 
     @Test
-    void 이미_배송지를_정한_낙찰_주문은_다시_수락할_수_없다() {
+    void 결제_기한_안이면_낙찰_주문을_다른_배송지로_다시_수락할_수_있다() {
         // given
-        Order order = Order.createForAuction("20260101000001", UUID.randomUUID(), BUYER_ID, "낙찰 상품", null);
-        order.assignShippingInfo("주소", "상세", "12345", "수령인", "01000000000");
+        Order order = auctionOrder(NOW);
+        acceptWin(order, "주소", NOW.minusHours(1));
+
+        // when
+        acceptWin(order, "다른 주소", NOW);
+
+        // then
+        assertThat(order.getAddress()).isEqualTo("다른 주소");
+    }
+
+    @Test
+    void 결제_기한이_지난_낙찰_주문은_수락할_수_없다() {
+        // given
+        Order order = auctionOrder(NOW);
 
         // when & then
-        assertErrorCode(
-                () -> order.assignShippingInfo("다른 주소", "상세", "12345", "수령인", "01000000000"),
-                ErrorCode.ORDER_ALREADY_ACCEPTED
-        );
+        assertErrorCode(() -> acceptWin(order, "주소", NOW.plusNanos(1)), ErrorCode.AUCTION_PAYMENT_OVERDUE);
+        assertThat(order.getAddress()).isNull();
+    }
+
+    @Test
+    void 이미_결제한_낙찰_주문은_다시_수락할_수_없다() {
+        // given
+        Order order = auctionOrder(NOW);
+        order.confirm();
+
+        // when & then
+        assertErrorCode(() -> acceptWin(order, "주소", NOW), ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
+    }
+
+    @Test
+    void 일반_주문은_낙찰_주문으로_수락할_수_없다() {
+        // given
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1));
+
+        // when & then
+        assertErrorCode(() -> acceptWin(order, "다른 주소", NOW), ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
         assertThat(order.getAddress()).isEqualTo("주소");
+    }
+
+    @Test
+    void 결제_기한이_없는_예전_낙찰_주문은_기한으로_거절하지_않는다() {
+        // given
+        Order order = auctionOrder(null);
+
+        // when & then
+        assertThatCode(() -> order.validatePayableAt(NOW)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 낙찰_주문은_결제에_실패해도_취소되지_않는다() {
+        // given
+        Order order = auctionOrder(NOW);
+
+        // when
+        boolean canceled = order.cancelByPaymentFailure();
+
+        // then
+        assertThat(canceled).isFalse();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
     }
 
     @Test
@@ -330,6 +381,24 @@ class OrderTest {
 
         // when & then
         assertErrorCode(() -> requestClaim(order, UUID.randomUUID()), ErrorCode.ORDER_FORBIDDEN);
+    }
+
+    private Order auctionOrder(LocalDateTime paymentDueAt) {
+        return Order.createForAuction("20260101000001",
+                                      UUID.randomUUID(),
+                                      BUYER_ID,
+                                      "낙찰 상품",
+                                      null,
+                                      paymentDueAt);
+    }
+
+    private void acceptWin(Order order, String address, LocalDateTime now) {
+        order.acceptWin(address,
+                        "상세",
+                        "12345",
+                        "수령인",
+                        "01000000000",
+                        now);
     }
 
     private void cancel(OrderItem orderItem) {

@@ -47,7 +47,8 @@ public class AuctionEventConsumer {
                 event.sellerId(),
                 event.auctionTitle(),
                 event.thumbnailKey(),
-                event.orderPrice()
+                event.orderPrice(),
+                event.paymentDueAt()
         );
     }
 }

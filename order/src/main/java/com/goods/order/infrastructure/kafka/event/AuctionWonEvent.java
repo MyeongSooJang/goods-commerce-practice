@@ -1,6 +1,7 @@
 package com.goods.order.infrastructure.kafka.event;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 public record AuctionWonEvent(
@@ -8,5 +9,6 @@ public record AuctionWonEvent(
         UUID sellerId,
         String auctionTitle,
         String thumbnailKey,
-        BigDecimal orderPrice
+        BigDecimal orderPrice,
+        LocalDateTime paymentDueAt
 ) {}

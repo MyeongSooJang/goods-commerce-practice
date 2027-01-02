@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Slf4j
@@ -36,7 +37,6 @@ public class AuctionWinAcceptService {
             requestPayment(order);
         } catch (CustomException e) {
             log.warn("경매 결제 실패. orderId={}", order.getOrderId());
-            orderEventPort.announcePaymentFailed(order);
             throw e;
         }
 
@@ -52,15 +52,14 @@ public class AuctionWinAcceptService {
     }
 
     private Order acceptWin(UUID memberId, AuctionWinAcceptCommand command) {
-        Order order = orderRepository.findByOrderIdAndBuyerId(command.orderId(), memberId)
+        Order order = orderRepository.findByOrderIdAndBuyerIdForUpdate(command.orderId(), memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
-        order.assignShippingInfo(
-                command.address(),
-                command.addressDetail(),
-                command.zipCode(),
-                command.receiver(),
-                command.receiverPhone()
-        );
+        order.acceptWin(command.address(),
+                        command.addressDetail(),
+                        command.zipCode(),
+                        command.receiver(),
+                        command.receiverPhone(),
+                        LocalDateTime.now());
         return order;
     }
 

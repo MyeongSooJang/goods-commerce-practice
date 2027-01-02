@@ -91,7 +91,7 @@ class OrderDeliveryFlowTest {
     void 결제하지_않은_낙찰_주문은_진행_중으로_본다() {
         // given
         orderRepository.save(Order.createForAuction(
-                buyerId.toString().substring(0, 14), UUID.randomUUID(), buyerId, "낙찰 상품", null));
+                buyerId.toString().substring(0, 14), UUID.randomUUID(), buyerId, "낙찰 상품", null, null));
 
         // when & then
         assertThat(orderSearchService.hasActiveOrder(buyerId)).isTrue();

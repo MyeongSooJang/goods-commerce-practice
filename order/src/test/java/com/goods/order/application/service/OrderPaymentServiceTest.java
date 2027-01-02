@@ -40,7 +40,7 @@ class OrderPaymentServiceTest {
     @BeforeEach
     void setUp() {
         order = order(UUID.randomUUID(), product(UUID.randomUUID(), 1_000, 1));
-        given(orderRepository.findByOrderId(order.getOrderId())).willReturn(Optional.of(order));
+        given(orderRepository.findByOrderIdForUpdate(order.getOrderId())).willReturn(Optional.of(order));
     }
 
     @Test
@@ -76,5 +76,26 @@ class OrderPaymentServiceTest {
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
         verify(orderEventPort).announcePaymentFailed(order);
         verifyNoInteractions(deliveryRepository);
+    }
+
+    @Test
+    void 낙찰_주문은_카드_결제에_실패한_뒤_다시_성공하면_확정된다() {
+        // given
+        Order auctionOrder = Order.createForAuction("20260101000001",
+                                                    UUID.randomUUID(),
+                                                    UUID.randomUUID(),
+                                                    "낙찰 상품",
+                                                    null,
+                                                    null);
+        given(orderRepository.findByOrderIdForUpdate(order.getOrderId())).willReturn(Optional.of(auctionOrder));
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED");
+        verifyNoInteractions(orderEventPort);
+
+        // when
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS");
+
+        // then
+        assertThat(auctionOrder.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        verify(orderEventPort).announceOrderConfirmed(auctionOrder);
     }
 }

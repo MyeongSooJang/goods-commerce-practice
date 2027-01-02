@@ -93,6 +93,9 @@ public class Order {
     @Column(name = "auction_id")
     private UUID auctionId;
 
+    @Column(name = "payment_due_at")
+    private LocalDateTime paymentDueAt;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private final List<OrderItem> items = new ArrayList<>();
 
@@ -113,7 +116,8 @@ public class Order {
             String representativeProductName,
             String representativeThumbnailKey,
             Integer itemCount,
-            UUID auctionId
+            UUID auctionId,
+            LocalDateTime paymentDueAt
     ) {
         this.orderId = Objects.requireNonNull(orderId);
         this.orderNumber = Objects.requireNonNull(orderNumber);
@@ -132,6 +136,7 @@ public class Order {
         this.representativeThumbnailKey = representativeThumbnailKey;
         this.itemCount = Objects.requireNonNull(itemCount);
         this.auctionId = auctionId;
+        this.paymentDueAt = paymentDueAt;
     }
 
     public static Order create(
@@ -163,6 +168,7 @@ public class Order {
                 representativeProduct.name(),
                 representativeProduct.thumbnailKey(),
                 products.size(),
+                null,
                 null
         );
         products.forEach(order::addItem);
@@ -174,7 +180,8 @@ public class Order {
             UUID auctionId,
             UUID buyerId,
             String representativeProductName,
-            String representativeThumbnailKey
+            String representativeThumbnailKey,
+            LocalDateTime paymentDueAt
     ) {
         return new Order(
                 UUID.randomUUID(),
@@ -193,30 +200,48 @@ public class Order {
                 representativeProductName,
                 representativeThumbnailKey,
                 1,
-                Objects.requireNonNull(auctionId)
+                Objects.requireNonNull(auctionId),
+                paymentDueAt
         );
     }
 
-    public void assignShippingInfo(
-            String address,
-            String addressDetail,
-            String zipCode,
-            String receiver,
-            String receiverPhone
-    ) {
-        validateShippingInfoNotAssigned();
+    public void acceptWin(String address,
+                          String addressDetail,
+                          String zipCode,
+                          String receiver,
+                          String receiverPhone,
+                          LocalDateTime now)
+    {
+        if (!isAuction()) {
+            throw new CustomException(ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
+        }
+        validatePayableAt(now);
         this.address = Objects.requireNonNull(address);
         this.addressDetail = Objects.requireNonNull(addressDetail);
         this.zipCode = Objects.requireNonNull(zipCode);
         this.receiver = Objects.requireNonNull(receiver);
         this.receiverPhone = Objects.requireNonNull(receiverPhone);
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = now;
     }
 
-    private void validateShippingInfoNotAssigned() {
-        if (this.address != null) {
-            throw new CustomException(ErrorCode.ORDER_ALREADY_ACCEPTED);
+    public void validatePayableAt(LocalDateTime now) {
+        if (!isAuction()) {
+            return;
         }
+        if (this.status != OrderStatus.CREATED) {
+            throw new CustomException(ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
+        }
+        if (isPaymentOverdueAt(now)) {
+            throw new CustomException(ErrorCode.AUCTION_PAYMENT_OVERDUE);
+        }
+    }
+
+    private boolean isPaymentOverdueAt(LocalDateTime now) {
+        return this.paymentDueAt != null && now.isAfter(this.paymentDueAt);
+    }
+
+    private boolean isAuction() {
+        return this.orderType == OrderType.AUCTION;
     }
 
     private void addItem(OrderProduct product) {
@@ -250,9 +275,13 @@ public class Order {
         this.totalPrice = this.totalPrice.add(orderItem.calculateTotalPrice());
     }
 
-    public void cancelByPaymentFailure() {
+    public boolean cancelByPaymentFailure() {
+        if (isAuction()) {
+            return false;
+        }
         this.status = OrderStatus.CANCELED;
         this.updatedAt = LocalDateTime.now();
+        return true;
     }
 
     public void updateStatusAfterCancel(LocalDateTime now) {

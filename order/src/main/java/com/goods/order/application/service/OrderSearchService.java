@@ -65,6 +65,7 @@ public class OrderSearchService {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
 
+        order.validatePayableAt(LocalDateTime.now());
         order.validatePaymentAmount(amount);
 
         return PaymentValidationResult.from(order);

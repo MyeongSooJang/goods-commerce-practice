@@ -26,7 +26,7 @@ public class OrderPaymentService {
     /** payment가 알려 온 결제 결과를 주문에 반영한다. status는 payment가 보낸 문자열 그대로다. */
     @Transactional
     public void applyPaymentResult(UUID orderId, String paymentStatus) {
-        Order order = orderRepository.findByOrderId(orderId)
+        Order order = orderRepository.findByOrderIdForUpdate(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
 
         PaymentStatus status = PaymentStatus.from(paymentStatus);
@@ -41,7 +41,11 @@ public class OrderPaymentService {
 
     private void handlePaymentFailed(Order order) {
         log.warn("결제 실패 이벤트 수신. orderId={}", order.getOrderId());
-        order.cancelByPaymentFailure();
+        boolean canceled = order.cancelByPaymentFailure();
+        if (!canceled) {
+            log.info("결제 기한까지 다시 결제할 수 있도록 주문을 유지합니다. orderId={}", order.getOrderId());
+            return;
+        }
         orderEventPort.announcePaymentFailed(order);
     }
 

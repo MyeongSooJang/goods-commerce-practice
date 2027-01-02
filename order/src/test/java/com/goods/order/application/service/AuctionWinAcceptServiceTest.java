@@ -50,10 +50,10 @@ class AuctionWinAcceptServiceTest {
 
     @BeforeEach
     void setUp() {
-        order = Order.createForAuction("20260101000001", UUID.randomUUID(), WINNER_ID, "낙찰 상품", null);
+        order = Order.createForAuction("20260101000001", UUID.randomUUID(), WINNER_ID, "낙찰 상품", null, null);
         order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", BigDecimal.valueOf(1_000), 1, null);
         command = new AuctionWinAcceptCommand(order.getOrderId(), "주소", "상세", "12345", "수령인", "01000000000");
-        given(orderRepository.findByOrderIdAndBuyerId(order.getOrderId(), WINNER_ID)).willReturn(Optional.of(order));
+        given(orderRepository.findByOrderIdAndBuyerIdForUpdate(order.getOrderId(), WINNER_ID)).willReturn(Optional.of(order));
     }
 
     @Test
@@ -73,7 +73,7 @@ class AuctionWinAcceptServiceTest {
     }
 
     @Test
-    void 예치금_결제에_실패하면_배송을_만들지_않고_실패를_알린다() {
+    void 예치금_결제에_실패하면_주문은_결제_대기로_남고_재고를_되돌리는_알림을_보내지_않는다() {
         // given
         givenPaymentStatus(PaymentStatus.FAILED);
 
@@ -82,8 +82,8 @@ class AuctionWinAcceptServiceTest {
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.PAYMENT_FAILED);
-        verify(orderEventPort).announcePaymentFailed(order);
-        verifyNoInteractions(deliveryRepository);
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
+        verifyNoInteractions(deliveryRepository, orderEventPort);
     }
 
     @Test
