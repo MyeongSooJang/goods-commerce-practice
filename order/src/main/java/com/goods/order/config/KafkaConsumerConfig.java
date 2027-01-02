@@ -3,7 +3,6 @@ package com.goods.order.config;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.infrastructure.kafka.KafkaConsumerGroups;
 import com.goods.order.infrastructure.kafka.KafkaTopics;
-import com.goods.order.infrastructure.kafka.event.AuctionWonEvent;
 import com.goods.order.infrastructure.kafka.event.PaymentResultEvent;
 import com.goods.common.event.contract.EventEnvelope;
 import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
@@ -68,20 +67,18 @@ public class KafkaConsumerConfig {
         return factory;
     }
 
-    @Bean
-    public ConsumerFactory<String, EventEnvelope<AuctionWonEvent>> auctionWonConsumerFactory() {
-        JacksonJsonDeserializer<EventEnvelope<AuctionWonEvent>> deserializer =
-                new JacksonJsonDeserializer<>(new TypeReference<>() {}, objectMapper);
-        deserializer.addTrustedPackages("*");
-        deserializer.ignoreTypeHeaders();
-        return new DefaultKafkaConsumerFactory<>(commonProps(), new StringDeserializer(), deserializer);
-    }
-
     @Bean(name = "auctionListenerContainerFactory")
-    public ConcurrentKafkaListenerContainerFactory<String, EventEnvelope<AuctionWonEvent>> auctionListenerContainerFactory() {
-        ConcurrentKafkaListenerContainerFactory<String, EventEnvelope<AuctionWonEvent>> factory =
+    public ConcurrentKafkaListenerContainerFactory<String, String> auctionListenerContainerFactory(
+            KafkaTemplate<String, String> kafkaTemplate
+    ) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
-        factory.setConsumerFactory(auctionWonConsumerFactory());
+        factory.setConsumerFactory(new DefaultKafkaConsumerFactory<>(commonProps()));
+        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
+                kafkaTemplate,
+                KafkaTopics.AUCTION_WON_DLQ,
+                JacksonException.class,
+                CustomException.class));
         return factory;
     }
 }

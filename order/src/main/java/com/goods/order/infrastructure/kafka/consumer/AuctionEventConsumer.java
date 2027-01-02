@@ -1,5 +1,7 @@
 package com.goods.order.infrastructure.kafka.consumer;
 
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
 import com.goods.order.application.dto.AuctionOrderCreateCommand;
 import com.goods.order.application.service.OrderAuctionCreateService;
 import com.goods.order.infrastructure.kafka.KafkaTopics;
@@ -15,10 +17,14 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AuctionEventConsumer {
 
+    private static final TypeReference<EventEnvelope<AuctionWonEvent>> ENVELOPE_TYPE = new TypeReference<>() {};
+
     private final OrderAuctionCreateService orderAuctionCreateService;
+    private final ObjectMapper objectMapper;
 
     @KafkaListener(topics = KafkaTopics.AUCTION_WON, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
-    public void consume(EventEnvelope<AuctionWonEvent> envelope) {
+    public void consume(String message) {
+        EventEnvelope<AuctionWonEvent> envelope = objectMapper.readValue(message, ENVELOPE_TYPE);
         log.info("auction.won 이벤트 수신. auctionId={}, winnerId={}", envelope.aggregateId(), envelope.recipientId());
         try {
             orderAuctionCreateService.createFromAuctionWon(toCommand(envelope));

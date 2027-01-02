@@ -1,6 +1,7 @@
 package com.goods.order.flow;
 
-import com.goods.common.event.contract.EventEnvelope;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import com.goods.order.application.service.OrderSearchService;
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
@@ -9,15 +10,13 @@ import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
 import com.goods.order.infrastructure.kafka.consumer.AuctionEventConsumer;
-import com.goods.order.infrastructure.kafka.event.AuctionWonEvent;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -33,7 +32,6 @@ class AuctionPaymentDueFlowTest {
     @Autowired private OrderRepository orderRepository;
     @Autowired private OrderSearchService orderSearchService;
     @Autowired private EntityManager entityManager;
-    @Autowired private JsonMapper jsonMapper;
     @MockitoBean private PaymentClient paymentClient;
 
     @Test
@@ -56,7 +54,7 @@ class AuctionPaymentDueFlowTest {
     }
 
     @Test
-    void 소수점_자리가_붙은_낙찰_금액도_원_단위_주문_금액으로_저장한다() {
+    void 낙찰_메시지의_주문_금액을_주문_금액으로_저장한다() {
         // given
         UUID auctionId = UUID.randomUUID();
 
@@ -70,13 +68,28 @@ class AuctionPaymentDueFlowTest {
         assertThat(order.getTotalPrice()).isEqualTo(new Money(90_000));
     }
 
-    private EventEnvelope<AuctionWonEvent> wonMessage(UUID auctionId, String paymentDueAt) {
-        String message = """
+    @ParameterizedTest
+    @ValueSource(strings = {"90000.5", "90000.00"})
+    void 낙찰_메시지의_금액에_소수점이_있으면_주문을_만들지_않는다(String orderPrice) {
+        // given
+        UUID auctionId = UUID.randomUUID();
+
+        // when & then
+        assertThatThrownBy(() -> auctionEventConsumer.consume(wonMessage(auctionId, "2026-01-01T12:00:00", orderPrice)))
+                .isInstanceOf(JacksonException.class);
+        assertThat(orderRepository.findByAuctionId(auctionId)).isEmpty();
+    }
+
+    private String wonMessage(UUID auctionId, String paymentDueAt) {
+        return wonMessage(auctionId, paymentDueAt, "90000");
+    }
+
+    private String wonMessage(UUID auctionId, String paymentDueAt, String orderPrice) {
+        return """
                 {"eventId": "%s", "eventType": "AUCTION_WON", "aggregateId": "%s", "recipientId": "%s",
-                 "payload": {"auctionTitle": "낙찰 상품", "finalPrice": 100000.00, "orderPrice": 90000.00,
+                 "payload": {"auctionTitle": "낙찰 상품", "finalPrice": 100000, "orderPrice": %s,
                              "productId": "%s", "sellerId": "%s", "paymentDueAt": "%s"}}
-                """.formatted(UUID.randomUUID(), auctionId, UUID.randomUUID(),
+                """.formatted(UUID.randomUUID(), auctionId, UUID.randomUUID(), orderPrice,
                               UUID.randomUUID(), UUID.randomUUID(), paymentDueAt);
-        return jsonMapper.readValue(message, new TypeReference<>() {});
     }
 }

@@ -1,5 +1,9 @@
 package com.goods.product.infrastructure.config;
 
+import tools.jackson.core.JacksonException;
+import org.springframework.kafka.core.KafkaTemplate;
+import com.goods.product.infrastructure.messaging.kafka.KafkaTopics;
+import com.goods.common.messaging.kafka.DlqErrorHandlerFactory;
 import com.goods.product.infrastructure.messaging.kafka.KafkaConsumerGroups;
 import com.goods.common.messaging.kafka.KafkaConsumerProps;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,6 +32,21 @@ public class KafkaConsumerConfig {
         ConcurrentKafkaListenerContainerFactory<String, String> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(consumerFactory);
+        return factory;
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String> auctionWonKafkaListenerContainerFactory(
+            ConsumerFactory<String, String> consumerFactory,
+            KafkaTemplate<String, String> kafkaTemplate
+    ) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(consumerFactory);
+        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
+                kafkaTemplate,
+                KafkaTopics.AUCTION_WON_DLQ,
+                JacksonException.class));
         return factory;
     }
 }

@@ -1,5 +1,6 @@
 package com.goods.payment.infrastructure.client;
 
+import com.goods.payment.infrastructure.config.JacksonConfig;
 import com.goods.payment.domain.service.TossPaymentCancellation;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,7 +27,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
-import tools.jackson.databind.json.JsonMapper;
 
 @DisplayName("TossPaymentGatewayImpl 테스트")
 class TossPaymentGatewayImplTest {
@@ -45,7 +45,7 @@ class TossPaymentGatewayImplTest {
         RestClient.Builder restClientBuilder = RestClient.builder();
         tossServer = MockRestServiceServer.bindTo(restClientBuilder).build();
         TossPaymentsProperties properties = new TossPaymentsProperties(BASE_URL, "client", "secret", "success", "fail", false);
-        tossPaymentGateway = new TossPaymentGatewayImpl(restClientBuilder, properties, JsonMapper.builder().build());
+        tossPaymentGateway = new TossPaymentGatewayImpl(restClientBuilder, properties, new JacksonConfig().objectMapper());
     }
 
     @Test
@@ -218,6 +218,38 @@ class TossPaymentGatewayImplTest {
         assertThat(confirmation.cardCompany()).isEqualTo("현대");
         assertThat(confirmation.rawResponse()).contains("\"totalAmount\":22000").contains("현대");
         assertThat(confirmation.rawResponse()).doesNotContain("secret").doesNotContain("ps_secret_value");
+    }
+
+    @Test
+    @DisplayName("승인 금액에 소수점이 있으면 승인 응답으로 인정하지 않는다")
+    void 승인_금액에_소수점이_있으면_승인_응답으로_인정하지_않는다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/confirm"))
+                .andRespond(withSuccess("""
+                        {"paymentKey": "payment-key", "orderId": "order-1", "totalAmount": 22000.5,
+                         "approvedAt": "2026-01-01T12:00:00+09:00", "method": "카드"}
+                        """, MediaType.APPLICATION_JSON));
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.confirm(PAYMENT_KEY, "order-1", 22_000L))
+                .isInstanceOf(PaymentGatewayException.class)
+                .isNotInstanceOf(PaymentGatewayRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("취소 금액에 소수점이 있으면 취소 응답으로 인정하지 않는다")
+    void 취소_금액에_소수점이_있으면_취소_응답으로_인정하지_않는다() {
+        // given
+        tossServer.expect(requestTo(BASE_URL + "/v1/payments/" + PAYMENT_KEY + "/cancel"))
+                .andRespond(withSuccess("""
+                        {"paymentKey": "payment-key",
+                         "cancels": [{"cancelAmount": 22000.5, "canceledAt": "2026-01-01T12:00:00+09:00"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        // when & then
+        assertThatThrownBy(() -> tossPaymentGateway.cancel(PAYMENT_KEY, "단순 변심", 22_000L, UUID.randomUUID()))
+                .isInstanceOf(PaymentGatewayException.class)
+                .isNotInstanceOf(PaymentGatewayRejectedException.class);
     }
 
     @Test

@@ -19,4 +19,14 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic auctionWonOrderDlqTopic(
+            @Value("${kafka.topic.auction-won-order-dlq.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.AUCTION_WON_DLQ)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
 }
