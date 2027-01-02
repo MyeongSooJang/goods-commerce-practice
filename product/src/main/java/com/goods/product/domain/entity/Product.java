@@ -1,5 +1,6 @@
 package com.goods.product.domain.entity;
 
+import com.goods.product.common.exception.AuctionStockFixedException;
 import com.goods.product.common.exception.ProductAlreadyDeletedException;
 import com.goods.product.common.exception.SellerNotAuthorizedException;
 import com.goods.product.domain.enumtype.ProductStatus;
@@ -26,6 +27,8 @@ import lombok.NoArgsConstructor;
 @Table(name = "product")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Product {
+
+    private static final int AUCTION_STOCK_QUANTITY = 1;
 
     @Id
     @Column(name = "product_id", nullable = false, updatable = false)
@@ -107,7 +110,9 @@ public class Product {
             Category category,
             ProductType type
     ) {
-        return new Product(sellerId, title, description, price, count, category, type);
+        Product product = new Product(sellerId, title, description, price, count, category, type);
+        product.validateAuctionStockOnCreate();
+        return product;
     }
 
     public void validateSeller(UUID requestSellerId) {
@@ -130,11 +135,38 @@ public class Product {
         this.updatedAt = LocalDateTime.now();
     }
 
+    private void validateAuctionStockOnCreate() {
+        if (isAuction() && !Objects.equals(this.stockQuantity, AUCTION_STOCK_QUANTITY)) {
+            throw new AuctionStockFixedException();
+        }
+    }
+
+    public void reviseStock(Integer newStock) {
+        if (Objects.equals(this.stockQuantity, newStock)) {
+            return;
+        }
+        validateStockEditable();
+        updateStock(newStock);
+    }
+
+    public void validateStockEditable() {
+        if (isAuction()) {
+            throw new AuctionStockFixedException();
+        }
+    }
+
     public void updateStock(Integer newStock) {
+        validateAuctionStockLimit(newStock);
         this.stockQuantity = newStock;
         validateSoldOut(newStock);
         validateActive(newStock);
         this.updatedAt = LocalDateTime.now();
+    }
+
+    private void validateAuctionStockLimit(Integer newStock) {
+        if (isAuction() && newStock > AUCTION_STOCK_QUANTITY) {
+            throw new AuctionStockFixedException();
+        }
     }
 
     private void validateActive(Integer newStock) {
@@ -210,6 +242,14 @@ public class Product {
 
     public boolean isActive() {
         return this.status == ProductStatus.ACTIVE && !isDeleted();
+    }
+
+    public boolean isDirectlyPurchasable() {
+        return isActive() && !isAuction();
+    }
+
+    private boolean isAuction() {
+        return this.type == ProductType.AUCTION;
     }
 
     // 도메인 규칙: 상품명 길이 제한

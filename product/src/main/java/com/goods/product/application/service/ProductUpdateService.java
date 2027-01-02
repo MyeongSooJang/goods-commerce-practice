@@ -36,7 +36,7 @@ public class ProductUpdateService {
 
         product.updateProductInfo(command.title(), command.description(), command.price());
         product.updateCategory(category);
-        product.updateStock(command.stockQuantity());
+        product.reviseStock(command.stockQuantity());
 
         Product saved = saveProduct(product);
         productEventPort.announceProductUpdated(saved);
@@ -46,6 +46,7 @@ public class ProductUpdateService {
     public ProductResult increaseStock(String sellerId, String productId, Integer quantity) {
         Product product = findProductWithLock(productId);
         validateSellerAuthorization(product, sellerId);
+        product.validateStockEditable();
         product.increaseStock(quantity);
         Product saved = saveProduct(product);
         return ProductResult.from(saved);
@@ -54,6 +55,7 @@ public class ProductUpdateService {
     public ProductResult decreaseStock(String sellerId, String productId, Integer quantity) {
         Product product = findProductWithLock(productId);
         validateSellerAuthorization(product, sellerId);
+        product.validateStockEditable();
         product.decreaseStock(quantity);
         Product saved = saveProduct(product);
         return ProductResult.from(saved);

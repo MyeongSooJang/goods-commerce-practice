@@ -16,6 +16,7 @@ public enum ErrorCode {
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "카테고리를 찾을 수 없습니다"),
     PRODUCT_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "이미지를 찾을 수 없습니다"),
 
+    AUCTION_STOCK_FIXED(HttpStatus.BAD_REQUEST, "경매 상품의 재고는 1개로 고정되어 있습니다"),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다"),
 
     //403
