@@ -3,6 +3,8 @@ package com.goods.order.application.service;
 import com.goods.order.application.port.OrderEventPort;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.entity.OrderItem;
+import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
@@ -23,6 +25,7 @@ import static com.goods.order.OrderFixture.order;
 import static com.goods.order.OrderFixture.product;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -74,8 +77,32 @@ class OrderPaymentServiceTest {
 
         // then
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.CANCELED);
         verify(orderEventPort).announcePaymentFailed(order);
         verifyNoInteractions(deliveryRepository);
+    }
+
+    @Test
+    void 결제_실패_결과를_두_번_받아도_실패를_한_번만_알린다() {
+        // when
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED");
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED");
+
+        // then
+        verify(orderEventPort, times(1)).announcePaymentFailed(order);
+    }
+
+    @Test
+    void 이미_결제된_주문은_늦게_온_실패_결과로_취소되지_않는다() {
+        // given
+        order.confirm();
+
+        // when
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED");
+
+        // then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+        verifyNoInteractions(orderEventPort);
     }
 
     @Test

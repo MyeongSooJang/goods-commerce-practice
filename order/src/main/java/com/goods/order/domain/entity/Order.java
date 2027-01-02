@@ -275,16 +275,18 @@ public class Order {
         this.totalPrice = this.totalPrice.add(orderItem.calculateTotalPrice());
     }
 
-    public boolean cancelByPaymentFailure() {
+    public boolean cancelByPaymentFailure(LocalDateTime now) {
         if (isAuction()) {
             return false;
         }
-        this.status = OrderStatus.CANCELED;
-        this.updatedAt = LocalDateTime.now();
-        return true;
+        return cancelUnpaid(now);
     }
 
     public boolean cancelByLostWin(LocalDateTime now) {
+        return cancelUnpaid(now);
+    }
+
+    private boolean cancelUnpaid(LocalDateTime now) {
         if (this.status != OrderStatus.CREATED) {
             return false;
         }

@@ -7,6 +7,7 @@ import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.PaymentStatus;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -41,9 +42,10 @@ public class OrderPaymentService {
 
     private void handlePaymentFailed(Order order) {
         log.warn("결제 실패 이벤트 수신. orderId={}", order.getOrderId());
-        boolean canceled = order.cancelByPaymentFailure();
+        boolean canceled = order.cancelByPaymentFailure(LocalDateTime.now());
         if (!canceled) {
-            log.info("결제 기한까지 다시 결제할 수 있도록 주문을 유지합니다. orderId={}", order.getOrderId());
+            log.info("결제 실패로 취소할 주문이 아니어서 그대로 둡니다. orderId={}, type={}, status={}",
+                    order.getOrderId(), order.getOrderType(), order.getStatus());
             return;
         }
         orderEventPort.announcePaymentFailed(order);

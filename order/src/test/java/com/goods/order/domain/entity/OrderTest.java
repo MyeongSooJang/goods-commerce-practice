@@ -176,7 +176,7 @@ class OrderTest {
         Order order = auctionOrder(NOW);
 
         // when
-        boolean canceled = order.cancelByPaymentFailure();
+        boolean canceled = order.cancelByPaymentFailure(NOW);
 
         // then
         assertThat(canceled).isFalse();
