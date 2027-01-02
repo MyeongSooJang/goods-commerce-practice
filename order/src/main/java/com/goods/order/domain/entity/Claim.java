@@ -2,6 +2,7 @@ package com.goods.order.domain.entity;
 
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.enumtype.AuctionDepositHandling;
 import com.goods.order.domain.enumtype.ClaimStatus;
 import com.goods.order.domain.enumtype.ClaimType;
 import com.goods.order.domain.enumtype.RequesterType;
@@ -232,6 +233,16 @@ public class Claim {
 
     public boolean isPaymentRefund() {
         return this.type == ClaimType.PAYMENT_REFUND;
+    }
+
+    public AuctionDepositHandling findAuctionDepositHandling() {
+        if (isCancel()) {
+            return AuctionDepositHandling.FORFEIT;
+        }
+        if (isReturn()) {
+            return AuctionDepositHandling.REFUND;
+        }
+        return null;
     }
 
     public boolean hasRequestedRefund() {

@@ -6,6 +6,7 @@ import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
+import com.goods.order.domain.enumtype.AuctionDepositHandling;
 import com.goods.order.domain.enumtype.PaymentRefundType;
 import com.goods.order.domain.enumtype.PickupType;
 
@@ -89,6 +90,20 @@ public record Claims(List<Claim> claims) {
 
     public PaymentRefundType findRefundType() {
         return findOrder().hasItemCount(claims.size()) ? PaymentRefundType.FULL : PaymentRefundType.PARTIAL;
+    }
+
+    public AuctionDepositHandling findAuctionDepositHandling() {
+        if (!findOrder().isAuction()) {
+            return null;
+        }
+        return claims.getFirst().findAuctionDepositHandling();
+    }
+
+    public UUID findDepositAuctionId() {
+        if (findAuctionDepositHandling() == null) {
+            return null;
+        }
+        return findOrder().getAuctionId();
     }
 
     private void validatePaymentRefundExists() {

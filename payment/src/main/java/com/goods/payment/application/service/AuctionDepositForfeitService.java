@@ -7,6 +7,7 @@ import com.goods.payment.domain.repository.AuctionDepositForfeitureRepository;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.TimeProvider;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,13 +39,34 @@ public class AuctionDepositForfeitService {
             return;
         }
 
+        forfeitDeposit(deposit, AuctionDepositForfeitureReason.UNPAID_AFTER_WIN, timeProvider.now());
+    }
+
+    public void forfeitCanceledPurchase(UUID auctionId,
+                                        UUID buyerMemberId,
+                                        LocalDateTime canceledAt)
+    {
+        auctionDepositRepository.findHeldByAuctionIdForUpdate(auctionId)
+                .filter(deposit -> deposit.isHeldBy(buyerMemberId))
+                .ifPresentOrElse(deposit -> forfeitDeposit(deposit,
+                                                           AuctionDepositForfeitureReason.CANCELED_AFTER_PAYMENT,
+                                                           canceledAt),
+                                 () -> log.info("몰수할 경매 예치금 없음: auctionId={}, buyerId={}",
+                                                auctionId, buyerMemberId));
+    }
+
+    private void forfeitDeposit(AuctionDeposit deposit,
+                                AuctionDepositForfeitureReason reason,
+                                LocalDateTime forfeitedAt)
+    {
         AuctionDepositForfeiture forfeiture = deposit.forfeit(idGenerator.generateUuid(),
-                                                              AuctionDepositForfeitureReason.UNPAID_AFTER_WIN,
-                                                              timeProvider.now());
+                                                              reason,
+                                                              forfeitedAt);
         auctionDepositForfeitureRepository.save(forfeiture);
         auctionDepositRepository.save(deposit);
 
-        log.info("경매 예치금 몰수 완료: bidId={}, auctionId={}, bidderId={}, forfeitedAmount={}",
-                bidId, deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount().amount());
+        log.info("경매 예치금 몰수 완료: bidId={}, auctionId={}, bidderId={}, reason={}, forfeitedAmount={}",
+                deposit.getBidId(), deposit.getAuctionId(), deposit.getBidderId(), reason,
+                deposit.getDepositAmount().amount());
     }
 }

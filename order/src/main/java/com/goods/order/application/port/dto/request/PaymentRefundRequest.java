@@ -1,6 +1,7 @@
 package com.goods.order.application.port.dto.request;
 
 import com.goods.order.domain.entity.Order;
+import com.goods.order.domain.enumtype.AuctionDepositHandling;
 import com.goods.order.domain.enumtype.PaymentRefundType;
 import com.goods.order.domain.model.Claims;
 
@@ -13,7 +14,9 @@ public record PaymentRefundRequest(
         UUID orderCancelRequestId,
         PaymentRefundType refundType,
         String reason,
-        List<PaymentRefundLineRequest> items
+        List<PaymentRefundLineRequest> items,
+        UUID auctionId,
+        AuctionDepositHandling auctionDepositHandling
 ) {
 
     public static PaymentRefundRequest create(UUID refundRequestId, Claims claims) {
@@ -27,7 +30,9 @@ public record PaymentRefundRequest(
                 refundRequestId,
                 claims.findRefundType(),
                 claims.findReason(),
-                refundLines
+                refundLines,
+                claims.findDepositAuctionId(),
+                claims.findAuctionDepositHandling()
         );
     }
 }

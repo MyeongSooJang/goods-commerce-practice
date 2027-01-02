@@ -14,7 +14,7 @@ class PaymentRefundTest {
     private final LocalDateTime requestedAt = LocalDateTime.of(2026, 12, 8, 10, 0);
 
     private PaymentRefund processingRefund() {
-        return PaymentRefund.createProcessing(
+        return PaymentRefund.create(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -23,7 +23,9 @@ class PaymentRefundTest {
                 PaymentRefundMethod.WALLET,
                 new Money(10_000L),
                 null,
-                requestedAt
+                requestedAt,
+                null,
+                null
         );
     }
 

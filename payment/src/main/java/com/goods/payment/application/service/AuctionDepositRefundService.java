@@ -45,23 +45,37 @@ public class AuctionDepositRefundService {
             return;
         }
 
-        LocalDateTime now = timeProvider.now();
+        refundDeposit(deposit, timeProvider.now());
+    }
+
+    public void refundReturnedPurchase(UUID auctionId,
+                                       UUID buyerMemberId,
+                                       LocalDateTime returnedAt)
+    {
+        auctionDepositRepository.findHeldByAuctionIdForUpdate(auctionId)
+                .filter(deposit -> deposit.isHeldBy(buyerMemberId))
+                .ifPresentOrElse(deposit -> refundDeposit(deposit, returnedAt),
+                                 () -> log.info("반환할 경매 예치금 없음: auctionId={}, buyerId={}",
+                                                auctionId, buyerMemberId));
+    }
+
+    private void refundDeposit(AuctionDeposit deposit, LocalDateTime refundedAt) {
         Wallet wallet = walletRepository.findByMemberIdForUpdate(deposit.getBidderId())
                 .orElseThrow(WalletNotFoundException::new);
 
         WalletTransaction refundTransaction = deposit.refundTo(
                 wallet,
                 idGenerator.generateUuid(),
-                now
+                refundedAt
         );
         walletRepository.save(wallet);
         walletTransactionRepository.save(refundTransaction);
         auctionDepositRepository.save(deposit);
         auctionDepositForfeitureRepository.findByAuctionDepositId(deposit.getId())
-                .ifPresent(forfeiture -> recordReturn(forfeiture, now));
+                .ifPresent(forfeiture -> recordReturn(forfeiture, refundedAt));
 
         log.info("경매 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",
-                bidId, deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount().amount());
+                deposit.getBidId(), deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount().amount());
     }
 
     private void recordReturn(AuctionDepositForfeiture forfeiture, LocalDateTime returnedAt) {

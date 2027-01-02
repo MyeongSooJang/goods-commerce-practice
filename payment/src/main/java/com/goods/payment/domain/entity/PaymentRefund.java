@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.domain.enumtype.AuctionDepositHandling;
 import com.goods.payment.domain.enumtype.CardTransactionCancelScope;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
@@ -70,6 +71,13 @@ public class PaymentRefund extends AssignedIdEntity {
     @Column(name = "failed_at")
     private LocalDateTime failedAt;
 
+    @Column(name = "auction_id", updatable = false)
+    private UUID auctionId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auction_deposit_handling", length = 20, updatable = false)
+    private AuctionDepositHandling auctionDepositHandling;
+
     private PaymentRefund(
             UUID id,
             UUID orderCancelRequestId,
@@ -83,7 +91,9 @@ public class PaymentRefund extends AssignedIdEntity {
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
             LocalDateTime completedAt,
-            LocalDateTime failedAt
+            LocalDateTime failedAt,
+            UUID auctionId,
+            AuctionDepositHandling auctionDepositHandling
     ) {
         this.id = Objects.requireNonNull(id);
         this.orderCancelRequestId = Objects.requireNonNull(orderCancelRequestId);
@@ -98,9 +108,12 @@ public class PaymentRefund extends AssignedIdEntity {
         this.updatedAt = Objects.requireNonNull(updatedAt);
         this.completedAt = completedAt;
         this.failedAt = failedAt;
+        AuctionDepositHandling.validatePair(auctionId, auctionDepositHandling);
+        this.auctionId = auctionId;
+        this.auctionDepositHandling = auctionDepositHandling;
     }
 
-    public static PaymentRefund createProcessing(
+    public static PaymentRefund create(
             UUID id,
             UUID orderCancelRequestId,
             UUID orderId,
@@ -109,7 +122,9 @@ public class PaymentRefund extends AssignedIdEntity {
             PaymentRefundMethod paymentMethod,
             Money totalRefundAmount,
             String refundReason,
-            LocalDateTime requestedAt
+            LocalDateTime requestedAt,
+            UUID auctionId,
+            AuctionDepositHandling auctionDepositHandling
     ) {
         LocalDateTime now = Objects.requireNonNull(requestedAt);
         return new PaymentRefund(
@@ -125,7 +140,9 @@ public class PaymentRefund extends AssignedIdEntity {
                 now,
                 now,
                 null,
-                null
+                null,
+                auctionId,
+                auctionDepositHandling
         );
     }
 
@@ -154,7 +171,9 @@ public class PaymentRefund extends AssignedIdEntity {
                 now,
                 now,
                 null,
-                now
+                now,
+                null,
+                null
         );
     }
 
@@ -162,6 +181,18 @@ public class PaymentRefund extends AssignedIdEntity {
         return refundType == PaymentRefundType.FULL
                 ? CardTransactionCancelScope.FULL
                 : CardTransactionCancelScope.PARTIAL;
+    }
+
+    public boolean hasAuctionDeposit() {
+        return auctionDepositHandling != null;
+    }
+
+    public boolean forfeitsAuctionDeposit() {
+        return auctionDepositHandling == AuctionDepositHandling.FORFEIT;
+    }
+
+    public boolean refundsAuctionDeposit() {
+        return auctionDepositHandling == AuctionDepositHandling.REFUND;
     }
 
     public boolean isProcessing() {

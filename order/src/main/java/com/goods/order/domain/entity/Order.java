@@ -244,7 +244,7 @@ public class Order {
         return isPaymentOverdueAt(LocalDateTime.ofInstant(paidAt, ZoneId.systemDefault()));
     }
 
-    private boolean isAuction() {
+    public boolean isAuction() {
         return this.orderType == OrderType.AUCTION;
     }
 
