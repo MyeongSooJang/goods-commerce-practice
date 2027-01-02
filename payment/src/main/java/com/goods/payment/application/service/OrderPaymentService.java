@@ -49,7 +49,7 @@ public class OrderPaymentService {
     private final TransactionTemplate transactionTemplate;
 
     public OrderPaymentApiResult payOrder(OrderPaymentApiCommand request) {
-        new OrderPaymentLines(request.createPaymentLines()).validatePayableAmount(request.totalPrice());
+        new OrderPaymentLines(request.createPaymentLines()).validatePayableAmount(new Money(request.totalPrice()));
         try {
             OrderPaymentCommand command = new OrderPaymentCommand(
                     request.orderId(),

@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.common.exception.PaymentGatewayException;
+import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.TossPayment;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import com.goods.payment.infrastructure.config.TossPaymentsProperties;
@@ -103,7 +104,7 @@ class TossPaymentGatewayImplTest {
 
         // then
         assertThat(payment.cancels()).hasSize(3);
-        assertThat(payment.findCanceledAmount()).isEqualTo(27_000L);
+        assertThat(payment.findCanceledAmount()).isEqualTo(new Money(27_000L));
         assertThat(payment.cancels().get(0).transactionKey()).isEqualTo("t1");
         assertThat(payment.cancels().get(0).canceledAt()).isEqualTo(LocalDateTime.of(2026, 1, 1, 12, 0));
     }
@@ -143,7 +144,7 @@ class TossPaymentGatewayImplTest {
 
         // then
         assertThat(payment.cancels()).isEmpty();
-        assertThat(payment.findCanceledAmount()).isZero();
+        assertThat(payment.findCanceledAmount()).isEqualTo(Money.ZERO);
     }
 
     @Test

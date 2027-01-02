@@ -202,7 +202,7 @@ public class CardPaymentConfirmService {
             OrderPaymentValidationData validationData,
             TossPaymentConfirmation confirmation) {
         try {
-            confirmation.validateCardPayment(command.orderId().toString(), command.amount());
+            confirmation.validateCardPayment(command.orderId().toString(), new Money(command.amount()));
             return transactionTemplate.execute(status -> approvePayment(command, groupId, validationData, confirmation));
         } catch (RuntimeException exception) {
             log.error("토스 승인 뒤 결제 반영에 실패해 카드 결제를 대기 상태로 남깁니다. orderId={}", command.orderId(), exception);
@@ -239,7 +239,7 @@ public class CardPaymentConfirmService {
     private OrderPaymentValidationData validateOrderPayment(CardPaymentConfirmCommand command) {
         OrderPaymentValidationData validationData = orderPaymentValidationGateway.validate(
                 command.orderId(), command.buyerId(), command.amount());
-        validationData.validatePayableAmount(command.amount());
+        validationData.validatePayableAmount(new Money(command.amount()));
         return validationData;
     }
 

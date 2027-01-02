@@ -15,8 +15,8 @@ public class OrderPaymentLines {
         this.lines = lines;
     }
 
-    public void validatePayableAmount(long orderAmount) {
-        if (orderAmount <= 0) {
+    public void validatePayableAmount(Money orderAmount) {
+        if (!orderAmount.isPositive()) {
             throw new InvalidOrderPaymentRequestException("주문 금액은 0보다 커야 합니다.");
         }
         if (lines == null || lines.isEmpty()) {
@@ -30,7 +30,7 @@ public class OrderPaymentLines {
             totalLineAmount = totalLineAmount.plus(new Money(line.lineAmount()));
         }
 
-        if (totalLineAmount.amount() != orderAmount) {
+        if (!totalLineAmount.equals(orderAmount)) {
             throw new InvalidOrderPaymentRequestException("주문 항목 금액 합계와 주문 금액이 일치해야 합니다.");
         }
     }

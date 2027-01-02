@@ -3,6 +3,7 @@ package com.goods.payment.application.dto;
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
 import com.goods.payment.domain.enumtype.PaymentRefundMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
+import com.goods.payment.domain.model.Money;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -26,16 +27,14 @@ public record PaymentRefundCommand(
         }
     }
 
-    public long calculateTotalRefundAmount() {
-        long totalAmount = 0;
-        for (PaymentRefundItemCommand item : items) {
-            totalAmount += item.refundAmount();
-        }
-        return totalAmount;
+    public Money calculateTotalRefundAmount() {
+        return items.stream()
+                .map(item -> new Money(item.refundAmount()))
+                .reduce(Money.ZERO, Money::plus);
     }
 
     public boolean isZeroRefund() {
-        return calculateTotalRefundAmount() == 0;
+        return !calculateTotalRefundAmount().isPositive();
     }
 
     public void validateReasonFor(PaymentRefundMethod method) {

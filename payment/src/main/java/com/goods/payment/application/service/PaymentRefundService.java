@@ -117,7 +117,7 @@ public class PaymentRefundService {
         if (cardPayments.isCanceledAtPgButUnrecorded(items, tossPayment)) {
             return transactionTemplate.execute(status -> completeCardRefund(
                     refundId,
-                    cardPayments.sumCardRefundAmount(items).amount(),
+                    cardPayments.sumCardRefundAmount(items),
                     tossPayment.findLastCanceledAt()
             ));
         }
@@ -157,7 +157,7 @@ public class PaymentRefundService {
         try {
             return transactionTemplate.execute(status -> completeCardRefund(
                     refundId,
-                    cancellation.canceledAmount(),
+                    new Money(cancellation.canceledAmount()),
                     cancellation.canceledAt()
             ));
         } catch (RuntimeException exception) {
@@ -176,7 +176,7 @@ public class PaymentRefundService {
         }
 
         LocalDateTime requestedAt = timeProvider.now();
-        long totalRefundAmount = command.calculateTotalRefundAmount();
+        Money totalRefundAmount = command.calculateTotalRefundAmount();
 
         UUID refundId = idGenerator.generateUuid();
         List<PaymentRefundItem> items = createRequestedRefundItems(refundId, command.items(), requestedAt);
@@ -220,7 +220,7 @@ public class PaymentRefundService {
 
     private PaymentRefundResult completeCardRefund(
             UUID refundId,
-            long canceledAmount,
+            Money canceledAmount,
             LocalDateTime canceledAt
     ) {
         PaymentRefund refund = findRefund(refundId);
@@ -285,7 +285,7 @@ public class PaymentRefundService {
             UUID refundId,
             PaymentRefundCommand command,
             PaymentRefundMethod paymentMethod,
-            long totalRefundAmount,
+            Money totalRefundAmount,
             List<PaymentRefundItem> items,
             LocalDateTime failedAt,
             String failureReason
@@ -297,7 +297,7 @@ public class PaymentRefundService {
                 command.buyerMemberId(),
                 command.refundType(),
                 paymentMethod,
-                new Money(totalRefundAmount),
+                totalRefundAmount,
                 command.reason(),
                 failedAt
         ));
@@ -346,7 +346,7 @@ public class PaymentRefundService {
             UUID refundId,
             PaymentRefundCommand command,
             PaymentRefundMethod paymentRefundMethod,
-            long requestedTotalRefundAmount,
+            Money requestedTotalRefundAmount,
             LocalDateTime refundRequestedAt
     ) {
         PaymentRefund processingRefund = PaymentRefund.createProcessing(
@@ -356,7 +356,7 @@ public class PaymentRefundService {
                 command.buyerMemberId(),
                 command.refundType(),
                 paymentRefundMethod,
-                new Money(requestedTotalRefundAmount),
+                requestedTotalRefundAmount,
                 command.reason(),
                 refundRequestedAt
         );
@@ -381,7 +381,7 @@ public class PaymentRefundService {
 
     private PaymentRefundAllocation executeWalletRefund(
             PaymentRefund paymentRefund,
-            long refundAmount,
+            Money refundAmount,
             LocalDateTime refundedAt
     ) {
         Wallet buyerWallet = walletRepository.findByMemberIdForUpdate(paymentRefund.getBuyerMemberId())
@@ -389,7 +389,7 @@ public class PaymentRefundService {
 
         WalletTransaction refundTransaction = buyerWallet.receiveRefund(
                 idGenerator.generateUuid(),
-                new Money(refundAmount),
+                refundAmount,
                 paymentRefund.getId(),
                 refundedAt
         );
@@ -399,7 +399,7 @@ public class PaymentRefundService {
         return PaymentRefundAllocation.walletAllocation(
                 idGenerator.generateUuid(),
                 paymentRefund.getId(),
-                new Money(refundAmount),
+                refundAmount,
                 refundTransaction.getId(),
                 refundedAt
         );
@@ -455,7 +455,7 @@ public class PaymentRefundService {
     private List<PaymentRefundAllocation> recordCardRefund(
             PaymentRefund refund,
             List<PaymentRefundItem> items,
-            long canceledAmount,
+            Money canceledAmount,
             LocalDateTime canceledAt,
             LocalDateTime refundedAt
     ) {
