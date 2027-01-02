@@ -80,9 +80,13 @@ public class EscrowEvents {
                 releasedAmount,
                 releasedAmount,
                 releasedAmount,
-                "escrow release",
+                describeRelease(escrow),
                 escrow.getReleasedAt()
         );
+    }
+
+    private String describeRelease(Escrow escrow) {
+        return escrow.hasAuctionDeposit() ? "escrow release (경매 보증금 포함)" : "escrow release";
     }
 
     /**

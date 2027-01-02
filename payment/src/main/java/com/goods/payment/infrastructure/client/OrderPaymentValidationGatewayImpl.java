@@ -1,24 +1,33 @@
 package com.goods.payment.infrastructure.client;
 
 import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
+import com.goods.payment.common.exception.OrderNotPayableException;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationItemData;
 import com.goods.payment.domain.service.OrderPaymentValidationGateway;
 import com.goods.payment.infrastructure.client.dto.request.OrderPaymentValidationRequest;
+import com.goods.payment.infrastructure.client.dto.response.OrderApiResponse;
 import com.goods.payment.infrastructure.client.dto.response.OrderPaymentValidationResponse;
 import feign.FeignException;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class OrderPaymentValidationGatewayImpl implements OrderPaymentValidationGateway {
 
     private final OrderClient orderClient;
+    private final ObjectMapper objectMapper;
 
-    public OrderPaymentValidationGatewayImpl(OrderClient orderClient) {
+    public OrderPaymentValidationGatewayImpl(OrderClient orderClient,
+                                             ObjectMapper objectMapper)
+    {
         this.orderClient = orderClient;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -53,16 +62,28 @@ public class OrderPaymentValidationGatewayImpl implements OrderPaymentValidation
 
             return new OrderPaymentValidationData(orderItems);
         } catch (FeignException e) {
-            throw new InvalidCardPaymentRequestException(
-                    "주문 서비스 결제 검증 호출에 실패했습니다. status=%s body=%s"
-                            .formatted(e.status(), e.contentUTF8()),
-                    e
-            );
+            String message = "주문 서비스 결제 검증 호출에 실패했습니다. status=%s body=%s"
+                    .formatted(e.status(), e.contentUTF8());
+            if (isOrderNotPayable(e)) {
+                throw new OrderNotPayableException(message, e);
+            }
+            throw new InvalidCardPaymentRequestException(message, e);
         } catch (RuntimeException e) {
             if (e instanceof InvalidCardPaymentRequestException) {
                 throw e;
             }
             throw new InvalidCardPaymentRequestException("주문 결제 검증 중 오류가 발생했습니다.", e);
+        }
+    }
+
+    private boolean isOrderNotPayable(FeignException exception) {
+        try {
+            OrderApiResponse<Object> response = objectMapper.readValue(
+                    exception.contentUTF8(),
+                    new TypeReference<>() {});
+            return response != null && response.error() != null && response.error().isNotPayable();
+        } catch (JacksonException unreadableBody) {
+            return false;
         }
     }
 }

@@ -69,7 +69,9 @@ public class PaymentInternalController {
                 request.reason(),
                 request.items().stream()
                        .map(item -> new PaymentRefundItemCommand(item.orderItemId(), item.refundAmount()))
-                       .toList()
+                       .toList(),
+                request.auctionId(),
+                request.auctionDepositHandling()
         );
         PaymentRefundResponse response = PaymentRefundResponse.from(
                 paymentRefundService.requestCancellation(command));
@@ -89,7 +91,9 @@ public class PaymentInternalController {
                 request.reason(),
                 request.items().stream()
                        .map(item -> item.orderItemId())
-                       .toList()
+                       .toList(),
+                request.auctionId(),
+                request.auctionDepositHandling()
         );
         PaymentRefundResponse response = PaymentRefundResponse.from(paymentRefundService.requestSellerRefund(command));
         return ResponseEntity.ok(ApiResponse.success(response));

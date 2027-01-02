@@ -27,10 +27,12 @@ public class ProductImageUploadService {
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     /**
      * 상품 이미지 업로드
      *
+     * @param sellerId 판매자 ID
      * @param productId 상품 ID
      * @param file 업로드할 이미지 파일
      * @param sortOrder 정렬 순서
@@ -39,6 +41,7 @@ public class ProductImageUploadService {
      */
     @Transactional
     public ProductImageResult uploadImage(
+            UUID sellerId,
             UUID productId,
             MultipartFile file,
             Integer sortOrder,
@@ -50,9 +53,13 @@ public class ProductImageUploadService {
             throw new IllegalArgumentException("상품을 찾을 수 없습니다: " + productId);
         }
 
+        product.validateSeller(sellerId);
+
         if (product.isDeleted()) {
             throw new IllegalArgumentException("삭제된 상품에는 이미지를 추가할 수 없습니다");
         }
+
+        productEditGuard.validateEditable(product);
 
         if (Boolean.TRUE.equals(isThumbnail)) {
             Optional<ProductImage> existingThumbnail = productImageRepository.findThumbnailByProductId(productId);

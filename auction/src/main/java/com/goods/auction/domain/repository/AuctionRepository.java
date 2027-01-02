@@ -24,5 +24,13 @@ public interface AuctionRepository {
 
     List<UUID> findEndableIds(LocalDateTime now);
 
+    List<UUID> findPaymentExpiredIds(LocalDateTime now);
+
+    List<UUID> findPaymentReminderIds(LocalDateTime now);
+
     List<Auction> findActiveByProductId(UUID productId);
+
+    boolean existsInProgressByProductId(UUID productId);
+
+    List<Auction> findAllByProductId(UUID productId);
 }

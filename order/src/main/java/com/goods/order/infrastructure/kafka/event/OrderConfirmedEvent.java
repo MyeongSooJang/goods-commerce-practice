@@ -10,10 +10,11 @@ import java.util.UUID;
 
 public record OrderConfirmedEvent(
         BigDecimal totalPrice,
-        UUID auctionId
+        UUID auctionId,
+        Instant paidAt
 ) {
-    public static EventEnvelope<OrderConfirmedEvent> envelopeOf(Order order) {
-        OrderConfirmedEvent payload = new OrderConfirmedEvent(order.getTotalPrice(), order.getAuctionId());
+    public static EventEnvelope<OrderConfirmedEvent> envelopeOf(Order order, Instant paidAt) {
+        OrderConfirmedEvent payload = new OrderConfirmedEvent(order.getTotalPrice(), order.getAuctionId(), paidAt);
         return new EventEnvelope<>(
                 UUID.randomUUID(),
                 OrderEventType.ORDER_CONFIRMED.name(),

@@ -79,4 +79,44 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic auctionSecondWonTopic(
+            @Value("${kafka.topic.auction-second-won.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.AUCTION_SECOND_WON)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic auctionPaymentReminderTopic(
+            @Value("${kafka.topic.auction-payment-reminder.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.AUCTION_PAYMENT_REMINDER)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic auctionBidFeeForfeitRequestedTopic(
+            @Value("${kafka.topic.auction-bid-fee-forfeit-requested.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.BID_FEE_FORFEIT_REQUESTED)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic auctionPaidOrderCancelRequestedTopic(
+            @Value("${kafka.topic.auction-paid-order-cancel-requested.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.PAID_ORDER_CANCEL_REQUESTED)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
 }

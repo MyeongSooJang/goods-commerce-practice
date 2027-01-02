@@ -8,6 +8,7 @@ import com.goods.order.domain.entity.CourierCompany;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.repository.CourierRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
+import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,11 +22,14 @@ import java.util.UUID;
 public class DeliveryShipService {
 
     private final DeliveryRepository deliveryRepository;
+    private final OrderRepository orderRepository;
     private final CourierRepository courierRepository;
     private final DeliveryCompletionPort deliveryCompletionPort;
 
     @Transactional
     public DeliveryShipResult startShip(UUID deliveryId, UUID sellerId, String courierName, String invoiceNumber) {
+        lockOrderOf(deliveryId);
+
         Delivery delivery = deliveryRepository.findByDeliveryId(deliveryId)
                 .orElseThrow(() -> new CustomException(ErrorCode.DELIVERY_NOT_FOUND));
 
@@ -39,5 +43,12 @@ public class DeliveryShipService {
         deliveryCompletionPort.scheduleDeliveryComplete(deliveryId);
 
         return DeliveryShipResult.from(delivery, courier.getName());
+    }
+
+    private void lockOrderOf(UUID deliveryId) {
+        UUID orderId = deliveryRepository.findOrderIdByDeliveryId(deliveryId)
+                .orElseThrow(() -> new CustomException(ErrorCode.DELIVERY_NOT_FOUND));
+        orderRepository.findByOrderIdForUpdate(orderId)
+                .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
     }
 }

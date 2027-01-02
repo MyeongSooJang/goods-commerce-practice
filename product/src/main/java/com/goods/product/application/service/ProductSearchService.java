@@ -5,6 +5,7 @@ import com.goods.product.application.dto.ProductResult;
 import com.goods.product.common.exception.ProductNotFoundException;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
+import com.goods.product.domain.enumtype.ProductType;
 import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
@@ -36,12 +37,13 @@ public class ProductSearchService {
             String keyword,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            ProductType type,
             Pageable pageable
     ) {
         List<UUID> categoryIds = collectCategoryIds(categoryId);
 
         return productRepository.findDisplayProductsWithFilters(
-                        categoryIds, keyword, minPrice, maxPrice, withDefaultSort(pageable))
+                        categoryIds, keyword, minPrice, maxPrice, type, withDefaultSort(pageable))
                 .map(this::toListResult);
     }
 
@@ -92,8 +94,8 @@ public class ProductSearchService {
         return categoryIds;
     }
 
-    public Page<ProductResult> findPopularProducts(Pageable pageable) {
-        Page<Product> products = productRepository.findPopularProducts(pageable);
+    public Page<ProductResult> findPopularProducts(ProductType type, Pageable pageable) {
+        Page<Product> products = productRepository.findPopularProducts(type, pageable);
         return products.map(product -> {
             List<ProductImage> images = productImageRepository.findByProductId(product.getProductId());
             return buildProductResult(product, images);

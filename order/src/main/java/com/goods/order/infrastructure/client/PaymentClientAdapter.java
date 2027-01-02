@@ -91,7 +91,9 @@ public class PaymentClientAdapter implements PaymentPort {
                 request.reason(),
                 request.orderItemIds().stream()
                         .map(ExternalSellerRefundLineRequest::new)
-                        .toList()
+                        .toList(),
+                request.auctionId(),
+                request.auctionDepositHandling()
         );
     }
 
@@ -131,7 +133,9 @@ public class PaymentClientAdapter implements PaymentPort {
                 request.reason(),
                 request.items().stream()
                         .map(ExternalPaymentRefundLineRequest::from)
-                        .toList()
+                        .toList(),
+                request.auctionId(),
+                request.auctionDepositHandling()
         );
     }
 }

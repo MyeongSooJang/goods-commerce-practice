@@ -46,7 +46,7 @@ public class ProductAvailabilityResult {
     }
 
     private static ProductOrderStatus determineOrderStatus(Product product, Integer requestedQuantity) {
-        if (!product.isActive()) {
+        if (!product.isDirectlyPurchasable()) {
             return ProductOrderStatus.NOT_FOR_SALE;
         }
 

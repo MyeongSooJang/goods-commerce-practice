@@ -3,10 +3,8 @@ package com.goods.auction.application.service;
 import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
-import com.goods.auction.domain.entity.BidPolicy;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -34,18 +32,17 @@ public class AuctionCloseService {
             return;
         }
         bidRepository.findActiveByAuctionId(auctionId)
-                .ifPresentOrElse(winningBid -> closeAsSold(auction, winningBid),
+                .ifPresentOrElse(winningBid -> closeAsSold(auction, winningBid, now),
                                  () -> closeAsUnsold(auction));
     }
 
-    private void closeAsSold(Auction auction, Bid winningBid) {
-        BigDecimal finalPrice = winningBid.getBidPrice();
-        auction.changeToPendingPayment();
-        auctionEventPort.announceAuctionWon(auction,
-                                            winningBid.getBidderId(),
-                                            finalPrice,
-                                            BidPolicy.calculateRemainingPayment(finalPrice));
-        auctionEventPort.announceClosedSold(auction, finalPrice);
+    private void closeAsSold(Auction auction,
+                             Bid winningBid,
+                             LocalDateTime wonAt)
+    {
+        auction.changeToPendingPayment(wonAt);
+        auctionEventPort.announceAuctionWon(auction, winningBid);
+        auctionEventPort.announceClosedSold(auction, winningBid.getBidPrice());
     }
 
     private void closeAsUnsold(Auction auction) {

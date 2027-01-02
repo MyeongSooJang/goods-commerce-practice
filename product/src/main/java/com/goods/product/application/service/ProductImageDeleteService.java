@@ -26,17 +26,22 @@ public class ProductImageDeleteService {
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     /**
      * 상품 이미지 삭제
      * 썸네일 이미지 삭제 시 남은 이미지 중 첫 번째를 썸네일로 자동 지정
      *
+     * @param sellerId  판매자 ID
      * @param productId 상품 ID
      * @param imageId   이미지 ID
      */
-    public void deleteImage(UUID productId, UUID imageId) {
+    public void deleteImage(UUID sellerId, UUID productId, UUID imageId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(ProductNotFoundException::new);
+
+        product.validateSeller(sellerId);
+        productEditGuard.validateEditable(product);
 
         ProductImage image = productImageRepository.findById(imageId)
                 .orElseThrow(ProductImageNotFoundException::new);

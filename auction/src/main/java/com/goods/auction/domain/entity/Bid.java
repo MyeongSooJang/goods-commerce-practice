@@ -2,6 +2,7 @@ package com.goods.auction.domain.entity;
 
 import com.goods.auction.common.exception.domain.BidNotActiveException;
 import com.goods.auction.common.exception.domain.InvalidBidPriceException;
+import com.goods.auction.common.exception.domain.NotAuctionWinnerException;
 import com.goods.auction.domain.enumtype.BidStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +50,15 @@ public class Bid {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "missed_payment_due_at")
+    private LocalDateTime missedPaymentDueAt;
+
+    @Column(name = "gave_up_at")
+    private LocalDateTime gaveUpAt;
+
+    @Column(name = "deposit_return_requested_at")
+    private LocalDateTime depositReturnRequestedAt;
 
     private Bid(
             UUID bidId,
@@ -132,6 +142,78 @@ public class Bid {
         }
         this.status = BidStatus.CANCELED;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void inherit() {
+        if (this.status != BidStatus.OUTBID) {
+            throw new IllegalStateException("밀려난 입찰만 낙찰을 승계할 수 있습니다");
+        }
+        this.status = BidStatus.INHERITED;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void loseWin() {
+        if (!isWinner()) {
+            throw new NotAuctionWinnerException();
+        }
+        this.status = isInherited() ? BidStatus.LAPSED : BidStatus.FORFEITED;
+        this.missedPaymentDueAt = this.auction.getPaymentDueAt();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void giveUp(UUID memberId, LocalDateTime now) {
+        validateWinner(memberId);
+        loseWin();
+        this.gaveUpAt = now;
+    }
+
+    public boolean acceptsPayment(LocalDateTime paidAt) {
+        return isWinner() && isPaidInTime(paidAt);
+    }
+
+    public boolean returnForfeitedDeposit(LocalDateTime paidAt, LocalDateTime now) {
+        if (!isDepositReturnable(paidAt)) {
+            return false;
+        }
+        this.depositReturnRequestedAt = now;
+        this.updatedAt = now;
+        return true;
+    }
+
+    private boolean isDepositReturnable(LocalDateTime paidAt) {
+        return isForfeited()
+                && this.gaveUpAt == null
+                && this.depositReturnRequestedAt == null
+                && isPaidInTime(paidAt);
+    }
+
+    private void validateWinner(UUID memberId) {
+        if (!isWinner() || !this.bidderId.equals(memberId)) {
+            throw new NotAuctionWinnerException();
+        }
+    }
+
+    public boolean isWinner() {
+        return isActive() || isInherited();
+    }
+
+    public boolean isForfeited() {
+        return this.status == BidStatus.FORFEITED;
+    }
+
+    private boolean isInherited() {
+        return this.status == BidStatus.INHERITED;
+    }
+
+    public BigDecimal paymentAmount() {
+        return isInherited() ? this.bidPrice : BidPolicy.calculateRemainingPayment(this.bidPrice);
+    }
+
+    public boolean isPaidInTime(LocalDateTime paidAt) {
+        LocalDateTime dueAt = this.missedPaymentDueAt == null
+                ? this.auction.getPaymentDueAt()
+                : this.missedPaymentDueAt;
+        return dueAt == null || !paidAt.isAfter(dueAt);
     }
 
     private static void validateBidPrice(BigDecimal bidPrice) {

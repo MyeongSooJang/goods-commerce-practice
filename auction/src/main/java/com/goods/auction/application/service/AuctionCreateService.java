@@ -1,24 +1,28 @@
 package com.goods.auction.application.service;
 
 import com.goods.auction.application.dto.AuctionCreateCommand;
+import com.goods.auction.application.port.ProductPort;
 import com.goods.auction.domain.entity.Auction;
+import com.goods.auction.domain.model.AuctionProduct;
 import com.goods.auction.domain.repository.AuctionRepository;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class AuctionCreateService {
 
     private final AuctionRepository auctionRepository;
+    private final ProductPort productPort;
 
     public Auction create(UUID sellerId, AuctionCreateCommand command) {
+        AuctionProduct product = productPort.findProduct(command.productId());
+        product.validateAuctionable(sellerId, auctionRepository.existsInProgressByProductId(command.productId()));
+
         LocalDateTime scheduledCloseAt = command.startedAt().plusMinutes(command.durationMinutes());
 
         Auction auction = Auction.create(

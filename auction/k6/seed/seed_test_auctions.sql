@@ -22,7 +22,7 @@ VALUES
     -- ONGOING: smoke / baseline 테스트 대상
     (
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeee001',
-        'dddddddd-dddd-dddd-dddd-ddddddddd010',
+        'dddddddd-dddd-dddd-dddd-ddddddddd301',
         '한정판 콜라보 후드 (경매)',
         'test-thumbnail-smoke.jpg',
         '22222222-2222-2222-2222-222222222202',
@@ -37,7 +37,7 @@ VALUES
     -- WAITING
     (
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeee002',
-        'dddddddd-dddd-dddd-dddd-ddddddddd010',
+        'dddddddd-dddd-dddd-dddd-ddddddddd302',
         '한정판 콜라보 후드 (경매)',
         'test-thumbnail-smoke.jpg',
         '22222222-2222-2222-2222-222222222202',
@@ -52,7 +52,7 @@ VALUES
     -- COMPLETED
     (
         'eeeeeeee-eeee-eeee-eeee-eeeeeeeee003',
-        'dddddddd-dddd-dddd-dddd-ddddddddd010',
+        'dddddddd-dddd-dddd-dddd-ddddddddd303',
         '한정판 콜라보 후드 (경매)',
         'test-thumbnail-smoke.jpg',
         '22222222-2222-2222-2222-222222222202',
@@ -65,7 +65,8 @@ VALUES
         NOW() - INTERVAL '1 day'
     )
 ON CONFLICT (auction_id) DO UPDATE
-    SET product_title      = EXCLUDED.product_title,
+    SET product_id         = EXCLUDED.product_id,
+        product_title      = EXCLUDED.product_title,
         thumbnail_key      = EXCLUDED.thumbnail_key,
         status             = EXCLUDED.status,
         started_at         = EXCLUDED.started_at,

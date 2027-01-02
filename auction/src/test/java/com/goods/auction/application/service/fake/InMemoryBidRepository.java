@@ -40,6 +40,21 @@ public class InMemoryBidRepository implements BidRepository {
     }
 
     @Override
+    public Optional<Bid> findWinner(UUID auctionId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Optional<Bid> findWonBid(UUID auctionId, UUID bidderId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Optional<Bid> findSecondBid(UUID auctionId, UUID excludedBidderId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public boolean existsPendingBid(UUID auctionId) {
         throw new UnsupportedOperationException();
     }

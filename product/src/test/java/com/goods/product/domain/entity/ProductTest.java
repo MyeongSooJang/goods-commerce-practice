@@ -1,5 +1,6 @@
 package com.goods.product.domain.entity;
 
+import com.goods.product.common.exception.AuctionStockFixedException;
 import com.goods.product.common.exception.ProductAlreadyDeletedException;
 import com.goods.product.common.exception.SellerNotAuthorizedException;
 import com.goods.product.domain.enumtype.ProductStatus;
@@ -7,6 +8,8 @@ import com.goods.product.domain.enumtype.ProductType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -22,6 +25,70 @@ class ProductTest {
 
     private static final String SELLER_ID = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
     private static final String OTHER_SELLER_ID = "6ba7b810-9dad-11d1-80b4-00c04fd430c9";
+
+    @Nested
+    @DisplayName("경매 상품")
+    class 경매_상품 {
+
+        @ParameterizedTest
+        @ValueSource(ints = {0, 2})
+        void 재고가_1개가_아니면_등록할_수_없다(int stock) {
+            assertThatThrownBy(() -> auctionProduct(stock)).isInstanceOf(AuctionStockFixedException.class);
+        }
+
+        @Test
+        void 낙찰되면_품절되고_재고를_되돌리면_다시_판매_중이_된다() {
+            // given
+            Product product = auctionProduct(1);
+            product.decreaseStock(1);
+            assertThat(product.getStatus()).isEqualTo(ProductStatus.SOLD_OUT);
+
+            // when
+            product.increaseStock(1);
+
+            // then
+            assertThat(product.getStockQuantity()).isEqualTo(1);
+            assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
+        }
+
+        @Test
+        void 재고_복원_요청이_중복돼도_1개를_넘지_않는다() {
+            // given
+            Product product = auctionProduct(1);
+
+            // when & then
+            assertThatThrownBy(() -> product.increaseStock(1)).isInstanceOf(AuctionStockFixedException.class);
+            assertThat(product.getStockQuantity()).isEqualTo(1);
+        }
+
+        @Test
+        void 상품_수정에서_재고를_바꾸면_거절한다() {
+            // given
+            Product product = auctionProduct(1);
+
+            // when & then
+            assertThatThrownBy(() -> product.reviseStock(0)).isInstanceOf(AuctionStockFixedException.class);
+        }
+
+        @Test
+        void 상품_수정에서_재고가_그대로면_통과한다() {
+            // given
+            Product product = auctionProduct(1);
+
+            // when & then
+            assertThatCode(() -> product.reviseStock(1)).doesNotThrowAnyException();
+        }
+
+        private Product auctionProduct(int stock) {
+            return Product.create(SELLER_ID,
+                                  "경매 상품",
+                                  "설명",
+                                  new BigDecimal("1000"),
+                                  stock,
+                                  createCategory("잡화"),
+                                  ProductType.AUCTION);
+        }
+    }
 
     @Nested
     @DisplayName("상품 생성")

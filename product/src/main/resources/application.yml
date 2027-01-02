@@ -31,6 +31,19 @@ spring:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
+  cloud:
+    openfeign:
+      client:
+        config:
+          auction-service:
+            connectTimeout: 1000
+            readTimeout: 2000
+            loggerLevel: basic
+
+services:
+  auction:
+    url: ${SERVICES_AUCTION_URL}
+
 server:
   port: 8081
 

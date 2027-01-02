@@ -65,11 +65,20 @@ class AuctionCloseServiceTest {
         auctionCloseService.close(auctionId, ENDED_AT);
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
-        then(auctionEventPort).should().announceAuctionWon(auction,
-                                                           winningBid.getBidderId(),
-                                                           new BigDecimal("11000"),
-                                                           new BigDecimal("9900"));
+        then(auctionEventPort).should().announceAuctionWon(auction, winningBid);
+        assertThat(winningBid.paymentAmount()).isEqualByComparingTo("9900");
         then(auctionEventPort).should().announceClosedSold(auction, new BigDecimal("11000"));
+    }
+
+    @Test
+    void 마감이_늦게_처리되면_처리된_시각부터_결제_기한을_센다() {
+        LocalDateTime closedAt = ENDED_AT.plusSeconds(40);
+        Bid winningBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.of(winningBid));
+
+        auctionCloseService.close(auctionId, closedAt);
+
+        assertThat(auction.getPaymentDueAt()).isEqualTo(closedAt.plusHours(24));
     }
 
     @Test

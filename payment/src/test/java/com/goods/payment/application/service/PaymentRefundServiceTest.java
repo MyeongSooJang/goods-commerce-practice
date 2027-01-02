@@ -18,6 +18,7 @@ import com.goods.payment.domain.enumtype.OrderPaymentMethod;
 import com.goods.payment.domain.enumtype.PaymentRefundStatus;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
 import com.goods.payment.domain.model.Money;
+import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -87,6 +88,15 @@ class PaymentRefundServiceTest {
 
     @Spy
     private TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
+
+    @Mock
+    private AuctionDepositRepository auctionDepositRepository;
+
+    @Mock
+    private AuctionDepositForfeitService auctionDepositForfeitService;
+
+    @Mock
+    private AuctionDepositRefundService auctionDepositRefundService;
 
     @InjectMocks
     private PaymentRefundService paymentRefundService;
@@ -192,7 +202,9 @@ class PaymentRefundServiceTest {
                 UUID.randomUUID(),
                 PaymentRefundType.PARTIAL,
                 "단순 변심",
-                List.of(new PaymentRefundItemCommand(orderItemId, refundAmount))
+                List.of(new PaymentRefundItemCommand(orderItemId, refundAmount)),
+                null,
+                null
         );
     }
 }

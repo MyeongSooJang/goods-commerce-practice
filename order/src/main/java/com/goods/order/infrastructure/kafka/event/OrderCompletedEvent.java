@@ -12,7 +12,9 @@ public record OrderCompletedEvent(
         UUID orderId,
         UUID sellerMemberId,
         Instant confirmedAt,
-        String confirmationType
+        String confirmationType,
+        UUID auctionId,
+        UUID buyerMemberId
 ) {
     public static EventEnvelope<OrderCompletedEvent> envelopeOf(
             Order order,
@@ -25,7 +27,9 @@ public record OrderCompletedEvent(
                 order.getOrderId(),
                 sellerMemberId,
                 now,
-                confirmationType.name()
+                confirmationType.name(),
+                order.getAuctionId(),
+                order.getBuyerId()
         );
         return new EventEnvelope<>(
                 eventId,

@@ -5,10 +5,13 @@ import com.goods.product.application.dto.ProductCheckCommand;
 import com.goods.product.application.dto.ProductCreateCommand;
 import com.goods.product.application.dto.ProductResult;
 import com.goods.product.application.dto.ProductUpdateCommand;
+import com.goods.product.application.service.ProductConvertService;
 import com.goods.product.application.service.ProductCreateService;
 import com.goods.product.application.service.ProductDeleteService;
 import com.goods.product.application.service.ProductSearchService;
 import com.goods.product.application.service.ProductUpdateService;
+import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.presentation.dto.request.ProductConvertRequest;
 import com.goods.product.presentation.dto.request.ProductStatusUpdateRequest;
 import com.goods.product.presentation.dto.request.StockAdjustmentRequest;
 import com.goods.product.presentation.util.MultipartJsonParser;
@@ -54,6 +57,7 @@ public class ProductController {
     private final ProductSearchService productSearchService;
     private final ProductUpdateService productUpdateService;
     private final ProductDeleteService productDeleteService;
+    private final ProductConvertService productConvertService;
     private final MultipartJsonParser jsonParser;
 
     @Operation(
@@ -124,6 +128,7 @@ public class ProductController {
      * @param keyword 검색 키워드 (선택, 상품명/설명 검색)
      * @param minPrice 최소 가격 (선택)
      * @param maxPrice 최대 가격 (선택)
+     * @param type 상품 종류 GENERAL, AUCTION (선택, 없으면 전체)
      * @param pageable 페이징 및 정렬 (page, size, sort)
      * @return 상품 목록 (200 OK)
      */
@@ -133,6 +138,7 @@ public class ProductController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) java.math.BigDecimal minPrice,
             @RequestParam(required = false) java.math.BigDecimal maxPrice,
+            @RequestParam(required = false) ProductType type,
             Pageable pageable
     ) {
         Page<ProductResult> response = productSearchService.findDisplayProducts(
@@ -140,6 +146,7 @@ public class ProductController {
                 keyword,
                 minPrice,
                 maxPrice,
+                type,
                 pageable
         );
         return ResponseEntity.ok(response);
@@ -154,8 +161,11 @@ public class ProductController {
             }
     )
     @GetMapping("/popular")
-    public ResponseEntity<Page<ProductResult>> findPopularProducts(Pageable pageable) {
-        Page<ProductResult> response = productSearchService.findPopularProducts(pageable);
+    public ResponseEntity<Page<ProductResult>> findPopularProducts(
+            @RequestParam(required = false) ProductType type,
+            Pageable pageable
+    ) {
+        Page<ProductResult> response = productSearchService.findPopularProducts(type, pageable);
         return ResponseEntity.ok(response);
     }
 
@@ -221,6 +231,16 @@ public class ProductController {
         String sellerId = authenticatedMember.memberId().toString();
         productDeleteService.deleteProduct(sellerId, productId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{productId}/convert-to-general")
+    public ResponseEntity<ProductResult> convertToGeneral(
+            @CurrentMember AuthenticatedMember authenticatedMember,
+            @PathVariable UUID productId,
+            @Valid @RequestBody ProductConvertRequest request
+    ) {
+        return ResponseEntity.ok(productConvertService.convertToGeneral(
+                authenticatedMember.memberId(), productId, request.price()));
     }
 
     @Operation(

@@ -28,6 +28,10 @@ class AuctionSchedulerServiceTest {
     AuctionRepository auctionRepository;
     @Mock
     AuctionCloseService auctionCloseService;
+    @Mock
+    AuctionWinnerChangeService auctionWinnerChangeService;
+    @Mock
+    AuctionPaymentReminderService auctionPaymentReminderService;
 
     @InjectMocks
     AuctionSchedulerService auctionSchedulerService;
@@ -67,5 +71,27 @@ class AuctionSchedulerServiceTest {
         auctionSchedulerService.endExpiredAuctions();
 
         then(auctionCloseService).should().close(eq(nextAuctionId), any());
+    }
+
+    @Test
+    void 한_경매의_만료가_실패해도_다른_경매는_만료_처리한다() {
+        UUID failingAuctionId = UUID.randomUUID();
+        UUID nextAuctionId = UUID.randomUUID();
+        given(auctionRepository.findPaymentExpiredIds(any())).willReturn(List.of(failingAuctionId, nextAuctionId));
+        willThrow(new IllegalStateException("만료 실패")).given(auctionWinnerChangeService).expire(eq(failingAuctionId), any());
+
+        auctionSchedulerService.expireUnpaidWins();
+
+        then(auctionWinnerChangeService).should().expire(eq(nextAuctionId), any());
+    }
+
+    @Test
+    void 결제_기한이_다가온_경매마다_알림을_처리한다() {
+        UUID auctionId = UUID.randomUUID();
+        given(auctionRepository.findPaymentReminderIds(any())).willReturn(List.of(auctionId));
+
+        auctionSchedulerService.remindPayments();
+
+        then(auctionPaymentReminderService).should().remind(eq(auctionId), any());
     }
 }

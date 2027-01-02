@@ -6,5 +6,8 @@ public enum BidStatus {
     OUTBID,
     WINNING,
     CANCELED,
-    PAYMENT_COMPLETED
+    PAYMENT_COMPLETED,
+    INHERITED,
+    FORFEITED,
+    LAPSED
 }

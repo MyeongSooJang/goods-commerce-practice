@@ -9,6 +9,8 @@ import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Delivery;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderType;
+import com.goods.order.domain.model.Claims;
+import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ public class OrderSearchService {
 
     private final OrderRepository orderRepository;
     private final DeliveryRepository deliveryRepository;
+    private final ClaimRepository claimRepository;
 
     @Value("${cloud.aws.s3.base-url}")
     private String s3BaseUrl;
@@ -45,26 +48,34 @@ public class OrderSearchService {
         return orderRepository.existsActiveByBuyerId(memberId);
     }
 
-    public OrderDetailResult getOrderDetail(UUID orderId, UUID memberId) {
+    public OrderDetailResult findOrderDetail(UUID orderId, UUID memberId) {
         Order order = orderRepository.findByOrderIdAndBuyerId(orderId, memberId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
+
+        Claims claims = new Claims(claimRepository.findAllByOrderId(orderId));
 
         List<OrderItemDetailResult> orderItems = order.getItems().stream()
                 .map(item -> {
                     UUID deliveryId = deliveryRepository.findByOrderItemId(item.getOrderItemId())
                             .map(Delivery::getDeliveryId)
                             .orElse(null);
-                    return OrderItemDetailResult.from(item, deliveryId, s3BaseUrl);
+                    return OrderItemDetailResult.create(
+                            item,
+                            deliveryId,
+                            claims.findReturnRejectReason(item),
+                            s3BaseUrl
+                    );
                 })
                 .toList();
 
-        return OrderDetailResult.from(order, orderItems);
+        return OrderDetailResult.create(order, orderItems);
     }
 
     public PaymentValidationResult getPaymentValidation(UUID orderId, BigDecimal amount) {
         Order order = orderRepository.findByOrderId(orderId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ORDER_NOT_FOUND));
 
+        order.validatePayableAt(LocalDateTime.now());
         order.validatePaymentAmount(amount);
 
         return PaymentValidationResult.from(order);

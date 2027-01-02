@@ -5,5 +5,6 @@ public enum AuctionStatus {
     ONGOING,
     PENDING_PAYMENT,
     COMPLETED,
-    FAILED
+    FAILED,
+    CANCELED
 }

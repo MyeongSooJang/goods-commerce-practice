@@ -6,6 +6,7 @@ import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
 import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.model.Claims;
 import com.goods.order.domain.model.OrderProduct;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -22,7 +23,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -93,6 +96,12 @@ public class Order {
     @Column(name = "auction_id")
     private UUID auctionId;
 
+    @Column(name = "payment_due_at")
+    private LocalDateTime paymentDueAt;
+
+    @Column(name = "auction_deposit_amount")
+    private Long auctionDepositAmount;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     private final List<OrderItem> items = new ArrayList<>();
 
@@ -113,7 +122,8 @@ public class Order {
             String representativeProductName,
             String representativeThumbnailKey,
             Integer itemCount,
-            UUID auctionId
+            UUID auctionId,
+            LocalDateTime paymentDueAt
     ) {
         this.orderId = Objects.requireNonNull(orderId);
         this.orderNumber = Objects.requireNonNull(orderNumber);
@@ -132,6 +142,7 @@ public class Order {
         this.representativeThumbnailKey = representativeThumbnailKey;
         this.itemCount = Objects.requireNonNull(itemCount);
         this.auctionId = auctionId;
+        this.paymentDueAt = paymentDueAt;
     }
 
     public static Order create(
@@ -163,6 +174,7 @@ public class Order {
                 representativeProduct.name(),
                 representativeProduct.thumbnailKey(),
                 products.size(),
+                null,
                 null
         );
         products.forEach(order::addItem);
@@ -174,7 +186,8 @@ public class Order {
             UUID auctionId,
             UUID buyerId,
             String representativeProductName,
-            String representativeThumbnailKey
+            String representativeThumbnailKey,
+            LocalDateTime paymentDueAt
     ) {
         return new Order(
                 UUID.randomUUID(),
@@ -193,30 +206,61 @@ public class Order {
                 representativeProductName,
                 representativeThumbnailKey,
                 1,
-                Objects.requireNonNull(auctionId)
+                Objects.requireNonNull(auctionId),
+                paymentDueAt
         );
     }
 
-    public void assignShippingInfo(
-            String address,
-            String addressDetail,
-            String zipCode,
-            String receiver,
-            String receiverPhone
-    ) {
-        validateShippingInfoNotAssigned();
+    public void recordAuctionDeposit(BigDecimal finalPrice,
+                                     BigDecimal orderPrice)
+    {
+        this.auctionDepositAmount = finalPrice == null
+                ? null
+                : finalPrice.subtract(orderPrice).longValueExact();
+    }
+
+    public boolean hasForfeitableAuctionDeposit() {
+        return isAuction() && !Long.valueOf(0L).equals(this.auctionDepositAmount);
+    }
+
+    public void acceptWin(String address,
+                          String addressDetail,
+                          String zipCode,
+                          String receiver,
+                          String receiverPhone,
+                          LocalDateTime now)
+    {
+        if (!isAuction()) {
+            throw new CustomException(ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
+        }
+        validatePayableAt(now);
         this.address = Objects.requireNonNull(address);
         this.addressDetail = Objects.requireNonNull(addressDetail);
         this.zipCode = Objects.requireNonNull(zipCode);
         this.receiver = Objects.requireNonNull(receiver);
         this.receiverPhone = Objects.requireNonNull(receiverPhone);
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = now;
     }
 
-    private void validateShippingInfoNotAssigned() {
-        if (this.address != null) {
-            throw new CustomException(ErrorCode.ORDER_ALREADY_ACCEPTED);
+    public void validatePayableAt(LocalDateTime now) {
+        if (this.status != OrderStatus.CREATED) {
+            throw new CustomException(ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
         }
+        if (isPaymentOverdueAt(now)) {
+            throw new CustomException(ErrorCode.AUCTION_PAYMENT_OVERDUE);
+        }
+    }
+
+    private boolean isPaymentOverdueAt(LocalDateTime now) {
+        return this.paymentDueAt != null && now.isAfter(this.paymentDueAt);
+    }
+
+    private boolean isPaymentOverdueAt(Instant paidAt) {
+        return isPaymentOverdueAt(LocalDateTime.ofInstant(paidAt, ZoneId.systemDefault()));
+    }
+
+    public boolean isAuction() {
+        return this.orderType == OrderType.AUCTION;
     }
 
     private void addItem(OrderProduct product) {
@@ -250,9 +294,51 @@ public class Order {
         this.totalPrice = this.totalPrice.add(orderItem.calculateTotalPrice());
     }
 
-    public void cancelByPaymentFailure() {
+    public boolean cancelByPaymentFailure(LocalDateTime now) {
+        if (isAuction()) {
+            return false;
+        }
+        return cancelUnpaid(now);
+    }
+
+    public boolean cancelByLostWin(LocalDateTime now) {
+        return cancelUnpaid(now);
+    }
+
+    private boolean cancelUnpaid(LocalDateTime now) {
+        if (this.status != OrderStatus.CREATED) {
+            return false;
+        }
+        cancelAllItems(now);
+        return true;
+    }
+
+    public Claims cancelPaidByLostWin(Claims previousClaims,
+                                      UUID refundRequestId,
+                                      LocalDateTime now)
+    {
+        if (this.status != OrderStatus.CONFIRMED || previousClaims.hasRequestedRefund()) {
+            return new Claims(List.of());
+        }
+        cancelAllItems(now);
+        return createPaymentRefunds(refundRequestId, now);
+    }
+
+    private void cancelAllItems(LocalDateTime now) {
+        this.items.forEach(item -> item.cancel(now));
         this.status = OrderStatus.CANCELED;
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = now;
+    }
+
+    public boolean isShippingStarted() {
+        return isFlowState(this.status);
+    }
+
+    public boolean isLostWinPaidInTime(Instant approvedAt) {
+        return isAuction()
+                && this.status == OrderStatus.CANCELED
+                && approvedAt != null
+                && !isPaymentOverdueAt(approvedAt);
     }
 
     public void updateStatusAfterCancel(LocalDateTime now) {
@@ -360,7 +446,7 @@ public class Order {
     }
 
     public boolean hasItemCount(int count) {
-        return this.items.size() == count;
+        return this.itemCount == count;
     }
 
     public Claim requestClaim(
@@ -443,15 +529,39 @@ public class Order {
     }
 
     public boolean confirm() {
-        if (this.status == OrderStatus.CONFIRMED) {
-            return false;
-        }
-        if (this.status == OrderStatus.CANCELED) {
+        if (this.status != OrderStatus.CREATED) {
             return false;
         }
 
         this.status = OrderStatus.CONFIRMED;
         this.updatedAt = LocalDateTime.now();
         return true;
+    }
+
+    public boolean confirmPaidAt(Instant paidAt) {
+        if (isPaymentOverdueAt(paidAt)) {
+            return false;
+        }
+        return confirm();
+    }
+
+    public Claims refundUnacceptedPayment(Claims previousClaims,
+                                          UUID refundRequestId,
+                                          Instant paidAt,
+                                          LocalDateTime now)
+    {
+        if (isPaymentOverdueAt(paidAt)) {
+            cancelUnpaid(now);
+        }
+        if (this.status != OrderStatus.CANCELED || previousClaims.hasRequestedRefund()) {
+            return new Claims(List.of());
+        }
+        return createPaymentRefunds(refundRequestId, now);
+    }
+
+    private Claims createPaymentRefunds(UUID refundRequestId, LocalDateTime now) {
+        return new Claims(this.items.stream()
+                .map(item -> Claim.createPaymentRefund(item, refundRequestId, now))
+                .toList());
     }
 }

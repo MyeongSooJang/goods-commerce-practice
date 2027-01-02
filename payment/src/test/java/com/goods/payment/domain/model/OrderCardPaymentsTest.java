@@ -220,7 +220,7 @@ class OrderCardPaymentsTest {
     }
 
     private PaymentRefund refund(PaymentRefundType refundType) {
-        return PaymentRefund.createProcessing(
+        return PaymentRefund.create(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 UUID.randomUUID(),
@@ -229,7 +229,9 @@ class OrderCardPaymentsTest {
                 PaymentRefundMethod.CARD,
                 new Money(22_000),
                 "단순 변심",
-                NOW
+                NOW,
+                null,
+                null
         );
     }
 }

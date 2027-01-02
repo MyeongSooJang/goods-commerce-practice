@@ -78,13 +78,13 @@ class ProductSearchServiceTest {
         @Test
         void 필터가_없으면_썸네일_한_장을_담은_상품_목록을_반환한다() {
             // given
-            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    null, null, null, null, pageable
+                    null, null, null, null, null, pageable
             );
 
             // then
@@ -99,13 +99,13 @@ class ProductSearchServiceTest {
             UUID parentId = category.getCategoryId();
             UUID childId = UUID.randomUUID();
             given(categoryRepository.findAllDescendantIds(parentId)).willReturn(List.of(childId));
-            given(productRepository.findDisplayProductsWithFilters(eq(List.of(parentId, childId)), isNull(), isNull(), isNull(), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(eq(List.of(parentId, childId)), isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    parentId.toString(), null, null, null, pageable
+                    parentId.toString(), null, null, null, null, pageable
             );
 
             // then
@@ -116,13 +116,13 @@ class ProductSearchServiceTest {
         void 키워드를_주면_키워드_조건으로_조회한_상품을_반환한다() {
             // given
             String keyword = "김치";
-            given(productRepository.findDisplayProductsWithFilters(isNull(), eq(keyword), isNull(), isNull(), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), eq(keyword), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    null, keyword, null, null, pageable
+                    null, keyword, null, null, null, pageable
             );
 
             // then
@@ -134,13 +134,13 @@ class ProductSearchServiceTest {
             // given
             BigDecimal minPrice = new BigDecimal("5000");
             BigDecimal maxPrice = new BigDecimal("10000");
-            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), eq(minPrice), eq(maxPrice), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), eq(minPrice), eq(maxPrice), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    null, null, minPrice, maxPrice, pageable
+                    null, null, minPrice, maxPrice, null, pageable
             );
 
             // then
@@ -155,13 +155,13 @@ class ProductSearchServiceTest {
             BigDecimal minPrice = new BigDecimal("5000");
             BigDecimal maxPrice = new BigDecimal("10000");
             given(categoryRepository.findAllDescendantIds(categoryId)).willReturn(List.of());
-            given(productRepository.findDisplayProductsWithFilters(eq(List.of(categoryId)), eq(keyword), eq(minPrice), eq(maxPrice), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(eq(List.of(categoryId)), eq(keyword), eq(minPrice), eq(maxPrice), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    categoryId.toString(), keyword, minPrice, maxPrice, pageable
+                    categoryId.toString(), keyword, minPrice, maxPrice, null, pageable
             );
 
             // then
@@ -171,13 +171,13 @@ class ProductSearchServiceTest {
         @Test
         void 카테고리_ID가_빈_문자열이면_카테고리_조건_없이_조회한다() {
             // given
-            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    "", null, null, null, pageable
+                    "", null, null, null, null, pageable
             );
 
             // then
@@ -189,13 +189,13 @@ class ProductSearchServiceTest {
         void 요청에_정렬이_있으면_그_정렬을_그대로_사용한다() {
             // given
             Pageable priceAsc = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "price"));
-            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(priceAsc)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), isNull(), eq(priceAsc)))
                     .willReturn(new PageImpl<>(List.of(product)));
             givenThumbnail();
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    null, null, null, null, priceAsc
+                    null, null, null, null, null, priceAsc
             );
 
             // then
@@ -205,13 +205,13 @@ class ProductSearchServiceTest {
         @Test
         void 썸네일이_없으면_이미지_없이_반환한다() {
             // given
-            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(new PageImpl<>(List.of(product)));
             given(productImageRepository.findThumbnailByProductId(any())).willReturn(Optional.empty());
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    null, null, null, null, pageable
+                    null, null, null, null, null, pageable
             );
 
             // then
@@ -221,12 +221,12 @@ class ProductSearchServiceTest {
         @Test
         void 검색_결과가_없으면_빈_페이지를_반환한다() {
             // given
-            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
+            given(productRepository.findDisplayProductsWithFilters(isNull(), isNull(), isNull(), isNull(), isNull(), eq(defaultSorted)))
                     .willReturn(Page.empty());
 
             // when
             Page<ProductResult> result = productSearchService.findDisplayProducts(
-                    null, null, null, null, pageable
+                    null, null, null, null, null, pageable
             );
 
             // then
@@ -248,25 +248,25 @@ class ProductSearchServiceTest {
         void 인기_상품이_있으면_그_상품을_담은_페이지를_반환한다() {
             // given
             Page<Product> productPage = new PageImpl<>(List.of(product));
-            given(productRepository.findPopularProducts(eq(pageable)))
+            given(productRepository.findPopularProducts(isNull(), eq(pageable)))
                     .willReturn(productPage);
 
             // when
-            Page<ProductResult> result = productSearchService.findPopularProducts(pageable);
+            Page<ProductResult> result = productSearchService.findPopularProducts(null, pageable);
 
             // then
             assertThat(result).hasSize(1);
-            verify(productRepository, times(1)).findPopularProducts(eq(pageable));
+            verify(productRepository, times(1)).findPopularProducts(isNull(), eq(pageable));
         }
 
         @Test
         void 인기_상품이_없으면_빈_페이지를_반환한다() {
             // given
-            given(productRepository.findPopularProducts(eq(pageable)))
+            given(productRepository.findPopularProducts(isNull(), eq(pageable)))
                     .willReturn(Page.empty());
 
             // when
-            Page<ProductResult> result = productSearchService.findPopularProducts(pageable);
+            Page<ProductResult> result = productSearchService.findPopularProducts(null, pageable);
 
             // then
             assertThat(result).isEmpty();

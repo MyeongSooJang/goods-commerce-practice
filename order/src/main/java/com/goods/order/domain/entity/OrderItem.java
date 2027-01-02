@@ -137,6 +137,7 @@ public class OrderItem {
     }
 
     public void startShip() {
+        validateNotCanceled();
         if (this.status != OrderItemStatus.PREPARING) {
             throw new IllegalStateException("배송 시작은 상품 준비 중 상태에서만 가능합니다.");
         }
@@ -207,6 +208,11 @@ public class OrderItem {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void cancel(LocalDateTime now) {
+        this.status = OrderItemStatus.CANCELED;
+        this.updatedAt = now;
+    }
+
     public void startCancel(LocalDateTime now) {
         if (!canCancel()) {
             throw new CustomException(ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
@@ -225,6 +231,12 @@ public class OrderItem {
         validateCancelProcessing();
         this.status = order.isPaid() ? OrderItemStatus.PREPARING : OrderItemStatus.PENDING;
         this.updatedAt = now;
+    }
+
+    private void validateNotCanceled() {
+        if (this.status == OrderItemStatus.CANCEL_PROCESSING || this.status == OrderItemStatus.CANCELED) {
+            throw new CustomException(ErrorCode.CANCELED_ITEM_NOT_SHIPPABLE);
+        }
     }
 
     private void validateCancelProcessing() {

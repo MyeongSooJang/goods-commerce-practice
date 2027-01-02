@@ -3,6 +3,7 @@ package com.goods.product.infrastructure.repository;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.enumtype.ProductStatus;
+import com.goods.product.domain.enumtype.ProductType;
 import com.goods.product.domain.repository.ProductRepository;
 import java.math.BigDecimal;
 import java.util.List;
@@ -36,19 +37,21 @@ public class ProductRepositoryImpl implements ProductRepository {
             String keyword,
             BigDecimal minPrice,
             BigDecimal maxPrice,
+            ProductType type,
             Pageable pageable
     ) {
         return jpaRepository.findDisplayProductsWithFilters(categoryIds,
                                                             keyword,
                                                             minPrice,
                                                             maxPrice,
+                                                            type,
                                                             ProductStatus.ACTIVE,
                                                             pageable);
     }
 
     @Override
-    public Page<Product> findPopularProducts(Pageable pageable) {
-        return jpaRepository.findPopularProducts(pageable);
+    public Page<Product> findPopularProducts(ProductType type, Pageable pageable) {
+        return jpaRepository.findPopularProducts(type, pageable);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.goods.order.infrastructure.client.dto.request;
 
+import com.goods.order.domain.enumtype.AuctionDepositHandling;
 import com.goods.order.domain.enumtype.PaymentRefundType;
 
 import java.util.List;
@@ -11,6 +12,8 @@ public record ExternalPaymentRefundRequest(
         UUID orderCancelRequestId,
         PaymentRefundType refundType,
         String reason,
-        List<ExternalPaymentRefundLineRequest> items
+        List<ExternalPaymentRefundLineRequest> items,
+        UUID auctionId,
+        AuctionDepositHandling auctionDepositHandling
 ) {
 }

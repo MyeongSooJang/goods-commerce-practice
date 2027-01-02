@@ -18,6 +18,7 @@ public record AuctionResponse(
         LocalDateTime startedAt,
         LocalDateTime scheduledCloseAt,
         LocalDateTime endedAt,
+        LocalDateTime paymentDueAt,
         AuctionStatus status,
         LocalDateTime createdAt
 ) {
@@ -35,6 +36,7 @@ public record AuctionResponse(
                 auction.getStartedAt(),
                 auction.getScheduledCloseAt(),
                 auction.getEndedAt(),
+                auction.getPaymentDueAt(),
                 auction.getStatus(),
                 auction.getCreatedAt()
         );

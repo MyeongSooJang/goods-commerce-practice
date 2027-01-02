@@ -8,6 +8,7 @@ import com.goods.order.domain.enumtype.OrderStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,6 +45,30 @@ class DeliveryTest {
         assertThat(firstDelivery.getInvoiceNumber()).isEqualTo("123");
         assertThat(firstDelivery.getOrderItem().getStatus()).isEqualTo(OrderItemStatus.SHIPPING);
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PARTIAL_SHIPPING);
+    }
+
+    @Test
+    void 취소_처리_중인_상품은_발송할_수_없다() {
+        // given
+        firstDelivery.getOrderItem().startCancel(LocalDateTime.of(2026, 1, 1, 12, 0));
+
+        // when & then
+        assertThatThrownBy(() -> firstDelivery.ship(SELLER_ID, courier, "123"))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CANCELED_ITEM_NOT_SHIPPABLE);
+    }
+
+    @Test
+    void 취소된_상품은_발송할_수_없다() {
+        // given
+        firstDelivery.getOrderItem().cancel(LocalDateTime.of(2026, 1, 1, 12, 0));
+
+        // when & then
+        assertThatThrownBy(() -> firstDelivery.ship(SELLER_ID, courier, "123"))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CANCELED_ITEM_NOT_SHIPPABLE);
     }
 
     @Test

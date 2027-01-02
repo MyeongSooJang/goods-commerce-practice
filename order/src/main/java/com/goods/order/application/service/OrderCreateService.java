@@ -35,9 +35,10 @@ public class OrderCreateService {
     @Transactional
     public Order createByDeposit(UUID memberId, OrderCreateCommand command) {
         Order order = createOrder(memberId, command);
+        Instant paidAt = Instant.now();
 
         try {
-            requestPayment(order);
+            requestPayment(order, paidAt);
         } catch (CustomException e) {
             log.warn("결제 실패. orderId={}", order.getOrderId());
             orderEventPort.announcePaymentFailed(order);
@@ -46,7 +47,7 @@ public class OrderCreateService {
 
         order.confirm();
         deliveryRepository.saveAll(order.prepareDeliveries());
-        orderEventPort.announceOrderConfirmed(order);
+        orderEventPort.announceOrderConfirmed(order, paidAt);
 
         return order;
     }
@@ -71,8 +72,8 @@ public class OrderCreateService {
         return orderRepository.save(order);
     }
 
-    private void requestPayment(Order order) {
-        PaymentResult paymentResult = paymentPort.requestPayment(PaymentRequest.create(order, Instant.now()));
+    private void requestPayment(Order order, Instant requestedAt) {
+        PaymentResult paymentResult = paymentPort.requestPayment(PaymentRequest.create(order, requestedAt));
         paymentResult.validatePaid(order);
     }
 }

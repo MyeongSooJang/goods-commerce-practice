@@ -27,16 +27,19 @@ public class ProductUpdateService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     public ProductResult updateProduct(String sellerId, String productId, ProductUpdateCommand command) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
 
+        productEditGuard.validateEditable(product);
+
         Category category = categoryRepository.findById(command.categoryId());
 
         product.updateProductInfo(command.title(), command.description(), command.price());
         product.updateCategory(category);
-        product.updateStock(command.stockQuantity());
+        product.reviseStock(command.stockQuantity());
 
         Product saved = saveProduct(product);
         productEventPort.announceProductUpdated(saved);
@@ -46,6 +49,7 @@ public class ProductUpdateService {
     public ProductResult increaseStock(String sellerId, String productId, Integer quantity) {
         Product product = findProductWithLock(productId);
         validateSellerAuthorization(product, sellerId);
+        product.validateStockEditable();
         product.increaseStock(quantity);
         Product saved = saveProduct(product);
         return ProductResult.from(saved);
@@ -54,6 +58,7 @@ public class ProductUpdateService {
     public ProductResult decreaseStock(String sellerId, String productId, Integer quantity) {
         Product product = findProductWithLock(productId);
         validateSellerAuthorization(product, sellerId);
+        product.validateStockEditable();
         product.decreaseStock(quantity);
         Product saved = saveProduct(product);
         return ProductResult.from(saved);
@@ -62,6 +67,7 @@ public class ProductUpdateService {
     public ProductResult updateStatus(String sellerId, String productId, ProductStatus status) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
+        productEditGuard.validateEditable(product);
         product.updateStatus(status);
         Product saved = saveProduct(product);
         productEventPort.announceProductUpdated(saved);

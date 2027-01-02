@@ -1,6 +1,7 @@
 package com.goods.payment.application.dto;
 
 import com.goods.payment.common.exception.InvalidOrderPaymentRequestException;
+import com.goods.payment.domain.enumtype.AuctionDepositHandling;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
 import java.util.HashSet;
 import java.util.List;
@@ -13,8 +14,14 @@ public record SellerRefundCommand(
         UUID orderCancelRequestId,
         PaymentRefundType refundType,
         String reason,
-        List<UUID> orderItemIds
+        List<UUID> orderItemIds,
+        UUID auctionId,
+        AuctionDepositHandling auctionDepositHandling
 ) {
+
+    public SellerRefundCommand {
+        AuctionDepositHandling.validatePair(auctionId, auctionDepositHandling);
+    }
 
     public void validateNoDuplicateItems() {
         Set<UUID> seenOrderItemIds = new HashSet<>();

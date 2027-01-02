@@ -2,6 +2,7 @@ package com.goods.auction.infrastructure.repository;
 
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidStatus;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +26,17 @@ public interface BidJpaRepository extends JpaRepository<Bid, UUID> {
             @Param("auctionId") UUID auctionId,
             @Param("status") BidStatus status
     );
+
+    Optional<Bid> findFirstByAuctionAuctionIdAndStatusInOrderByBidPriceDesc(UUID auctionId,
+                                                                            Collection<BidStatus> statuses);
+
+    Optional<Bid> findFirstByAuctionAuctionIdAndBidderIdAndStatusInOrderByBidPriceDesc(UUID auctionId,
+                                                                                       UUID bidderId,
+                                                                                       Collection<BidStatus> statuses);
+
+    Optional<Bid> findFirstByAuctionAuctionIdAndBidderIdNotAndStatusOrderByBidPriceDesc(UUID auctionId,
+                                                                                        UUID bidderId,
+                                                                                        BidStatus status);
 
     boolean existsByAuctionAuctionIdAndStatus(UUID auctionId, BidStatus status);
 

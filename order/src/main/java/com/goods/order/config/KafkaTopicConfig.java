@@ -19,4 +19,24 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic orderLostWinPaymentRefundedTopic(
+            @Value("${kafka.topic.order-lost-win-payment-refunded.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.ORDER_LOST_WIN_PAYMENT_REFUNDED)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic paidOrderCancelRequestedDlqTopic(
+            @Value("${kafka.topic.paid-order-cancel-requested-dlq.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.PAID_ORDER_CANCEL_REQUESTED_DLQ)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
 }
