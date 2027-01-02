@@ -158,6 +158,26 @@ class AuctionPaymentDueFlowTest {
         assertThat(findOrder(winnerId).getStatus()).isEqualTo(OrderStatus.CREATED);
     }
 
+    @Test
+    void 같은_경매에서_같은_구매자의_주문은_두_건_저장되지_않는다() {
+        // given
+        orderRepository.save(auctionOrder("20990101000001"));
+        entityManager.flush();
+
+        // when & then
+        orderRepository.save(auctionOrder("20990101000002"));
+        assertThatThrownBy(entityManager::flush).hasMessageContaining("uq_orders_auction_buyer");
+    }
+
+    private Order auctionOrder(String orderNumber) {
+        return Order.createForAuction(orderNumber,
+                                      auctionId,
+                                      winnerId,
+                                      "낙찰 상품",
+                                      null,
+                                      LocalDateTime.of(2099, 1, 1, 12, 0));
+    }
+
     private EventEnvelope<AuctionWonEvent> closedMessage(String eventType) {
         String message = """
                 {"eventId": "%s", "eventType": "%s", "aggregateId": "%s", "recipientId": "%s",
