@@ -151,6 +151,28 @@ class AuctionAfterWinIntegrationTest {
     }
 
     @Test
+    void 결제_대기_중인_상품은_경매_진행_중으로_조회한다() {
+        saveWonAuction();
+
+        assertThat(auctionRepository.existsInProgressByProductId(productId())).isTrue();
+    }
+
+    @Test
+    void 일위와_이위가_모두_사지_않아_유찰된_상품은_경매_진행_중이_아니다() {
+        saveWonAuction();
+        auctionWinnerChangeService.giveUp(auctionId, firstBidderId, WON_AT.plusHours(1));
+        flushAndClear();
+        auctionWinnerChangeService.giveUp(auctionId, secondBidderId, WON_AT.plusHours(2));
+        flushAndClear();
+
+        assertThat(auctionRepository.existsInProgressByProductId(productId())).isFalse();
+    }
+
+    private UUID productId() {
+        return auctionRepository.findById(auctionId).getProductId();
+    }
+
+    @Test
     void 기한_1시간_전_알림은_한_번만_보낸다() {
         saveWonAuction();
         LocalDateTime remindAt = PAYMENT_DUE_AT.minusHours(1);

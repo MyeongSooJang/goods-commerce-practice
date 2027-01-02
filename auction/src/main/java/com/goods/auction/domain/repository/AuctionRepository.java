@@ -29,4 +29,6 @@ public interface AuctionRepository {
     List<UUID> findPaymentReminderIds(LocalDateTime now);
 
     List<Auction> findActiveByProductId(UUID productId);
+
+    boolean existsInProgressByProductId(UUID productId);
 }

@@ -65,4 +65,9 @@ public class InMemoryAuctionRepository implements AuctionRepository {
     public List<Auction> findActiveByProductId(UUID productId) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public boolean existsInProgressByProductId(UUID productId) {
+        return auctions.values().stream().anyMatch(auction -> auction.getProductId().equals(productId));
+    }
 }
