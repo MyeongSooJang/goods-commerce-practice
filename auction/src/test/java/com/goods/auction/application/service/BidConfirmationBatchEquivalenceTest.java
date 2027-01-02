@@ -58,7 +58,7 @@ class BidConfirmationBatchEquivalenceTest {
                 bids.save(active);
             }
             specs.forEach(spec -> orderedBids.add(bids.save(
-                    Bid.placePending(auction, bidders.get(spec.bidderIndex()), BigDecimal.valueOf(spec.price())))));
+                    Bid.placePending(auction, bidders.get(spec.bidderIndex()), BigDecimal.valueOf(spec.price()), createdAt))));
         }
 
         ApplicationEventPublisher eventPublisher() {

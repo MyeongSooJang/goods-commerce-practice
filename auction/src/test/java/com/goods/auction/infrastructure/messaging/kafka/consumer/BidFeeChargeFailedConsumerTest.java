@@ -63,7 +63,8 @@ class BidFeeChargeFailedConsumerTest {
 
         Bid bid = Bid.placePending(auction,
                                    UUID.randomUUID(),
-                                   new BigDecimal("11000"));
+                                   new BigDecimal("11000"),
+                                   LocalDateTime.now());
 
         BidFeeChargeFailedMessage message = new BidFeeChargeFailedMessage(UUID.randomUUID(),
                                                                           bid.getBidId(),
@@ -88,7 +89,8 @@ class BidFeeChargeFailedConsumerTest {
     void 입찰이_실패하면_이유에_맞는_안내를_입찰자에게_보낸다(String errorCode, String expectedMessage) throws Exception {
         Bid bid = Bid.placePending(auction,
                                    UUID.randomUUID(),
-                                   new BigDecimal("11000"));
+                                   new BigDecimal("11000"),
+                                   LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
 
         consumer.handle(toEnvelopeJson(new BidFeeChargeFailedMessage(UUID.randomUUID(),
@@ -107,7 +109,8 @@ class BidFeeChargeFailedConsumerTest {
         auction.updateHighestPrice(new BigDecimal("15000"));
         Bid bid = Bid.placePending(auction,
                                    UUID.randomUUID(),
-                                   new BigDecimal("12000"));
+                                   new BigDecimal("12000"),
+                                   LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
 
         consumer.handle(toEnvelopeJson(new BidFeeChargeFailedMessage(UUID.randomUUID(),

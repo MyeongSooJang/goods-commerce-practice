@@ -39,11 +39,11 @@ public interface AuctionJpaRepository extends JpaRepository<Auction, UUID> {
     List<Auction> findStartable(LocalDateTime now);
 
     @Query("""
-            SELECT a
+            SELECT a.auctionId
             FROM Auction a
             WHERE a.status = 'ONGOING' AND a.endedAt <= :now
             """)
-    List<Auction> findEndable(LocalDateTime now);
+    List<UUID> findEndableIds(LocalDateTime now);
 
     @Query("""
             SELECT a

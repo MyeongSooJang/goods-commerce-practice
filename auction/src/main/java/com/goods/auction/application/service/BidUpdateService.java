@@ -51,7 +51,7 @@ public class BidUpdateService {
 
         bid.confirm();
         auction.updateHighestPrice(bid.getBidPrice());
-        auction.extendTimeIfNearEnd(LocalDateTime.now());
+        auction.extendForConfirmedBid(bid.getCreatedAt(), LocalDateTime.now());
 
         previousActiveBid.ifPresent(prev -> {
             prev.outbid();

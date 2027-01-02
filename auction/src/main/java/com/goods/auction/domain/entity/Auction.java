@@ -16,7 +16,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,7 +30,8 @@ import lombok.NoArgsConstructor;
 public class Auction {
 
     private static final long EXTEND_THRESHOLD_SECONDS = 30L;
-    private static final long EXTEND_AMOUNT_SECONDS = 5L;
+    private static final long EXTEND_AMOUNT_SECONDS = 10L;
+    private static final long CLOSE_DELAY_WARNING_MINUTES = 1L;
     private static final BigDecimal MIN_PRICE_UNIT = new BigDecimal("500");
 
     @Id
@@ -188,9 +188,10 @@ public class Auction {
     public void validatePendingBid(UUID bidderId,
                                    BigDecimal bidPrice,
                                    UUID currentHighestBidderId,
-                                   boolean hasPendingBid)
+                                   boolean hasPendingBid,
+                                   LocalDateTime now)
     {
-        if (this.status != AuctionStatus.ONGOING) {
+        if (this.status != AuctionStatus.ONGOING || isEndedAt(now)) {
             throw new AuctionNotOngoingException();
         }
         if (this.sellerId.equals(bidderId)) {
@@ -256,10 +257,29 @@ public class Auction {
         }
     }
 
-    public void extendTimeIfNearEnd(LocalDateTime now) {
-        long remaining = Duration.between(now, this.endedAt).toSeconds();
-        if (remaining > 0 && remaining <= EXTEND_THRESHOLD_SECONDS) {
+    public void extendForConfirmedBid(LocalDateTime receivedAt, LocalDateTime confirmedAt) {
+        if (isEndedAt(confirmedAt)) {
+            this.endedAt = confirmedAt.plusSeconds(EXTEND_AMOUNT_SECONDS);
+            return;
+        }
+        if (isNearEndAt(receivedAt)) {
             this.endedAt = this.endedAt.plusSeconds(EXTEND_AMOUNT_SECONDS);
         }
+    }
+
+    public boolean isClosableAt(LocalDateTime now) {
+        return this.status == AuctionStatus.ONGOING && isEndedAt(now);
+    }
+
+    public boolean isCloseDelayedAt(LocalDateTime now) {
+        return now.isAfter(this.endedAt.plusMinutes(CLOSE_DELAY_WARNING_MINUTES));
+    }
+
+    private boolean isEndedAt(LocalDateTime now) {
+        return !now.isBefore(this.endedAt);
+    }
+
+    private boolean isNearEndAt(LocalDateTime receivedAt) {
+        return !receivedAt.isBefore(this.endedAt.minusSeconds(EXTEND_THRESHOLD_SECONDS));
     }
 }

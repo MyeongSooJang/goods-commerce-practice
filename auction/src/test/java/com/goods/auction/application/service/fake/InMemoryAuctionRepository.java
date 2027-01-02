@@ -47,7 +47,7 @@ public class InMemoryAuctionRepository implements AuctionRepository {
     }
 
     @Override
-    public List<Auction> findEndable(LocalDateTime now) {
+    public List<UUID> findEndableIds(LocalDateTime now) {
         throw new UnsupportedOperationException();
     }
 

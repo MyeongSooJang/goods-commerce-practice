@@ -27,7 +27,7 @@ alt 차감 성공
     Note over AS: 최고가 검증 → bid 활성화 (PENDING → ACTIVE)
     Note over AS: 최고가 갱신 (updateHighestPrice)
     alt 잔여 시간 30초 이내 입찰
-        Note over AS: 경매 잔여 시간 +5초 연장 (extendTimeIfNearEnd)
+        Note over AS: 경매 잔여 시간 +10초 연장 (extendForConfirmedBid)
     end
     Note over AS: 이전 ACTIVE bid → OUTBID 처리
     AS->>K: AUCTION_BID_OUTBID 발행 (이전 입찰자 환불 트리거)
@@ -36,7 +36,7 @@ alt 차감 성공
 else 차감 실패
     PC->>K: payment.bid-fee.charge.failed 발행
     K-->>AS: BidFeeChargeFailedConsumer 수신
-    Note over AS: bid CANCELED, 최고가 롤백
+    Note over AS: bid CANCELED
     AS-->>C: WebSocket 에러 알림 (해당 입찰자)
 end
 end
@@ -44,7 +44,8 @@ end
 rect rgb(225, 215, 242)
 Note over AS,SC: Auction Domain — 경매 종료
 Note over SC: AuctionSchedulerService.endExpiredAuctions (10초 주기)
-SC->>AS: 만료된 경매 종료 처리 (findEndable + 비관락)
+SC->>AS: 만료된 경매 종료 처리 (findEndableIds + 경매별 비관락)
+Note over AS: PENDING bid가 있으면 결과가 올 때까지 마감을 미룸 (1분 초과 시 경고 로그)
 alt ACTIVE bid 존재
     Note over AS: status → PENDING_PAYMENT
     AS->>K: AUCTION_WON 발행 (productId, sellerId, finalPrice, orderPrice, 낙찰자)

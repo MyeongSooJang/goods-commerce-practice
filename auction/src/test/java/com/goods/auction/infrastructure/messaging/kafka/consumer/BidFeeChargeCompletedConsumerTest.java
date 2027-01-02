@@ -59,7 +59,7 @@ class BidFeeChargeCompletedConsumerTest {
 
     @Test
     void PENDING_입찰_수신시_activate_호출() throws Exception {
-        Bid bid = Bid.placePending(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        Bid bid = Bid.placePending(auction, UUID.randomUUID(), new BigDecimal("11000"), LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
 
         consumer.handle(toEnvelopeJson(bid.getBidId(), auction.getAuctionId()));
@@ -79,7 +79,7 @@ class BidFeeChargeCompletedConsumerTest {
 
     @Test
     void 낙관락_충돌시_MAX_RETRY만큼_재시도() throws Exception {
-        Bid bid = Bid.placePending(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        Bid bid = Bid.placePending(auction, UUID.randomUUID(), new BigDecimal("11000"), LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
         willThrow(new ObjectOptimisticLockingFailureException(Auction.class, bid.getBidId()))
                 .given(bidUpdateService).activate(bid.getBidId());
@@ -92,7 +92,7 @@ class BidFeeChargeCompletedConsumerTest {
 
     @Test
     void 낙관락_충돌_후_성공하면_cancel_호출_안함() throws Exception {
-        Bid bid = Bid.placePending(auction, UUID.randomUUID(), new BigDecimal("11000"));
+        Bid bid = Bid.placePending(auction, UUID.randomUUID(), new BigDecimal("11000"), LocalDateTime.now());
         given(bidRepository.findById(bid.getBidId())).willReturn(Optional.of(bid));
         willThrow(new ObjectOptimisticLockingFailureException(Auction.class, bid.getBidId()))
                 .willDoNothing()

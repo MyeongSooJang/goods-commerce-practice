@@ -26,6 +26,8 @@ public interface BidJpaRepository extends JpaRepository<Bid, UUID> {
             @Param("status") BidStatus status
     );
 
+    boolean existsByAuctionAuctionIdAndStatus(UUID auctionId, BidStatus status);
+
     boolean existsByAuctionAuctionIdAndBidderIdAndStatus(UUID auctionId,
                                                          UUID bidderId,
                                                          BidStatus status);
