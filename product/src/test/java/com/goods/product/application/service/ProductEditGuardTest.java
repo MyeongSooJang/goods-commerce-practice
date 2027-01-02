@@ -87,7 +87,7 @@ class ProductEditGuardTest {
         ProductImageUploadService service = new ProductImageUploadService(
                 productRepository, productImageRepository, fileStorageRepository, productEventPort, guard);
 
-        assertLocked(() -> service.uploadImage(productId, null, 0, true));
+        assertLocked(() -> service.uploadImage(SELLER_ID, productId, null, 0, true));
         verifyNoInteractions(fileStorageRepository, productImageRepository);
     }
 
@@ -96,7 +96,7 @@ class ProductEditGuardTest {
         ProductImageUpdateService service = new ProductImageUpdateService(
                 productRepository, productImageRepository, productEventPort, guard);
 
-        assertLocked(() -> service.changeThumbnail(productId, UUID.randomUUID()));
+        assertLocked(() -> service.changeThumbnail(SELLER_ID, productId, UUID.randomUUID()));
         verifyNoInteractions(productImageRepository);
     }
 
@@ -105,7 +105,7 @@ class ProductEditGuardTest {
         ProductImageDeleteService service = new ProductImageDeleteService(
                 productRepository, productImageRepository, fileStorageRepository, productEventPort, guard);
 
-        assertLocked(() -> service.deleteImage(productId, UUID.randomUUID()));
+        assertLocked(() -> service.deleteImage(SELLER_ID, productId, UUID.randomUUID()));
         verifyNoInteractions(fileStorageRepository, productImageRepository);
     }
 

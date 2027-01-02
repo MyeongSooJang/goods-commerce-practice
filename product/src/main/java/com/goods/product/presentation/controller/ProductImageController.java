@@ -1,5 +1,7 @@
 package com.goods.product.presentation.controller;
 
+import com.goods.common.security.auth.annotation.CurrentMember;
+import com.goods.common.security.auth.dto.AuthenticatedMember;
 import com.goods.product.application.dto.ProductImageResult;
 import com.goods.product.application.service.ProductImageDeleteService;
 import com.goods.product.application.service.ProductImageUpdateService;
@@ -45,11 +47,13 @@ public class ProductImageController {
                     @ApiResponse(responseCode = "201", description = "이미지 업로드 성공",
                             content = @Content(schema = @Schema(implementation = ProductImageResult.class))),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청"),
+                    @ApiResponse(responseCode = "403", description = "본인 상품이 아님"),
                     @ApiResponse(responseCode = "404", description = "상품을 찾을 수 없음")
             }
     )
     @PostMapping
     public ResponseEntity<ProductImageResult> uploadImage(
+            @Parameter(hidden = true) @CurrentMember AuthenticatedMember authenticatedMember,
             @Parameter(description = "상품 ID", required = true)
             @PathVariable UUID productId,
             @Parameter(description = "업로드할 이미지 파일", required = true)
@@ -63,6 +67,7 @@ public class ProductImageController {
                 productId, sortOrder, isThumbnail);
 
         ProductImageResult response = productImageUploadService.uploadImage(
+                authenticatedMember.memberId(),
                 productId,
                 file,
                 sortOrder,
@@ -78,11 +83,13 @@ public class ProductImageController {
             responses = {
                     @ApiResponse(responseCode = "204", description = "썸네일 변경 성공"),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청"),
+                    @ApiResponse(responseCode = "403", description = "본인 상품이 아님"),
                     @ApiResponse(responseCode = "404", description = "상품 또는 이미지를 찾을 수 없음")
             }
     )
     @PatchMapping("/{imageId}/thumbnail")
     public ResponseEntity<Void> changeThumbnail(
+            @Parameter(hidden = true) @CurrentMember AuthenticatedMember authenticatedMember,
             @Parameter(description = "상품 ID", required = true)
             @PathVariable UUID productId,
             @Parameter(description = "썸네일로 지정할 이미지 ID", required = true)
@@ -90,7 +97,7 @@ public class ProductImageController {
     ) {
         log.info("Change thumbnail request: productId={}, imageId={}", productId, imageId);
 
-        productImageUpdateService.changeThumbnail(productId, imageId);
+        productImageUpdateService.changeThumbnail(authenticatedMember.memberId(), productId, imageId);
 
         return ResponseEntity.noContent().build();
     }
@@ -101,11 +108,13 @@ public class ProductImageController {
             responses = {
                     @ApiResponse(responseCode = "204", description = "이미지 삭제 성공"),
                     @ApiResponse(responseCode = "400", description = "잘못된 요청"),
+                    @ApiResponse(responseCode = "403", description = "본인 상품이 아님"),
                     @ApiResponse(responseCode = "404", description = "상품 또는 이미지를 찾을 수 없음")
             }
     )
     @DeleteMapping("/{imageId}")
     public ResponseEntity<Void> deleteImage(
+            @Parameter(hidden = true) @CurrentMember AuthenticatedMember authenticatedMember,
             @Parameter(description = "상품 ID", required = true)
             @PathVariable UUID productId,
             @Parameter(description = "이미지 ID", required = true)
@@ -113,7 +122,7 @@ public class ProductImageController {
     ) {
         log.info("Delete image request: productId={}, imageId={}", productId, imageId);
 
-        productImageDeleteService.deleteImage(productId, imageId);
+        productImageDeleteService.deleteImage(authenticatedMember.memberId(), productId, imageId);
 
         return ResponseEntity.noContent().build();
     }
