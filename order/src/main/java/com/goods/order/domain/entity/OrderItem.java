@@ -207,7 +207,7 @@ public class OrderItem {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void cancelUnpaid(LocalDateTime now) {
+    public void cancel(LocalDateTime now) {
         this.status = OrderItemStatus.CANCELED;
         this.updatedAt = now;
     }

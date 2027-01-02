@@ -26,19 +26,16 @@ public class AuctionPaymentConfirmService {
     public void confirm(UUID auctionId,
                         UUID orderId,
                         UUID buyerId,
-                        LocalDateTime paidAt)
+                        LocalDateTime paidAt,
+                        LocalDateTime now)
     {
         Auction auction = auctionRepository.findByIdWithLock(auctionId);
-        Bid bid = bidRepository.findWonBid(auctionId, buyerId).orElseThrow(BidNotFoundException::new);
+        Bid bid = findWonBid(auctionId, buyerId);
 
-        if (!bid.isPaidInTime(paidAt)) {
-            log.warn("결제 기한을 넘긴 결제 — 환불 요청: auctionId={}, orderId={}, paidAt={}", auctionId, orderId, paidAt);
-            auctionEventPort.requestLatePaymentRefund(auctionId, orderId, buyerId);
-            return;
-        }
-        if (!bid.isWinner()) {
-            log.warn("[관리자 확인 필요] 기한 안에 결제했지만 이미 낙찰을 잃은 뒤에 결제 완료가 도착했습니다. auctionId={}, orderId={}, paidAt={}",
-                     auctionId, orderId, paidAt);
+        if (!bid.acceptsPayment(paidAt)) {
+            log.warn("낙찰로 인정할 수 없는 결제 — 주문 취소와 환불 요청: auctionId={}, orderId={}, paidAt={}", auctionId, orderId, paidAt);
+            auctionEventPort.requestPaidOrderCancel(auctionId, orderId, buyerId);
+            returnDeposit(bid, paidAt, now);
             return;
         }
         if (auction.isCompleted()) {
@@ -47,5 +44,31 @@ public class AuctionPaymentConfirmService {
         }
         auction.complete();
         log.info("경매 낙찰 확정: auctionId={}", auctionId);
+    }
+
+    @Transactional
+    public void returnLostWinDeposit(UUID auctionId,
+                                     UUID buyerId,
+                                     LocalDateTime paidAt,
+                                     LocalDateTime now)
+    {
+        auctionRepository.findByIdWithLock(auctionId);
+        returnDeposit(findWonBid(auctionId, buyerId), paidAt, now);
+    }
+
+    private void returnDeposit(Bid bid,
+                               LocalDateTime paidAt,
+                               LocalDateTime now)
+    {
+        if (!bid.returnForfeitedDeposit(paidAt, now)) {
+            log.info("보증금 반환 대상이 아닌 입찰: bidId={}, status={}, paidAt={}", bid.getBidId(), bid.getStatus(), paidAt);
+            return;
+        }
+        auctionEventPort.requestForfeitedDepositReturn(bid);
+        log.info("기한 안에 결제한 구매자의 보증금 반환 요청: bidId={}, paidAt={}", bid.getBidId(), paidAt);
+    }
+
+    private Bid findWonBid(UUID auctionId, UUID buyerId) {
+        return bidRepository.findWonBid(auctionId, buyerId).orElseThrow(BidNotFoundException::new);
     }
 }

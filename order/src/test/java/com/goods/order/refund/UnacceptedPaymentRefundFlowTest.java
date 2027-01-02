@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -263,6 +264,62 @@ class UnacceptedPaymentRefundFlowTest {
         verifyNoInteractions(paymentClient);
     }
 
+    @Test
+    void 낙찰을_잃은_주문의_기한_안_결제는_환불하고_경매에_알린다() {
+        // given
+        Order order = savedLostWinOrder(PAYMENT_DUE_AT);
+        givenRefundStatus(order, "SUCCEEDED");
+
+        // when
+        receiveSuccess(order, DUE_INSTANT);
+
+        // then
+        assertThat(claimStatuses(order)).containsExactly("COMPLETED");
+        JsonNode message = lostWinMessage(order);
+        assertThat(message.path("recipientId").asString()).isEqualTo(buyerId.toString());
+        assertThat(message.path("payload").path("auctionId").asString()).isEqualTo(order.getAuctionId().toString());
+        assertThat(message.path("payload").path("paidAt").asString()).isEqualTo(DUE_INSTANT.toString());
+        assertThat(eventCount(order, "%")).isEqualTo(1);
+    }
+
+    @Test
+    void payment가_스스로_취소한_기한_안_결제도_다시_환불하지_않고_경매에_알린다() {
+        // given
+        Order order = savedLostWinOrder(PAYMENT_DUE_AT);
+
+        // when
+        receive(order, "FAILED", "\"" + DUE_INSTANT + "\"");
+
+        // then
+        assertThat(lostWinMessage(order).path("payload").path("paidAt").asString()).isEqualTo(DUE_INSTANT.toString());
+        assertThat(claimStatuses(order)).isEmpty();
+        verifyNoInteractions(paymentClient);
+    }
+
+    @Test
+    void 승인되지_않은_결제_실패는_기한이_남았어도_경매에_알리지_않는다() {
+        // given
+        Order order = savedLostWinOrder(LocalDateTime.of(2099, 1, 1, 12, 0));
+
+        // when
+        receive(order, "FAILED", null);
+
+        // then
+        assertCanceledWithoutEvents(order);
+    }
+
+    private Order savedLostWinOrder(LocalDateTime paymentDueAt) {
+        Order order = auctionOrder(paymentDueAt);
+        order.cancelByLostWin(PAYMENT_DUE_AT);
+        return save(order);
+    }
+
+    private JsonNode lostWinMessage(Order order) {
+        return jsonMapper.readTree(jdbcTemplate.queryForObject(
+                "SELECT payload FROM order_service.outbox_events WHERE topic = 'order.lost-win-payment-refunded' AND aggregate_id = ?",
+                String.class, order.getOrderId().toString()));
+    }
+
     private Order canceledOrder() {
         Order order = OrderFixture.order(buyerId,
                                          OrderFixture.product(UUID.randomUUID(), 10_000, 1),
@@ -272,14 +329,18 @@ class UnacceptedPaymentRefundFlowTest {
     }
 
     private Order savedAuctionOrder() {
+        return save(auctionOrder(PAYMENT_DUE_AT));
+    }
+
+    private Order auctionOrder(LocalDateTime paymentDueAt) {
         Order order = Order.createForAuction(UUID.randomUUID().toString().substring(0, 14),
                                              UUID.randomUUID(),
                                              buyerId,
                                              "낙찰 상품",
                                              null,
-                                             PAYMENT_DUE_AT);
+                                             paymentDueAt);
         order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new BigDecimal("90000"), 1, null);
-        return save(order);
+        return order;
     }
 
     private Order save(Order order) {

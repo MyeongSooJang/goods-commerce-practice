@@ -60,7 +60,7 @@ class OrderPaymentServiceTest {
     @Test
     void 카드_결제에_성공하면_주문을_확정하고_상품마다_배송을_만든다() {
         // when
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS", PAID_AT, PAID_AT);
 
         // then
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
@@ -75,7 +75,7 @@ class OrderPaymentServiceTest {
         order.confirm();
 
         // when
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS", PAID_AT, PAID_AT);
 
         // then
         verifyNoInteractions(deliveryRepository, orderEventPort, orderRefundService);
@@ -84,7 +84,7 @@ class OrderPaymentServiceTest {
     @Test
     void 카드_결제에_실패하면_주문을_취소하고_실패를_알린다() {
         // when
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", null, PAID_AT);
 
         // then
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
@@ -96,8 +96,8 @@ class OrderPaymentServiceTest {
     @Test
     void 결제_실패_결과를_두_번_받아도_실패를_한_번만_알린다() {
         // when
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", PAID_AT);
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", null, PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", null, PAID_AT);
 
         // then
         verify(orderEventPort, times(1)).announcePaymentFailed(order);
@@ -109,7 +109,7 @@ class OrderPaymentServiceTest {
         order.confirm();
 
         // when
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", null, PAID_AT);
 
         // then
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
@@ -126,11 +126,11 @@ class OrderPaymentServiceTest {
                                                     null,
                                                     null);
         given(orderRepository.findByOrderIdForUpdate(order.getOrderId())).willReturn(Optional.of(auctionOrder));
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "FAILED", null, PAID_AT);
         verifyNoInteractions(orderEventPort);
 
         // when
-        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS", PAID_AT);
+        orderPaymentService.applyPaymentResult(order.getOrderId(), "SUCCESS", PAID_AT, PAID_AT);
 
         // then
         assertThat(auctionOrder.getStatus()).isEqualTo(OrderStatus.CONFIRMED);

@@ -294,10 +294,36 @@ public class Order {
         if (this.status != OrderStatus.CREATED) {
             return false;
         }
-        this.items.forEach(item -> item.cancelUnpaid(now));
+        cancelAllItems(now);
+        return true;
+    }
+
+    public Claims cancelPaidByLostWin(Claims previousClaims,
+                                      UUID refundRequestId,
+                                      LocalDateTime now)
+    {
+        if (this.status != OrderStatus.CONFIRMED || previousClaims.hasRequestedRefund()) {
+            return new Claims(List.of());
+        }
+        cancelAllItems(now);
+        return createPaymentRefunds(refundRequestId, now);
+    }
+
+    private void cancelAllItems(LocalDateTime now) {
+        this.items.forEach(item -> item.cancel(now));
         this.status = OrderStatus.CANCELED;
         this.updatedAt = now;
-        return true;
+    }
+
+    public boolean isShippingStarted() {
+        return isFlowState(this.status);
+    }
+
+    public boolean isLostWinPaidInTime(Instant approvedAt) {
+        return isAuction()
+                && this.status == OrderStatus.CANCELED
+                && approvedAt != null
+                && !isPaymentOverdueAt(approvedAt);
     }
 
     public void updateStatusAfterCancel(LocalDateTime now) {
@@ -515,6 +541,10 @@ public class Order {
         if (this.status != OrderStatus.CANCELED || previousClaims.hasRequestedRefund()) {
             return new Claims(List.of());
         }
+        return createPaymentRefunds(refundRequestId, now);
+    }
+
+    private Claims createPaymentRefunds(UUID refundRequestId, LocalDateTime now) {
         return new Claims(this.items.stream()
                 .map(item -> Claim.createPaymentRefund(item, refundRequestId, now))
                 .toList());

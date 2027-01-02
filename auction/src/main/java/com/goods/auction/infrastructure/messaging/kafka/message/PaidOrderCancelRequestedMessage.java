@@ -2,7 +2,7 @@ package com.goods.auction.infrastructure.messaging.kafka.message;
 
 import java.util.UUID;
 
-public record LatePaymentRefundRequestedMessage(
+public record PaidOrderCancelRequestedMessage(
         UUID auctionId,
         UUID orderId,
         UUID buyerId

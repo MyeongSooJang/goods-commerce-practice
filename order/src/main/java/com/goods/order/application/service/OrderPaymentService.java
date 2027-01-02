@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Slf4j
@@ -33,13 +34,15 @@ public class OrderPaymentService {
 
     public void applyPaymentResult(UUID orderId,
                                    String paymentStatus,
-                                   Instant paidAt)
+                                   Instant approvedAt,
+                                   Instant receivedAt)
     {
         if (PaymentStatus.from(paymentStatus).isFailed()) {
-            transactionTemplate.executeWithoutResult(status -> handlePaymentFailed(findOrderForUpdate(orderId)));
+            transactionTemplate.executeWithoutResult(status -> handlePaymentFailed(findOrderForUpdate(orderId), approvedAt));
             return;
         }
 
+        Instant paidAt = Objects.requireNonNullElse(approvedAt, receivedAt);
         UUID refundRequestId = UUID.randomUUID();
         Claims refundClaims = transactionTemplate.execute(
                 status -> handlePaymentSuccess(findOrderForUpdate(orderId), refundRequestId, paidAt)
@@ -49,12 +52,13 @@ public class OrderPaymentService {
         }
     }
 
-    private void handlePaymentFailed(Order order) {
+    private void handlePaymentFailed(Order order, Instant approvedAt) {
         log.warn("결제 실패 이벤트 수신. orderId={}", order.getOrderId());
         boolean canceled = order.cancelByPaymentFailure(LocalDateTime.now());
         if (!canceled) {
             log.info("결제 실패로 취소할 주문이 아니어서 그대로 둡니다. orderId={}, type={}, status={}",
                     order.getOrderId(), order.getOrderType(), order.getStatus());
+            announceIfLostWinPaidInTime(order, approvedAt);
             return;
         }
         orderEventPort.announcePaymentFailed(order);
@@ -76,9 +80,16 @@ public class OrderPaymentService {
                                                             paidAt,
                                                             LocalDateTime.now());
         claimRepository.saveAll(refundClaims.claims());
+        announceIfLostWinPaidInTime(order, paidAt);
         log.warn("확정할 수 없는 주문의 결제 성공 수신. orderId={}, status={}, refundItemCount={}",
                  order.getOrderId(), order.getStatus(), refundClaims.claims().size());
         return refundClaims;
+    }
+
+    private void announceIfLostWinPaidInTime(Order order, Instant paidAt) {
+        if (order.isLostWinPaidInTime(paidAt)) {
+            orderEventPort.announceLostWinPaymentRefunded(order, paidAt);
+        }
     }
 
     private Order findOrderForUpdate(UUID orderId) {

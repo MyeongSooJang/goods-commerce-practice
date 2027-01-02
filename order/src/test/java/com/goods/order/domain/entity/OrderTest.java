@@ -638,4 +638,97 @@ class OrderTest {
         order.confirm();
         return order;
     }
+
+    @Test
+    void 낙찰을_잃은_결제_완료_주문은_상품까지_취소하고_전액_환불한다() {
+        // given
+        Order order = paidAuctionOrder();
+        UUID refundRequestId = UUID.randomUUID();
+
+        // when
+        Claims refundClaims = order.cancelPaidByLostWin(NO_CLAIMS, refundRequestId, NOW);
+
+        // then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.CANCELED);
+        assertThat(refundClaims.findRefundType()).isEqualTo(PaymentRefundType.FULL);
+        assertThat(refundClaims.claims())
+                .extracting(Claim::getRefundRequestId, Claim::getStatus)
+                .containsExactly(tuple(refundRequestId, ClaimStatus.REFUND_PROCESSING));
+    }
+
+    @Test
+    void 낙찰을_잃어_이미_환불한_주문은_다시_환불하지_않는다() {
+        // given
+        Order order = paidAuctionOrder();
+        Claims previousClaims = order.cancelPaidByLostWin(NO_CLAIMS, UUID.randomUUID(), NOW);
+
+        // when & then
+        assertThat(order.cancelPaidByLostWin(previousClaims, UUID.randomUUID(), NOW).isEmpty()).isTrue();
+    }
+
+    @Test
+    void 구매자의_취소_환불이_처리_중이면_낙찰을_잃어도_또_환불하지_않는다() {
+        // given
+        Order order = paidAuctionOrder();
+        Claims cancelClaims = new Claims(List.of(requestClaim(order, BUYER_ID)));
+        cancelClaims.startCancelRefund(UUID.randomUUID(), NOW);
+
+        // when
+        Claims refundClaims = order.cancelPaidByLostWin(cancelClaims, UUID.randomUUID(), NOW);
+
+        // then
+        assertThat(refundClaims.isEmpty()).isTrue();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = {"SHIPPING", "PARTIAL_SHIPPING", "DELIVERED", "COMPLETED"})
+    void 배송이_출발한_주문은_낙찰을_잃어도_자동으로_취소하지_않는다(OrderStatus status) {
+        // given
+        Order order = paidAuctionOrder();
+        ReflectionTestUtils.setField(order, "status", status);
+
+        // when
+        Claims refundClaims = order.cancelPaidByLostWin(NO_CLAIMS, UUID.randomUUID(), NOW);
+
+        // then
+        assertThat(order.isShippingStarted()).isTrue();
+        assertThat(refundClaims.isEmpty()).isTrue();
+        assertThat(order.getStatus()).isEqualTo(status);
+    }
+
+    @ParameterizedTest(name = "기한 {0}초 뒤 승인 → {1}")
+    @CsvSource({"-1, true", "0, true", "1, false"})
+    void 기한까지_승인됐는데_취소된_낙찰_주문만_보증금_반환_대상으로_알린다(long secondsAfterDue, boolean expected) {
+        // given
+        Order order = auctionOrderWithItem(NOW);
+        order.cancelByLostWin(NOW);
+
+        // when & then
+        assertThat(order.isLostWinPaidInTime(instant(NOW).plusSeconds(secondsAfterDue))).isEqualTo(expected);
+    }
+
+    @Test
+    void 승인된_적_없는_결제는_보증금_반환_대상으로_알리지_않는다() {
+        // given
+        Order order = auctionOrderWithItem(NOW);
+        order.cancelByLostWin(NOW);
+
+        // when & then
+        assertThat(order.isLostWinPaidInTime(null)).isFalse();
+    }
+
+    @Test
+    void 취소되지_않은_낙찰_주문과_일반_주문은_보증금_반환_대상으로_알리지_않는다() {
+        assertThat(auctionOrderWithItem(NOW).isLostWinPaidInTime(instant(NOW))).isFalse();
+        assertThat(canceledOrder().isLostWinPaidInTime(instant(NOW))).isFalse();
+    }
+
+    private Order paidAuctionOrder() {
+        Order order = auctionOrderWithItem(NOW);
+        order.confirm();
+        order.prepareDeliveries();
+        return order;
+    }
 }

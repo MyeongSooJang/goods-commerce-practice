@@ -3,6 +3,7 @@ package com.goods.auction.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.times;
 
 import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
@@ -20,14 +21,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 
-@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
+@ExtendWith(MockitoExtension.class)
 class AuctionPaymentConfirmServiceTest {
 
     private static final LocalDateTime WON_AT = LocalDateTime.of(2027, 1, 1, 12, 0);
     private static final LocalDateTime PAYMENT_DUE_AT = WON_AT.plusHours(24);
+    private static final LocalDateTime RECEIVED_AT = PAYMENT_DUE_AT.plusMinutes(2);
 
     @Mock
     AuctionRepository auctionRepository;
@@ -67,7 +67,7 @@ class AuctionPaymentConfirmServiceTest {
 
     private void confirm(Bid bid, LocalDateTime paidAt) {
         given(bidRepository.findWonBid(auctionId, bid.getBidderId())).willReturn(Optional.of(bid));
-        service.confirm(auctionId, orderId, bid.getBidderId(), paidAt);
+        service.confirm(auctionId, orderId, bid.getBidderId(), paidAt, RECEIVED_AT);
     }
 
     private void secondBidInherits() {
@@ -85,32 +85,60 @@ class AuctionPaymentConfirmServiceTest {
     }
 
     @Test
-    void 기한을_넘긴_결제는_환불을_요청하고_낙찰로_인정하지_않는다() {
+    void 기한을_넘긴_결제는_주문_취소만_요청하고_낙찰로_인정하지_않는다() {
         confirm(firstBid, PAYMENT_DUE_AT.plusSeconds(1));
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
-        then(auctionEventPort).should().requestLatePaymentRefund(auctionId, orderId, firstBid.getBidderId());
+        then(auctionEventPort).should().requestPaidOrderCancel(auctionId, orderId, firstBid.getBidderId());
+        then(auctionEventPort).shouldHaveNoMoreInteractions();
     }
 
     @Test
-    void 승계_뒤에_도착한_1위의_늦은_결제는_2위의_결제로_처리하지_않고_환불한다() {
+    void 승계_뒤에_도착한_1위의_늦은_결제는_주문만_취소하고_보증금은_돌려주지_않는다() {
         secondBidInherits();
 
         confirm(firstBid, PAYMENT_DUE_AT.plusSeconds(30));
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
-        then(auctionEventPort).should().requestLatePaymentRefund(auctionId, orderId, firstBid.getBidderId());
+        then(auctionEventPort).should().requestPaidOrderCancel(auctionId, orderId, firstBid.getBidderId());
+        then(auctionEventPort).shouldHaveNoMoreInteractions();
     }
 
     @Test
-    void 제때_한_결제가_승계_뒤에_도착하면_관리자에게_경고만_한다(CapturedOutput output) {
+    void 제때_한_결제가_승계_뒤에_두_번_도착해도_주문_취소와_보증금_반환을_요청하고_보증금은_한_번만_돌려준다() {
         secondBidInherits();
 
-        confirm(firstBid, PAYMENT_DUE_AT.minusSeconds(1));
+        confirm(firstBid, PAYMENT_DUE_AT);
+        confirm(firstBid, PAYMENT_DUE_AT);
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
-        then(auctionEventPort).shouldHaveNoInteractions();
-        assertThat(output).contains("[관리자 확인 필요]").contains(orderId.toString());
+        then(auctionEventPort).should(times(2)).requestPaidOrderCancel(auctionId, orderId, firstBid.getBidderId());
+        then(auctionEventPort).should(times(1)).requestForfeitedDepositReturn(firstBid);
+    }
+
+    @Test
+    void 제때_한_2위의_결제가_유찰_뒤에_도착하면_주문_취소만_요청한다() {
+        secondBidInherits();
+        secondBid.loseWin();
+        auction.changeToFailed();
+
+        confirm(secondBid, PAYMENT_DUE_AT.plusHours(20));
+
+        assertThat(auction.getStatus()).isEqualTo(AuctionStatus.FAILED);
+        then(auctionEventPort).should().requestPaidOrderCancel(auctionId, orderId, secondBid.getBidderId());
+        then(auctionEventPort).shouldHaveNoMoreInteractions();
+    }
+
+    @Test
+    void 취소된_주문의_결제가_환불됐다는_알림이_두_번_와도_보증금은_한_번만_돌려준다() {
+        secondBidInherits();
+        given(bidRepository.findWonBid(auctionId, firstBid.getBidderId())).willReturn(Optional.of(firstBid));
+
+        service.returnLostWinDeposit(auctionId, firstBid.getBidderId(), PAYMENT_DUE_AT, RECEIVED_AT);
+        service.returnLostWinDeposit(auctionId, firstBid.getBidderId(), PAYMENT_DUE_AT, RECEIVED_AT);
+
+        then(auctionEventPort).should(times(1)).requestForfeitedDepositReturn(firstBid);
+        then(auctionEventPort).shouldHaveNoMoreInteractions();
     }
 
     @Test

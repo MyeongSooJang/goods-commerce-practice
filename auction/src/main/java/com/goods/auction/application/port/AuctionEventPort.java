@@ -32,8 +32,9 @@ public interface AuctionEventPort {
     /** payment에 보증금 몰수를 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void requestBidFeeForfeit(Bid forfeitedBid);
 
-    /** 기한을 넘긴 결제의 환불을 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void requestLatePaymentRefund(UUID auctionId, UUID orderId, UUID buyerId);
+    void requestForfeitedDepositReturn(Bid forfeitedBid);
+
+    void requestPaidOrderCancel(UUID auctionId, UUID orderId, UUID buyerId);
 
     /** 판매자에게 경매가 낙찰로 끝났음을 알린다. */
     void announceClosedSold(Auction auction, BigDecimal finalPrice);

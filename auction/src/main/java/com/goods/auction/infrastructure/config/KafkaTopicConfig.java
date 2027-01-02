@@ -111,10 +111,10 @@ public class KafkaTopicConfig {
     }
 
     @Bean
-    public NewTopic auctionLatePaymentRefundRequestedTopic(
-            @Value("${kafka.topic.auction-late-payment-refund-requested.partitions:8}") int partitions
+    public NewTopic auctionPaidOrderCancelRequestedTopic(
+            @Value("${kafka.topic.auction-paid-order-cancel-requested.partitions:8}") int partitions
     ) {
-        return TopicBuilder.name(KafkaTopics.LATE_PAYMENT_REFUND_REQUESTED)
+        return TopicBuilder.name(KafkaTopics.PAID_ORDER_CANCEL_REQUESTED)
                 .partitions(partitions)
                 .replicas(1)
                 .build();

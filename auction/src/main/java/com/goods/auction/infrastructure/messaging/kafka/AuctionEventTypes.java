@@ -11,7 +11,7 @@ public final class AuctionEventTypes {
     public static final String AUCTION_SECOND_WON             = "AUCTION_SECOND_WON";
     public static final String AUCTION_PAYMENT_REMINDER       = "AUCTION_PAYMENT_REMINDER";
     public static final String BID_FEE_FORFEIT_REQUESTED      = "BID_FEE_FORFEIT_REQUESTED";
-    public static final String LATE_PAYMENT_REFUND_REQUESTED  = "LATE_PAYMENT_REFUND_REQUESTED";
+    public static final String PAID_ORDER_CANCEL_REQUESTED    = "PAID_ORDER_CANCEL_REQUESTED";
 
     private AuctionEventTypes() {}
 }

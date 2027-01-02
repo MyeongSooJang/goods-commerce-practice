@@ -10,10 +10,13 @@ import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.AuctionStatus;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
+import com.goods.auction.infrastructure.messaging.kafka.consumer.LostWinPaymentRefundedConsumer;
+import com.goods.auction.infrastructure.messaging.kafka.consumer.OrderConfirmedConsumer;
 import com.goods.common.security.auth.constant.AuthHeaders;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,10 @@ class AuctionAfterWinIntegrationTest {
     AuctionWinnerChangeService auctionWinnerChangeService;
     @Autowired
     AuctionPaymentReminderService auctionPaymentReminderService;
+    @Autowired
+    OrderConfirmedConsumer orderConfirmedConsumer;
+    @Autowired
+    LostWinPaymentRefundedConsumer lostWinPaymentRefundedConsumer;
     @Autowired
     EntityManager entityManager;
     @Autowired
@@ -214,5 +221,60 @@ class AuctionAfterWinIntegrationTest {
 
         flushAndClear();
         assertThat(auctionRepository.findById(auctionId).getStatus()).isEqualTo(AuctionStatus.CANCELED);
+    }
+
+    @Test
+    void 기한_안에_결제한_1위의_주문_확정이_승계_뒤에_오면_주문_취소와_보증금_환불을_저장한다() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        expireFirstWin();
+
+        orderConfirmedConsumer.handle(orderMessage("ORDER_CONFIRMED", orderId, firstBidderId, PAYMENT_DUE_AT));
+        orderConfirmedConsumer.handle(orderMessage("ORDER_CONFIRMED", orderId, firstBidderId, PAYMENT_DUE_AT));
+
+        assertThat(outboxCount("auction.paid-order.cancel.requested", orderId)).isEqualTo(2);
+        assertThat(outboxCount("auction.bid-fee.refund.requested", firstBidId())).isEqualTo(1);
+    }
+
+    @Test
+    void 취소된_주문의_기한_안_결제가_환불됐다는_알림이_두_번_와도_보증금_환불은_한_번만_저장한다() {
+        expireFirstWin();
+        String message = orderMessage("ORDER_LOST_WIN_PAYMENT_REFUNDED", UUID.randomUUID(), firstBidderId, PAYMENT_DUE_AT);
+
+        lostWinPaymentRefundedConsumer.handle(message);
+        flushAndClear();
+        lostWinPaymentRefundedConsumer.handle(message);
+
+        assertThat(outboxCount("auction.bid-fee.refund.requested", firstBidId())).isEqualTo(1);
+    }
+
+    private void expireFirstWin() {
+        saveWonAuction();
+        auctionWinnerChangeService.expire(auctionId, PAYMENT_DUE_AT.plusMinutes(1));
+        flushAndClear();
+    }
+
+    private UUID firstBidId() {
+        return bidRepository.findWonBid(auctionId, firstBidderId).orElseThrow().getBidId();
+    }
+
+    private String orderMessage(String eventType,
+                                UUID orderId,
+                                UUID buyerId,
+                                LocalDateTime paidAt)
+    {
+        return """
+                {"eventId": "%s", "eventType": "%s", "source": "order-service", "aggregateId": "%s",
+                 "recipientId": "%s", "payload": {"auctionId": "%s", "paidAt": "%s"}}
+                """.formatted(UUID.randomUUID(), eventType, orderId, buyerId, auctionId,
+                              paidAt.atZone(ZoneId.systemDefault()).toInstant());
+    }
+
+    private int outboxCount(String topic, UUID partitionKey) {
+        entityManager.flush();
+        return jdbcTemplate.queryForObject(
+                "select count(*) from auction.outbox_event where topic = ? and partition_key = ?",
+                Integer.class,
+                topic,
+                partitionKey.toString());
     }
 }

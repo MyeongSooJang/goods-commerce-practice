@@ -9,8 +9,4 @@ public record PaymentResultEvent(
         String failReason,
         Instant approvedAt
 ) {
-
-    public Instant findPaidAt(Instant receivedAt) {
-        return approvedAt == null ? receivedAt : approvedAt;
-    }
 }
