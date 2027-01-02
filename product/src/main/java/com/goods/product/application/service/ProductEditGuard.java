@@ -17,4 +17,11 @@ public class ProductEditGuard {
         }
         auctionPort.findAuctionStatus(product.getProductId()).validateEditable();
     }
+
+    public void validateDeletable(Product product) {
+        if (!product.isAuction()) {
+            return;
+        }
+        auctionPort.findAuctionStatus(product.getProductId()).validateDeletable();
+    }
 }

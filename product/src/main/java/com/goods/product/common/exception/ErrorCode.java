@@ -29,6 +29,7 @@ public enum ErrorCode {
     PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 삭제된 상품입니다"),
     CATEGORY_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 삭제된 카테고리입니다"),
     PRODUCT_LOCKED_BY_AUCTION(HttpStatus.CONFLICT, "경매 시작 1시간 전부터는 상품을 수정하거나 삭제할 수 없습니다"),
+    PRODUCT_HAS_SCHEDULED_AUCTION(HttpStatus.CONFLICT, "예약된 경매가 있는 상품은 삭제할 수 없습니다. 경매를 먼저 취소해주세요"),
     PRODUCT_NOT_CONVERTIBLE(HttpStatus.CONFLICT, "유찰된 경매 상품만 일반 상품으로 바꿀 수 있습니다"),
 
     //502

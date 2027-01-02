@@ -45,6 +45,22 @@ class ProductAuctionsTest {
     }
 
     @Test
+    void 시작까지_많이_남았어도_예약된_경매가_있으면_삭제할_수_없다() {
+        ProductAuctions auctions = new ProductAuctions(List.of(waitingAuction()));
+
+        assertThat(auctions.isProductEditableAt(STARTED_AT.minusDays(1))).isTrue();
+        assertThat(auctions.isProductDeletable()).isFalse();
+    }
+
+    @Test
+    void 경매가_없거나_유찰_또는_취소된_상품은_삭제할_수_있다() {
+        assertThat(List.of(new ProductAuctions(List.of()),
+                           new ProductAuctions(List.of(failedAuction())),
+                           new ProductAuctions(List.of(canceledAuction()))))
+                .allMatch(ProductAuctions::isProductDeletable);
+    }
+
+    @Test
     void 유찰된_상품은_수정과_전환을_할_수_있다() {
         ProductAuctions auctions = new ProductAuctions(List.of(failedAuction()));
 

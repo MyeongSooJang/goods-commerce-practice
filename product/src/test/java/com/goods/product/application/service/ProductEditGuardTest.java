@@ -11,6 +11,7 @@ import com.goods.product.application.dto.ProductUpdateCommand;
 import com.goods.product.application.port.AuctionPort;
 import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.common.exception.AuctionLookupFailedException;
+import com.goods.product.common.exception.ProductHasScheduledAuctionException;
 import com.goods.product.common.exception.ProductLockedByAuctionException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
@@ -38,7 +39,7 @@ import org.mockito.quality.Strictness;
 class ProductEditGuardTest {
 
     private static final UUID SELLER_ID = UUID.randomUUID();
-    private static final ProductAuctionStatus LOCKED = new ProductAuctionStatus(false, false);
+    private static final ProductAuctionStatus LOCKED = new ProductAuctionStatus(false, false, false);
 
     @Mock private ProductRepository productRepository;
     @Mock private CategoryRepository categoryRepository;
@@ -79,6 +80,16 @@ class ProductEditGuardTest {
         ProductDeleteService service = new ProductDeleteService(productRepository, productEventPort, guard);
 
         assertLocked(() -> service.deleteProduct(SELLER_ID.toString(), productId.toString()));
+        assertThat(auctionProduct.isDeleted()).isFalse();
+    }
+
+    @Test
+    void 예약된_경매가_있는_상품은_삭제할_수_없다() {
+        given(auctionPort.findAuctionStatus(productId)).willReturn(new ProductAuctionStatus(true, false, false));
+        ProductDeleteService service = new ProductDeleteService(productRepository, productEventPort, guard);
+
+        assertThatThrownBy(() -> service.deleteProduct(SELLER_ID.toString(), productId.toString()))
+                .isInstanceOf(ProductHasScheduledAuctionException.class);
         assertThat(auctionProduct.isDeleted()).isFalse();
     }
 

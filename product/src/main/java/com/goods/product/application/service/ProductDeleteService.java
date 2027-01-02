@@ -23,7 +23,7 @@ public class ProductDeleteService {
                 .orElseThrow(ProductNotFoundException::new);
 
         product.validateSeller(UUID.fromString(sellerId));
-        productEditGuard.validateEditable(product);
+        productEditGuard.validateDeletable(product);
 
         product.delete();
 

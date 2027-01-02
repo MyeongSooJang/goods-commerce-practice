@@ -41,7 +41,7 @@ class ProductConvertServiceTest {
     void 유찰된_경매_상품은_새_판매가와_재고_1개의_일반_상품이_된다() {
         Product product = savedProduct(ProductType.AUCTION);
         product.decreaseStock(1);
-        given(auctionPort.findAuctionStatus(product.getProductId())).willReturn(new ProductAuctionStatus(true, true));
+        given(auctionPort.findAuctionStatus(product.getProductId())).willReturn(new ProductAuctionStatus(true, true, true));
 
         productConvertService.convertToGeneral(SELLER_ID, product.getProductId(), NEW_PRICE);
 
@@ -55,7 +55,7 @@ class ProductConvertServiceTest {
     @Test
     void 유찰되지_않은_경매_상품은_바꿀_수_없다() {
         Product product = savedProduct(ProductType.AUCTION);
-        given(auctionPort.findAuctionStatus(product.getProductId())).willReturn(new ProductAuctionStatus(true, false));
+        given(auctionPort.findAuctionStatus(product.getProductId())).willReturn(new ProductAuctionStatus(true, false, false));
 
         assertThatThrownBy(() -> productConvertService.convertToGeneral(SELLER_ID, product.getProductId(), NEW_PRICE))
                 .isInstanceOf(ProductNotConvertibleException.class);

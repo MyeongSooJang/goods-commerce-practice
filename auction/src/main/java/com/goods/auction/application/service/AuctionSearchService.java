@@ -42,7 +42,9 @@ public class AuctionSearchService {
 
     public ProductAuctionStatusResult findProductStatus(UUID productId, LocalDateTime now) {
         ProductAuctions auctions = new ProductAuctions(auctionRepository.findAllByProductId(productId));
-        return new ProductAuctionStatusResult(auctions.isProductEditableAt(now), auctions.isProductConvertible());
+        return new ProductAuctionStatusResult(auctions.isProductEditableAt(now),
+                                              auctions.isProductDeletable(),
+                                              auctions.isProductConvertible());
     }
 
     private Page<Auction> findAuctions(AuctionStatus status, int page, int size) {

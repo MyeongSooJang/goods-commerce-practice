@@ -16,8 +16,12 @@ public class ProductAuctions {
         return auctions.stream().noneMatch(auction -> auction.locksProductAt(now));
     }
 
+    public boolean isProductDeletable() {
+        return auctions.stream().allMatch(Auction::isClosedWithoutSale);
+    }
+
     public boolean isProductConvertible() {
         return auctions.stream().anyMatch(Auction::isFailed)
-                && auctions.stream().allMatch(Auction::isClosedWithoutSale);
+                && isProductDeletable();
     }
 }
