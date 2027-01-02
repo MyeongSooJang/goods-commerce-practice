@@ -31,5 +31,9 @@ public interface OrderRepository {
 
     boolean existsActiveByBuyerId(UUID buyerId);
 
-    Optional<Order> findByAuctionId(UUID auctionId);
+    boolean existsByAuctionId(UUID auctionId);
+
+    boolean existsByAuctionIdAndBuyerId(UUID auctionId, UUID buyerId);
+
+    List<Order> findAllByAuctionIdForUpdate(UUID auctionId);
 }

@@ -134,7 +134,7 @@ class AuctionAfterWinIntegrationTest {
 
         assertThat(outboxMessage("auction.bid-fee.forfeit.requested").path("payload").path("bidderId").asString())
                 .isEqualTo(firstBidderId.toString());
-        JsonNode message = outboxMessage("auction.runner-up-won");
+        JsonNode message = outboxMessage("auction.second-won");
         assertThat(message.path("recipientId").asString()).isEqualTo(secondBidderId.toString());
         assertThat(message.path("payload").path("orderPrice").decimalValue()).isEqualByComparingTo("95000");
         flushAndClear();

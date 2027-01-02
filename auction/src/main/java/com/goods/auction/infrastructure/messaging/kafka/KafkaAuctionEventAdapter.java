@@ -57,8 +57,8 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
     }
 
     @Override
-    public void announceRunnerUpWon(Auction auction, Bid runnerUpBid) {
-        saveWinOutbox(KafkaTopics.AUCTION_RUNNER_UP_WON, AuctionEventTypes.AUCTION_RUNNER_UP_WON, auction, runnerUpBid);
+    public void announceSecondWon(Auction auction, Bid secondBid) {
+        saveWinOutbox(KafkaTopics.AUCTION_SECOND_WON, AuctionEventTypes.AUCTION_SECOND_WON, auction, secondBid);
     }
 
     @Override

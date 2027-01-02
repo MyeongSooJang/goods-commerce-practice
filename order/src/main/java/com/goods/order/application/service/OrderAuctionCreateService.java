@@ -3,6 +3,7 @@ package com.goods.order.application.service;
 import com.goods.order.application.dto.AuctionOrderCreateCommand;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.repository.OrderRepository;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -15,15 +16,29 @@ public class OrderAuctionCreateService {
 
     private final OrderRepository orderRepository;
     private final OrderNumberGenerator orderNumberGenerator;
+    private final OrderAuctionCancelService orderAuctionCancelService;
 
     @Transactional
     public void createFromAuctionWon(AuctionOrderCreateCommand command) {
 
-        if (orderRepository.findByAuctionId(command.auctionId()).isPresent()) {
-            log.warn("경매 주문이 이미 존재합니다. auctionId={}", command.auctionId());
+        if (orderRepository.existsByAuctionId(command.auctionId())) {
+            log.warn("경매 주문이 이미 존재합니다. auctionId={}, winnerId={}", command.auctionId(), command.winnerId());
             return;
         }
+        createOrder(command);
+    }
 
+    @Transactional
+    public void createFromSecondWon(AuctionOrderCreateCommand command, LocalDateTime now) {
+        if (orderRepository.existsByAuctionIdAndBuyerId(command.auctionId(), command.winnerId())) {
+            log.warn("2위의 경매 주문이 이미 존재합니다. auctionId={}, winnerId={}", command.auctionId(), command.winnerId());
+            return;
+        }
+        orderAuctionCancelService.cancelUnpaidOrders(command.auctionId(), now);
+        createOrder(command);
+    }
+
+    private void createOrder(AuctionOrderCreateCommand command) {
         String orderNumber = orderNumberGenerator.generateUnique();
         AuctionOrderCreateCommand.WonProduct wonProduct = command.wonProduct();
 

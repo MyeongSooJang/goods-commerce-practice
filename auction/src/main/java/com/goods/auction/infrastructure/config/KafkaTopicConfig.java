@@ -81,10 +81,10 @@ public class KafkaTopicConfig {
     }
 
     @Bean
-    public NewTopic auctionRunnerUpWonTopic(
-            @Value("${kafka.topic.auction-runner-up-won.partitions:8}") int partitions
+    public NewTopic auctionSecondWonTopic(
+            @Value("${kafka.topic.auction-second-won.partitions:8}") int partitions
     ) {
-        return TopicBuilder.name(KafkaTopics.AUCTION_RUNNER_UP_WON)
+        return TopicBuilder.name(KafkaTopics.AUCTION_SECOND_WON)
                 .partitions(partitions)
                 .replicas(1)
                 .build();

@@ -24,7 +24,7 @@ public interface AuctionEventPort {
     void announceAuctionWon(Auction auction, Bid winningBid);
 
     /** 2위가 낙찰을 승계했음을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceRunnerUpWon(Auction auction, Bid runnerUpBid);
+    void announceSecondWon(Auction auction, Bid secondBid);
 
     /** 결제 기한이 다가온 낙찰자에게 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void remindPayment(Auction auction, Bid winningBid);

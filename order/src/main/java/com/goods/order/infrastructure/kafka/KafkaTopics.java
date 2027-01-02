@@ -12,6 +12,8 @@ public final class KafkaTopics {
     public static final String ORDER_PURCHASE_CONFIRMED = "order.purchase-confirmed";
     public static final String ORDER_RETURN_COMPLETED = "order.return-completed";
     public static final String AUCTION_WON = "auction.won";
+    public static final String AUCTION_SECOND_WON = "auction.second-won";
+    public static final String AUCTION_CLOSED = "auction.closed";
 
     private KafkaTopics() {
     }

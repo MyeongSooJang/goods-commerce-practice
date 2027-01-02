@@ -1,10 +1,13 @@
 package com.goods.order.infrastructure.kafka.consumer;
 
 import com.goods.order.application.dto.AuctionOrderCreateCommand;
+import com.goods.order.application.service.OrderAuctionCancelService;
 import com.goods.order.application.service.OrderAuctionCreateService;
 import com.goods.order.infrastructure.kafka.KafkaTopics;
 import com.goods.order.infrastructure.kafka.event.AuctionWonEvent;
 import com.goods.common.event.contract.EventEnvelope;
+import java.time.LocalDateTime;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -15,16 +18,38 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class AuctionEventConsumer {
 
+    private static final String AUCTION_CLOSED_UNSOLD = "AUCTION_CLOSED_UNSOLD";
+
     private final OrderAuctionCreateService orderAuctionCreateService;
+    private final OrderAuctionCancelService orderAuctionCancelService;
 
     @KafkaListener(topics = KafkaTopics.AUCTION_WON, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
-    public void consume(EventEnvelope<AuctionWonEvent> envelope) {
-        log.info("auction.won 이벤트 수신. auctionId={}, winnerId={}", envelope.aggregateId(), envelope.recipientId());
+    public void consumeWon(EventEnvelope<AuctionWonEvent> envelope) {
+        process(envelope, orderAuctionCreateService::createFromAuctionWon);
+    }
+
+    @KafkaListener(topics = KafkaTopics.AUCTION_SECOND_WON, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
+    public void consumeSecondWon(EventEnvelope<AuctionWonEvent> envelope) {
+        process(envelope, command -> orderAuctionCreateService.createFromSecondWon(command, LocalDateTime.now()));
+    }
+
+    @KafkaListener(topics = KafkaTopics.AUCTION_CLOSED, groupId = "order-group", containerFactory = "auctionListenerContainerFactory")
+    public void consumeClosed(EventEnvelope<AuctionWonEvent> envelope) {
+        if (!AUCTION_CLOSED_UNSOLD.equals(envelope.eventType())) {
+            return;
+        }
+        log.info("유찰 이벤트 수신. auctionId={}", envelope.aggregateId());
+        orderAuctionCancelService.cancelUnpaidOrders(envelope.aggregateId(), LocalDateTime.now());
+    }
+
+    private void process(EventEnvelope<AuctionWonEvent> envelope, Consumer<AuctionOrderCreateCommand> creation) {
+        log.info("낙찰 이벤트 수신. eventType={}, auctionId={}, winnerId={}",
+                envelope.eventType(), envelope.aggregateId(), envelope.recipientId());
         try {
-            orderAuctionCreateService.createFromAuctionWon(toCommand(envelope));
+            creation.accept(toCommand(envelope));
         } catch (Exception e) {
-            log.error("auction.won 처리 실패. auctionId={}, winnerId={}, payload={}",
-                    envelope.aggregateId(), envelope.recipientId(), envelope.payload(), e);
+            log.error("낙찰 이벤트 처리 실패. eventType={}, auctionId={}, winnerId={}, payload={}",
+                    envelope.eventType(), envelope.aggregateId(), envelope.recipientId(), envelope.payload(), e);
             throw e;
         }
     }

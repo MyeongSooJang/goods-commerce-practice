@@ -73,7 +73,7 @@ class AuctionPaymentConfirmServiceTest {
     private void secondBidInherits() {
         firstBid.loseWin();
         secondBid.inherit();
-        auction.passToRunnerUp(PAYMENT_DUE_AT.plusMinutes(1));
+        auction.passToSecond(PAYMENT_DUE_AT.plusMinutes(1));
     }
 
     @Test

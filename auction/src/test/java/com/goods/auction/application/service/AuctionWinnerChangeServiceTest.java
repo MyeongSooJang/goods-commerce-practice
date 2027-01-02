@@ -69,13 +69,13 @@ class AuctionWinnerChangeServiceTest {
     private void secondBidInherits() {
         firstBid.loseWin();
         secondBid.inherit();
-        auction.passToRunnerUp(EXPIRED_AT);
+        auction.passToSecond(EXPIRED_AT);
     }
 
     @Test
     void 낙찰자가_결제하지_않으면_보증금을_몰수하고_2위에게_넘긴다() {
         given(bidRepository.findWinner(auctionId)).willReturn(Optional.of(firstBid));
-        given(bidRepository.findRunnerUp(auctionId, firstBid.getBidderId())).willReturn(Optional.of(secondBid));
+        given(bidRepository.findSecondBid(auctionId, firstBid.getBidderId())).willReturn(Optional.of(secondBid));
 
         service.expire(auctionId, EXPIRED_AT);
 
@@ -84,14 +84,14 @@ class AuctionWinnerChangeServiceTest {
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
         assertThat(auction.getPaymentDueAt()).isEqualTo(EXPIRED_AT.plusHours(24));
         then(auctionEventPort).should().requestBidFeeForfeit(firstBid);
-        then(auctionEventPort).should().announceRunnerUpWon(auction, secondBid);
+        then(auctionEventPort).should().announceSecondWon(auction, secondBid);
         then(auctionEventPort).shouldHaveNoMoreInteractions();
     }
 
     @Test
     void 입찰자가_한_명뿐이면_보증금을_몰수하고_유찰한다() {
         given(bidRepository.findWinner(auctionId)).willReturn(Optional.of(firstBid));
-        given(bidRepository.findRunnerUp(auctionId, firstBid.getBidderId())).willReturn(Optional.empty());
+        given(bidRepository.findSecondBid(auctionId, firstBid.getBidderId())).willReturn(Optional.empty());
 
         service.expire(auctionId, EXPIRED_AT);
 
@@ -125,14 +125,14 @@ class AuctionWinnerChangeServiceTest {
     void 낙찰자가_포기하면_기한_전이라도_바로_몰수하고_2위에게_넘긴다() {
         LocalDateTime gaveUpAt = WON_AT.plusHours(2);
         given(bidRepository.findWinner(auctionId)).willReturn(Optional.of(firstBid));
-        given(bidRepository.findRunnerUp(auctionId, firstBid.getBidderId())).willReturn(Optional.of(secondBid));
+        given(bidRepository.findSecondBid(auctionId, firstBid.getBidderId())).willReturn(Optional.of(secondBid));
 
         service.giveUp(auctionId, firstBid.getBidderId(), gaveUpAt);
 
         assertThat(firstBid.isForfeited()).isTrue();
         assertThat(auction.getPaymentDueAt()).isEqualTo(gaveUpAt.plusHours(24));
         then(auctionEventPort).should().requestBidFeeForfeit(firstBid);
-        then(auctionEventPort).should().announceRunnerUpWon(auction, secondBid);
+        then(auctionEventPort).should().announceSecondWon(auction, secondBid);
     }
 
     @Test

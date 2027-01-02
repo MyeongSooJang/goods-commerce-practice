@@ -284,6 +284,16 @@ public class Order {
         return true;
     }
 
+    public boolean cancelByLostWin(LocalDateTime now) {
+        if (this.status != OrderStatus.CREATED) {
+            return false;
+        }
+        this.items.forEach(item -> item.cancelUnpaid(now));
+        this.status = OrderStatus.CANCELED;
+        this.updatedAt = now;
+        return true;
+    }
+
     public void updateStatusAfterCancel(LocalDateTime now) {
         this.updatedAt = now;
         boolean allCanceled = this.items.stream()

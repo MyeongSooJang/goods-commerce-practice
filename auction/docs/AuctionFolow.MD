@@ -153,7 +153,7 @@ stateDiagram-v2
 | `POST /api/auctions/{id}/cancel` | 판매자가 시작 1시간 전까지 취소 |
 
 - 2위는 1위를 뺀 `OUTBID` 입찰 중 가장 높은 것이다.
-- 2위 낙찰은 `auction.won`이 아니라 `auction.runner-up-won`으로 보낸다. product가 `auction.won`마다 재고를 줄이기 때문이다.
+- 2위 낙찰은 `auction.won`이 아니라 `auction.second-won`으로 보낸다. product가 `auction.won`마다 재고를 줄이기 때문이다.
 - `payment_due_at`이 없는 경매(`V133` 이전 낙찰)는 만료·알림 대상이 아니고, 결제하면 완료된다.
 
 ## 5. 동시 입찰을 다루는 방법
@@ -179,7 +179,7 @@ stateDiagram-v2
 | `auction.bid-fee.refund.requested` | auction → payment | auction이 취소한 입찰의 환불 요청 |
 | `auction.bid.outbid` | auction → notification | 밀린 입찰자 알림 |
 | `auction.won` | auction → order, product, notification | 낙찰 (outbox) |
-| `auction.runner-up-won` | auction → (order, notification 연동 필요) | 2위 승계와 결제 금액·기한 (outbox) |
+| `auction.second-won` | auction → order (notification 연동 필요) | 2위 승계와 결제 금액·기한 (outbox). order는 1위 주문을 취소 상태로 바꾸고 2위 주문을 만든다 |
 | `auction.payment.reminder` | auction → (notification 연동 필요) | 기한 1시간 전 안내 (outbox) |
 | `auction.bid-fee.forfeit.requested` | auction → (payment 연동 필요) | 보증금 몰수 요청 (outbox) |
 | `auction.late-payment.refund.requested` | auction → (order 또는 payment 연동 필요) | 기한을 넘긴 결제의 환불 요청 (outbox) |
@@ -299,6 +299,6 @@ THINK_MIN_MS=2000 THINK_MAX_MS=5000 bash auction/k6/local/live-auction.sh    # 2
 ## 9. 아직 구현하지 않은 것
 
 - payment: 보증금 몰수 처리, 늦은 결제 환불
-- order: 2위 주문 생성(지금은 `auctionId`당 주문 1건만 허용), 1위 주문 정리, 주문 취소와 낙찰 포기 연결 (결제 기한 저장, 기한 후 결제 거절, 기한 안 재결제는 구현됨)
+- order: 주문 취소와 낙찰 포기 연결 (결제 기한 저장, 기한 후 결제 거절, 기한 안 재결제, 2위 주문 생성, 승계·유찰 시 미결제 주문 취소는 구현됨)
 - notification: 2위 승계와 기한 1시간 전 안내 발송
 - 낙찰 메시지의 결제 금액과 기한 표시

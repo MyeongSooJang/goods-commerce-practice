@@ -207,6 +207,11 @@ public class OrderItem {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void cancelUnpaid(LocalDateTime now) {
+        this.status = OrderItemStatus.CANCELED;
+        this.updatedAt = now;
+    }
+
     public void startCancel(LocalDateTime now) {
         if (!canCancel()) {
             throw new CustomException(ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);

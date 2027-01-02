@@ -244,7 +244,7 @@ public class Auction {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void passToRunnerUp(LocalDateTime passedAt) {
+    public void passToSecond(LocalDateTime passedAt) {
         validatePendingPayment();
         this.paymentDueAt = passedAt.plusHours(PAYMENT_PERIOD_HOURS);
         this.paymentRemindedAt = null;

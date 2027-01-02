@@ -383,6 +383,27 @@ class OrderTest {
         assertErrorCode(() -> requestClaim(order, UUID.randomUUID()), ErrorCode.ORDER_FORBIDDEN);
     }
 
+    @Test
+    void 낙찰을_잃어_취소된_주문의_상품은_취소나_환불을_신청할_수_없다() {
+        Order order = auctionOrder(NOW);
+        order.addItem(UUID.randomUUID(), UUID.randomUUID(), "낙찰 상품", new BigDecimal("90000"), 1, null);
+
+        assertThat(order.cancelByLostWin(NOW)).isTrue();
+
+        UUID orderItemId = order.getItems().getFirst().getOrderItemId();
+        assertErrorCode(() -> order.requestClaim(order.getBuyerId(), orderItemId, "변심", "상세", RequesterType.BUYER),
+                        ErrorCode.ORDER_ITEM_NOT_CLAIMABLE);
+    }
+
+    @Test
+    void 이미_결제된_주문은_낙찰을_잃어도_취소하지_않는다() {
+        Order order = auctionOrder(NOW);
+        order.confirm();
+
+        assertThat(order.cancelByLostWin(NOW)).isFalse();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
     private Order auctionOrder(LocalDateTime paymentDueAt) {
         return Order.createForAuction("20260101000001",
                                       UUID.randomUUID(),

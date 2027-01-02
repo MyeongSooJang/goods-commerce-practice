@@ -55,18 +55,18 @@ public class AuctionWinnerChangeService {
             return;
         }
         auctionEventPort.requestBidFeeForfeit(lostBid);
-        bidRepository.findRunnerUp(auction.getAuctionId(), lostBid.getBidderId())
-                .ifPresentOrElse(runnerUpBid -> passToRunnerUp(auction, runnerUpBid, now),
+        bidRepository.findSecondBid(auction.getAuctionId(), lostBid.getBidderId())
+                .ifPresentOrElse(secondBid -> passToSecond(auction, secondBid, now),
                                  () -> closeAsUnsold(auction));
     }
 
-    private void passToRunnerUp(Auction auction,
-                                Bid runnerUpBid,
-                                LocalDateTime now)
+    private void passToSecond(Auction auction,
+                              Bid secondBid,
+                              LocalDateTime now)
     {
-        runnerUpBid.inherit();
-        auction.passToRunnerUp(now);
-        auctionEventPort.announceRunnerUpWon(auction, runnerUpBid);
+        secondBid.inherit();
+        auction.passToSecond(now);
+        auctionEventPort.announceSecondWon(auction, secondBid);
     }
 
     private void closeAsUnsold(Auction auction) {

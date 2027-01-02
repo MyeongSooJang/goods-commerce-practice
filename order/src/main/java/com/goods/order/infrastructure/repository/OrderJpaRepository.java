@@ -68,5 +68,11 @@ public interface OrderJpaRepository extends JpaRepository<Order, UUID> {
         """)
     boolean existsActiveByBuyerId(@Param("buyerId") UUID buyerId);
 
-    Optional<Order> findByAuctionId(UUID auctionId);
+    boolean existsByAuctionId(UUID auctionId);
+
+    boolean existsByAuctionIdAndBuyerId(UUID auctionId, UUID buyerId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from Order o where o.auctionId = :auctionId")
+    List<Order> findAllByAuctionIdForUpdate(@Param("auctionId") UUID auctionId);
 }

@@ -112,7 +112,7 @@ class BidTest {
     void 승계로_기한이_새로_정해져도_낙찰을_잃은_사람은_본인의_기한으로_판단한다() {
         Bid bid = winningBid();
         bid.loseWin();
-        auction.passToRunnerUp(PAYMENT_DUE_AT.plusMinutes(1));
+        auction.passToSecond(PAYMENT_DUE_AT.plusMinutes(1));
 
         assertThat(bid.isPaidInTime(PAYMENT_DUE_AT)).isTrue();
         assertThat(bid.isPaidInTime(PAYMENT_DUE_AT.plusSeconds(1))).isFalse();
