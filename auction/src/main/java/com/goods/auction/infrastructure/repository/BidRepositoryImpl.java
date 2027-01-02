@@ -41,6 +41,29 @@ public class BidRepositoryImpl implements BidRepository {
     }
 
     @Override
+    public Optional<Bid> findWinner(UUID auctionId) {
+        return jpaRepository.findFirstByAuctionAuctionIdAndStatusInOrderByBidPriceDesc(
+                auctionId,
+                List.of(BidStatus.ACTIVE, BidStatus.INHERITED));
+    }
+
+    @Override
+    public Optional<Bid> findWonBid(UUID auctionId, UUID bidderId) {
+        return jpaRepository.findFirstByAuctionAuctionIdAndBidderIdAndStatusInOrderByBidPriceDesc(
+                auctionId,
+                bidderId,
+                List.of(BidStatus.ACTIVE, BidStatus.INHERITED, BidStatus.FORFEITED, BidStatus.LAPSED));
+    }
+
+    @Override
+    public Optional<Bid> findRunnerUp(UUID auctionId, UUID excludedBidderId) {
+        return jpaRepository.findFirstByAuctionAuctionIdAndBidderIdNotAndStatusOrderByBidPriceDesc(
+                auctionId,
+                excludedBidderId,
+                BidStatus.OUTBID);
+    }
+
+    @Override
     public boolean existsPendingBid(UUID auctionId) {
         return jpaRepository.existsByAuctionAuctionIdAndStatus(auctionId, BidStatus.PENDING);
     }

@@ -52,6 +52,16 @@ public class InMemoryAuctionRepository implements AuctionRepository {
     }
 
     @Override
+    public List<UUID> findPaymentExpiredIds(LocalDateTime now) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<UUID> findPaymentReminderIds(LocalDateTime now) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public List<Auction> findActiveByProductId(UUID productId) {
         throw new UnsupportedOperationException();
     }

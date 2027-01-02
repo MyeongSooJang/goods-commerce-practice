@@ -9,6 +9,10 @@ public final class KafkaTopics {
     public static final String BID_FEE_REFUND_REQUESTED  = "auction.bid-fee.refund.requested";
     public static final String AUCTION_WON               = "auction.won";
     public static final String AUCTION_CLOSED            = "auction.closed";
+    public static final String AUCTION_RUNNER_UP_WON     = "auction.runner-up-won";
+    public static final String AUCTION_PAYMENT_REMINDER  = "auction.payment.reminder";
+    public static final String BID_FEE_FORFEIT_REQUESTED = "auction.bid-fee.forfeit.requested";
+    public static final String LATE_PAYMENT_REFUND_REQUESTED = "auction.late-payment.refund.requested";
     public static final String ORDER_CONFIRMED           = "order.confirmed";
     public static final String PRODUCT_THUMBNAIL_CHANGED  = "product.thumbnail-changed";
 

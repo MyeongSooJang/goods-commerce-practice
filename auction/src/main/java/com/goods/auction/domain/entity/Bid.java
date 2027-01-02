@@ -2,6 +2,7 @@ package com.goods.auction.domain.entity;
 
 import com.goods.auction.common.exception.domain.BidNotActiveException;
 import com.goods.auction.common.exception.domain.InvalidBidPriceException;
+import com.goods.auction.common.exception.domain.NotAuctionWinnerException;
 import com.goods.auction.domain.enumtype.BidStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +50,9 @@ public class Bid {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @Column(name = "missed_payment_due_at")
+    private LocalDateTime missedPaymentDueAt;
 
     private Bid(
             UUID bidId,
@@ -132,6 +136,52 @@ public class Bid {
         }
         this.status = BidStatus.CANCELED;
         this.updatedAt = LocalDateTime.now();
+    }
+
+    public void inherit() {
+        if (this.status != BidStatus.OUTBID) {
+            throw new IllegalStateException("밀려난 입찰만 낙찰을 승계할 수 있습니다");
+        }
+        this.status = BidStatus.INHERITED;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void loseWin() {
+        if (!isWinner()) {
+            throw new NotAuctionWinnerException();
+        }
+        this.status = isInherited() ? BidStatus.LAPSED : BidStatus.FORFEITED;
+        this.missedPaymentDueAt = this.auction.getPaymentDueAt();
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void validateWinner(UUID memberId) {
+        if (!isWinner() || !this.bidderId.equals(memberId)) {
+            throw new NotAuctionWinnerException();
+        }
+    }
+
+    public boolean isWinner() {
+        return isActive() || isInherited();
+    }
+
+    public boolean isForfeited() {
+        return this.status == BidStatus.FORFEITED;
+    }
+
+    private boolean isInherited() {
+        return this.status == BidStatus.INHERITED;
+    }
+
+    public BigDecimal paymentAmount() {
+        return isInherited() ? this.bidPrice : BidPolicy.calculateRemainingPayment(this.bidPrice);
+    }
+
+    public boolean isPaidInTime(LocalDateTime paidAt) {
+        LocalDateTime dueAt = this.missedPaymentDueAt == null
+                ? this.auction.getPaymentDueAt()
+                : this.missedPaymentDueAt;
+        return dueAt == null || !paidAt.isAfter(dueAt);
     }
 
     private static void validateBidPrice(BigDecimal bidPrice) {

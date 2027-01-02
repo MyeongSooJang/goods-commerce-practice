@@ -48,7 +48,11 @@ auction/src/main/java/com/goods/auction
 | 접수할 수 있는 입찰인가 | `Auction.validatePendingBid` |
 | 마감을 연장하는가 | `Auction.extendForConfirmedBid` |
 | 마감할 수 있는가, 지연됐는가 | `Auction.isClosableAt`, `Auction.isCloseDelayedAt` |
-| 보증금과 남은 결제 금액 | `BidPolicy` |
+| 보증금과 남은 결제 금액 | `BidPolicy`, `Bid.paymentAmount` |
+| 결제 기한이 만료됐는가, 알릴 때인가 | `Auction.isPaymentExpiredAt`, `Auction.isPaymentReminderDueAt` |
+| 제때 한 결제인가 | `Bid.isPaidInTime` |
+| 낙찰을 잃으면 몰수 대상인가 | `Bid.loseWin`, `Bid.isForfeited` |
+| 경매를 취소할 수 있는가 | `Auction.cancel` |
 | 실패 이유별 안내 문구 | `BidFailureReason` |
 
 ## 3. 상태
@@ -61,9 +65,12 @@ stateDiagram-v2
     PENDING --> ACTIVE: 확정
     PENDING --> CANCELED: 실패
     ACTIVE --> OUTBID: 더 높은 입찰 확정
+    ACTIVE --> FORFEITED: 낙찰 후 미결제·포기 (보증금 몰수)
+    OUTBID --> INHERITED: 2위가 낙찰 승계
+    INHERITED --> LAPSED: 2위 미결제·거절
 ```
 
-- 한 경매에 `ACTIVE`는 최대 1건이고, 낙찰된 입찰도 `ACTIVE`로 남는다.
+- 한 경매에 `ACTIVE`는 최대 1건이고, 낙찰된 입찰도 `ACTIVE`로 남는다. 승계한 2위는 `INHERITED`다.
 - `WINNING`, `PAYMENT_COMPLETED`는 정의만 있고 아직 쓰지 않는다.
 
 ### 경매 (`AuctionStatus`)
@@ -72,9 +79,12 @@ stateDiagram-v2
 stateDiagram-v2
     [*] --> WAITING: 등록
     WAITING --> ONGOING: 시작 시각
+    WAITING --> CANCELED: 판매자 취소 (시작 1시간 전까지)
     ONGOING --> PENDING_PAYMENT: 낙찰
     ONGOING --> FAILED: 입찰 없음
-    PENDING_PAYMENT --> COMPLETED: 결제 완료
+    PENDING_PAYMENT --> COMPLETED: 기한 안에 결제 완료
+    PENDING_PAYMENT --> PENDING_PAYMENT: 2위 승계
+    PENDING_PAYMENT --> FAILED: 2위 없음, 2위 미결제·거절
 ```
 
 ## 4. 단계별 동작
@@ -130,6 +140,22 @@ stateDiagram-v2
 - 확인하는 동안 마감 시각이 지났으면 확정된 시각부터 10초로 한다.
 - 횟수와 총시간에는 제한이 없다.
 
+### 낙찰 후
+
+| 상황 | 처리 |
+|---|---|
+| 기한 안에 결제 완료 | `COMPLETED`. `order.confirmed` 봉투의 `recipientId`(구매자)와 `occurredAt`(결제 시각)으로 판단 |
+| 기한을 넘긴 결제 | 환불 요청 발행. 낙찰로 인정하지 않음 |
+| 제때 결제했지만 낙찰을 잃은 뒤 도착 | `[관리자 확인 필요]` 경고 로그만 남김 |
+| 기한 1시간 전 | 결제 안내를 한 번 발행 (1분마다 확인) |
+| 기한 1분 뒤까지 결제 없음 | 1위는 몰수 요청 후 2위 승계 또는 유찰, 2위는 유찰 (10초마다 확인) |
+| `POST /api/auctions/{id}/give-up` | 기한을 기다리지 않고 위와 같이 처리. 1위의 포기와 2위의 거절에 함께 씀 |
+| `POST /api/auctions/{id}/cancel` | 판매자가 시작 1시간 전까지 취소 |
+
+- 2위는 1위를 뺀 `OUTBID` 입찰 중 가장 높은 것이다.
+- 2위 낙찰은 `auction.won`이 아니라 `auction.runner-up-won`으로 보낸다. product가 `auction.won`마다 재고를 줄이기 때문이다.
+- `payment_due_at`이 없는 경매(`V133` 이전 낙찰)는 만료·알림 대상이 아니고, 결제하면 완료된다.
+
 ## 5. 동시 입찰을 다루는 방법
 
 | 문제 | 방법 |
@@ -153,6 +179,10 @@ stateDiagram-v2
 | `auction.bid-fee.refund.requested` | auction → payment | auction이 취소한 입찰의 환불 요청 |
 | `auction.bid.outbid` | auction → notification | 밀린 입찰자 알림 |
 | `auction.won` | auction → order, product, notification | 낙찰 (outbox) |
+| `auction.runner-up-won` | auction → (order, notification 연동 필요) | 2위 승계와 결제 금액·기한 (outbox) |
+| `auction.payment.reminder` | auction → (notification 연동 필요) | 기한 1시간 전 안내 (outbox) |
+| `auction.bid-fee.forfeit.requested` | auction → (payment 연동 필요) | 보증금 몰수 요청 (outbox) |
+| `auction.late-payment.refund.requested` | auction → (order 또는 payment 연동 필요) | 기한을 넘긴 결제의 환불 요청 (outbox) |
 | `auction.closed` | auction → notification | 판매자에게 낙찰·유찰 알림 |
 | `order.confirmed` | order → auction | 결제 완료 후 경매 완료 처리 |
 | `product.thumbnail-changed` | product → auction | 상품 썸네일 반영 |
@@ -234,7 +264,7 @@ Note over PC: 예치금 또는 PG 결제 처리
 PC-->>OC: 결제 결과 전달
 OC->>K: order.confirmed 발행 (auctionId 포함)
 K-->>AS: OrderConfirmedConsumer 수신
-Note over AS: status PENDING_PAYMENT → COMPLETED (auction.complete)
+Note over AS: 기한 안의 결제면 PENDING_PAYMENT → COMPLETED, 넘겼으면 환불 요청
 end
 
 rect rgb(219, 234, 254)
@@ -268,6 +298,7 @@ THINK_MIN_MS=2000 THINK_MAX_MS=5000 bash auction/k6/local/live-auction.sh    # 2
 
 ## 9. 아직 구현하지 않은 것
 
-- 1일 안에 결제하지 않은 낙찰자의 보증금 몰수
-- 2위 입찰자 승계
+- payment: 보증금 몰수 처리, 늦은 결제 환불
+- order: 2위 주문 생성(지금은 `auctionId`당 주문 1건만 허용), 1위 주문 정리, 주문 취소와 낙찰 포기 연결
+- notification: 2위 승계와 기한 1시간 전 안내 발송
 - 낙찰 메시지의 결제 금액과 기한 표시

@@ -23,7 +23,11 @@ public enum ErrorCode {
     BID_BELOW_START_PRICE(HttpStatus.BAD_REQUEST, "입찰가는 시작가 이상이어야 합니다"),
     BID_PRICE_UNIT_NOT_MET(HttpStatus.BAD_REQUEST, "입찰가는 입찰 단위의 배수여야 합니다"),
     INVALID_BID_PRICE(HttpStatus.BAD_REQUEST, "입찰가는 0보다 커야 합니다"),
-    BID_NOT_ACTIVE(HttpStatus.CONFLICT, "활성 상태의 입찰이 아닙니다");
+    BID_NOT_ACTIVE(HttpStatus.CONFLICT, "활성 상태의 입찰이 아닙니다"),
+    NOT_AUCTION_SELLER(HttpStatus.FORBIDDEN, "경매를 등록한 판매자가 아닙니다"),
+    AUCTION_NOT_CANCELABLE(HttpStatus.CONFLICT, "경매는 시작 1시간 전까지만 취소할 수 있습니다"),
+    NOT_AUCTION_WINNER(HttpStatus.FORBIDDEN, "이 경매의 낙찰자가 아닙니다"),
+    AUCTION_NOT_PENDING_PAYMENT(HttpStatus.CONFLICT, "결제 대기 중인 경매가 아닙니다");
 
     private final HttpStatus httpStatus;
     private final String message;

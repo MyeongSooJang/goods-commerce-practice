@@ -1,6 +1,7 @@
 package com.goods.auction.application.port;
 
 import com.goods.auction.domain.entity.Auction;
+import com.goods.auction.domain.entity.Bid;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -20,7 +21,19 @@ public interface AuctionEventPort {
     void notifyOutbid(UUID auctionId, UUID outbidBidderId);
 
     /** 낙찰을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceAuctionWon(Auction auction, UUID winnerId, BigDecimal finalPrice, BigDecimal orderPrice);
+    void announceAuctionWon(Auction auction, Bid winningBid);
+
+    /** 2위가 낙찰을 승계했음을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void announceRunnerUpWon(Auction auction, Bid runnerUpBid);
+
+    /** 결제 기한이 다가온 낙찰자에게 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void remindPayment(Auction auction, Bid winningBid);
+
+    /** payment에 보증금 몰수를 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void requestBidFeeForfeit(Bid forfeitedBid);
+
+    /** 기한을 넘긴 결제의 환불을 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
+    void requestLatePaymentRefund(UUID auctionId, UUID orderId, UUID buyerId);
 
     /** 판매자에게 경매가 낙찰로 끝났음을 알린다. */
     void announceClosedSold(Auction auction, BigDecimal finalPrice);

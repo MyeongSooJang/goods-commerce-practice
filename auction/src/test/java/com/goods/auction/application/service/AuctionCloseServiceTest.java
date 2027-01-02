@@ -65,10 +65,8 @@ class AuctionCloseServiceTest {
         auctionCloseService.close(auctionId, ENDED_AT);
 
         assertThat(auction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
-        then(auctionEventPort).should().announceAuctionWon(auction,
-                                                           winningBid.getBidderId(),
-                                                           new BigDecimal("11000"),
-                                                           new BigDecimal("9900"));
+        then(auctionEventPort).should().announceAuctionWon(auction, winningBid);
+        assertThat(winningBid.paymentAmount()).isEqualByComparingTo("9900");
         then(auctionEventPort).should().announceClosedSold(auction, new BigDecimal("11000"));
     }
 

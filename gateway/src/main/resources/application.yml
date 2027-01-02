@@ -290,6 +290,12 @@ gateway:
         pattern: /api/auctions/*/bids
         allowed-roles: [USER, SELLER, ADMIN]
       - methods: [POST]
+        pattern: /api/auctions/*/give-up
+        allowed-roles: [USER, SELLER, ADMIN]
+      - methods: [POST]
+        pattern: /api/auctions/*/cancel
+        allowed-roles: [SELLER, ADMIN]
+      - methods: [POST]
         pattern: /api/auctions
         allowed-roles: [SELLER, ADMIN]
       - methods: [POST, GET, PUT]

@@ -46,6 +46,24 @@ public interface AuctionJpaRepository extends JpaRepository<Auction, UUID> {
     List<UUID> findEndableIds(LocalDateTime now);
 
     @Query("""
+            SELECT a.auctionId
+            FROM Auction a
+            WHERE a.status = 'PENDING_PAYMENT' AND a.paymentDueAt <= :latestDueAt
+            """)
+    List<UUID> findPaymentExpiredIds(@Param("latestDueAt") LocalDateTime latestDueAt);
+
+    @Query("""
+            SELECT a.auctionId
+            FROM Auction a
+            WHERE a.status = 'PENDING_PAYMENT'
+              AND a.paymentRemindedAt IS NULL
+              AND a.paymentDueAt > :now
+              AND a.paymentDueAt <= :latestDueAt
+            """)
+    List<UUID> findPaymentReminderIds(@Param("now") LocalDateTime now,
+                                      @Param("latestDueAt") LocalDateTime latestDueAt);
+
+    @Query("""
             SELECT a
             FROM Auction a
             WHERE a.productId = :productId AND a.status IN ('WAITING', 'ONGOING')

@@ -20,6 +20,12 @@ public interface BidRepository {
 
     Optional<Bid> findActiveByAuctionId(UUID auctionId);
 
+    Optional<Bid> findWinner(UUID auctionId);
+
+    Optional<Bid> findWonBid(UUID auctionId, UUID bidderId);
+
+    Optional<Bid> findRunnerUp(UUID auctionId, UUID excludedBidderId);
+
     boolean existsPendingBid(UUID auctionId);
 
     boolean existsPendingBid(UUID auctionId, UUID bidderId);

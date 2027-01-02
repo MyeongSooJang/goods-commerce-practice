@@ -1,10 +1,13 @@
 package com.goods.auction.domain.entity;
 
+import com.goods.auction.common.exception.domain.AuctionNotCancelableException;
 import com.goods.auction.common.exception.domain.AuctionNotOngoingException;
+import com.goods.auction.common.exception.domain.AuctionNotPendingPaymentException;
 import com.goods.auction.common.exception.domain.BidBelowStartPriceException;
 import com.goods.auction.common.exception.domain.BidIncrementNotMetException;
 import com.goods.auction.common.exception.domain.BidPriceUnitNotMetException;
 import com.goods.auction.common.exception.domain.HighestBidderRebidNotAllowedException;
+import com.goods.auction.common.exception.domain.NotAuctionSellerException;
 import com.goods.auction.common.exception.domain.PendingBidExistsException;
 import com.goods.auction.common.exception.domain.SelfBidNotAllowedException;
 import com.goods.auction.domain.enumtype.AuctionStatus;
@@ -33,6 +36,9 @@ public class Auction {
     private static final long EXTEND_AMOUNT_SECONDS = 10L;
     private static final long CLOSE_DELAY_WARNING_MINUTES = 1L;
     private static final long PAYMENT_PERIOD_HOURS = 24L;
+    private static final long PAYMENT_EXPIRY_GRACE_MINUTES = 1L;
+    private static final long PAYMENT_REMINDER_HOURS = 1L;
+    private static final long CANCEL_DEADLINE_HOURS = 1L;
     private static final BigDecimal MIN_PRICE_UNIT = new BigDecimal("500");
 
     @Id
@@ -75,6 +81,9 @@ public class Auction {
 
     @Column(name = "payment_due_at")
     private LocalDateTime paymentDueAt;
+
+    @Column(name = "payment_reminded_at")
+    private LocalDateTime paymentRemindedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -231,6 +240,63 @@ public class Auction {
         }
         this.status = AuctionStatus.PENDING_PAYMENT;
         this.paymentDueAt = wonAt.plusHours(PAYMENT_PERIOD_HOURS);
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void passToRunnerUp(LocalDateTime passedAt) {
+        validatePendingPayment();
+        this.paymentDueAt = passedAt.plusHours(PAYMENT_PERIOD_HOURS);
+        this.paymentRemindedAt = null;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    public void validatePendingPayment() {
+        if (this.status != AuctionStatus.PENDING_PAYMENT) {
+            throw new AuctionNotPendingPaymentException();
+        }
+    }
+
+    public static LocalDateTime latestExpiredPaymentDueAt(LocalDateTime now) {
+        return now.minusMinutes(PAYMENT_EXPIRY_GRACE_MINUTES);
+    }
+
+    public static LocalDateTime latestRemindablePaymentDueAt(LocalDateTime now) {
+        return now.plusHours(PAYMENT_REMINDER_HOURS);
+    }
+
+    public boolean isPaymentExpiredAt(LocalDateTime now) {
+        return isAwaitingPaymentWithDue() && !this.paymentDueAt.isAfter(latestExpiredPaymentDueAt(now));
+    }
+
+    public boolean isPaymentReminderDueAt(LocalDateTime now) {
+        return isAwaitingPaymentWithDue()
+                && this.paymentRemindedAt == null
+                && this.paymentDueAt.isAfter(now)
+                && !this.paymentDueAt.isAfter(latestRemindablePaymentDueAt(now));
+    }
+
+    public void markPaymentReminded(LocalDateTime remindedAt) {
+        this.paymentRemindedAt = remindedAt;
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    private boolean isAwaitingPaymentWithDue() {
+        return this.status == AuctionStatus.PENDING_PAYMENT && this.paymentDueAt != null;
+    }
+
+    public boolean isCompleted() {
+        return this.status == AuctionStatus.COMPLETED;
+    }
+
+    public void cancel(UUID requesterId, LocalDateTime now) {
+        if (!this.sellerId.equals(requesterId)) {
+            throw new NotAuctionSellerException();
+        }
+        if (this.status != AuctionStatus.WAITING
+                || now.isAfter(this.startedAt.minusHours(CANCEL_DEADLINE_HOURS))) {
+            throw new AuctionNotCancelableException();
+        }
+        this.status = AuctionStatus.CANCELED;
         this.updatedAt = LocalDateTime.now();
     }
 

@@ -40,6 +40,16 @@ public class AuctionRepositoryImpl implements AuctionRepository {
     }
 
     @Override
+    public List<UUID> findPaymentExpiredIds(LocalDateTime now) {
+        return jpaRepository.findPaymentExpiredIds(Auction.latestExpiredPaymentDueAt(now));
+    }
+
+    @Override
+    public List<UUID> findPaymentReminderIds(LocalDateTime now) {
+        return jpaRepository.findPaymentReminderIds(now, Auction.latestRemindablePaymentDueAt(now));
+    }
+
+    @Override
     public Auction findByIdWithLock(UUID auctionId) {
         return jpaRepository.findWithLock(auctionId)
                 .orElseThrow(AuctionNotFoundException::new);

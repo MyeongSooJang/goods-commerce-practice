@@ -11,6 +11,7 @@ public record BidResponse(
         UUID auctionId,
         UUID bidderId,
         BigDecimal bidPrice,
+        BigDecimal paymentAmount,
         BidStatus status,
         LocalDateTime createdAt
 ) {
@@ -21,6 +22,7 @@ public record BidResponse(
                 bid.getAuction().getAuctionId(),
                 bid.getBidderId(),
                 bid.getBidPrice(),
+                bid.paymentAmount(),
                 bid.getStatus(),
                 bid.getCreatedAt()
         );
