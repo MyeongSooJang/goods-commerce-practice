@@ -33,6 +33,7 @@ class ProductUpdateServiceTest {
     @Mock private ProductRepository productRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private ProductEventPort productEventPort;
+    @Mock private ProductEditGuard productEditGuard;
     @InjectMocks private ProductUpdateService productUpdateService;
 
     private Product auctionProduct;

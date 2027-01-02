@@ -5,10 +5,12 @@ import com.goods.product.application.dto.ProductCheckCommand;
 import com.goods.product.application.dto.ProductCreateCommand;
 import com.goods.product.application.dto.ProductResult;
 import com.goods.product.application.dto.ProductUpdateCommand;
+import com.goods.product.application.service.ProductConvertService;
 import com.goods.product.application.service.ProductCreateService;
 import com.goods.product.application.service.ProductDeleteService;
 import com.goods.product.application.service.ProductSearchService;
 import com.goods.product.application.service.ProductUpdateService;
+import com.goods.product.presentation.dto.request.ProductConvertRequest;
 import com.goods.product.presentation.dto.request.ProductStatusUpdateRequest;
 import com.goods.product.presentation.dto.request.StockAdjustmentRequest;
 import com.goods.product.presentation.util.MultipartJsonParser;
@@ -54,6 +56,7 @@ public class ProductController {
     private final ProductSearchService productSearchService;
     private final ProductUpdateService productUpdateService;
     private final ProductDeleteService productDeleteService;
+    private final ProductConvertService productConvertService;
     private final MultipartJsonParser jsonParser;
 
     @Operation(
@@ -221,6 +224,16 @@ public class ProductController {
         String sellerId = authenticatedMember.memberId().toString();
         productDeleteService.deleteProduct(sellerId, productId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{productId}/convert-to-general")
+    public ResponseEntity<ProductResult> convertToGeneral(
+            @CurrentMember AuthenticatedMember authenticatedMember,
+            @PathVariable UUID productId,
+            @Valid @RequestBody ProductConvertRequest request
+    ) {
+        return ResponseEntity.ok(productConvertService.convertToGeneral(
+                authenticatedMember.memberId(), productId, request.price()));
     }
 
     @Operation(

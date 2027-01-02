@@ -67,6 +67,11 @@ public class InMemoryAuctionRepository implements AuctionRepository {
     }
 
     @Override
+    public List<Auction> findAllByProductId(UUID productId) {
+        return auctions.values().stream().filter(auction -> auction.getProductId().equals(productId)).toList();
+    }
+
+    @Override
     public boolean existsInProgressByProductId(UUID productId) {
         return auctions.values().stream().anyMatch(auction -> auction.getProductId().equals(productId));
     }

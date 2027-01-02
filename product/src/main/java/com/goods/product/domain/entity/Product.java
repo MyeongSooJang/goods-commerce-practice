@@ -1,6 +1,7 @@
 package com.goods.product.domain.entity;
 
 import com.goods.product.common.exception.AuctionStockFixedException;
+import com.goods.product.common.exception.NotAuctionProductException;
 import com.goods.product.common.exception.ProductAlreadyDeletedException;
 import com.goods.product.common.exception.SellerNotAuthorizedException;
 import com.goods.product.domain.enumtype.ProductStatus;
@@ -231,6 +232,23 @@ public class Product {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void validateConvertTarget() {
+        if (isDeleted()) {
+            throw new ProductAlreadyDeletedException();
+        }
+        if (!isAuction()) {
+            throw new NotAuctionProductException();
+        }
+    }
+
+    public void convertToGeneral(BigDecimal price, LocalDateTime now) {
+        validateConvertTarget();
+        this.type = ProductType.GENERAL;
+        this.price = Objects.requireNonNull(price);
+        updateStock(AUCTION_STOCK_QUANTITY);
+        this.updatedAt = now;
+    }
+
     public void increaseViewCount() {
         this.viewCount++;
     }
@@ -248,7 +266,7 @@ public class Product {
         return isActive() && !isAuction();
     }
 
-    private boolean isAuction() {
+    public boolean isAuction() {
         return this.type == ProductType.AUCTION;
     }
 

@@ -23,10 +23,13 @@ public class ProductImageUpdateService {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     public void changeThumbnail(UUID productId, UUID imageId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(ProductNotFoundException::new);
+
+        productEditGuard.validateEditable(product);
 
         ProductImage newThumbnail = productImageRepository.findById(imageId)
                 .orElseThrow(ProductImageNotFoundException::new);

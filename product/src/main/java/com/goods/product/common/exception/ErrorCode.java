@@ -17,6 +17,7 @@ public enum ErrorCode {
     PRODUCT_IMAGE_NOT_FOUND(HttpStatus.NOT_FOUND, "이미지를 찾을 수 없습니다"),
 
     AUCTION_STOCK_FIXED(HttpStatus.BAD_REQUEST, "경매 상품의 재고는 1개로 고정되어 있습니다"),
+    NOT_AUCTION_PRODUCT(HttpStatus.BAD_REQUEST, "경매 상품이 아닙니다"),
     INVALID_INPUT_VALUE(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다"),
 
     //403
@@ -26,7 +27,12 @@ public enum ErrorCode {
 
     //409
     PRODUCT_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 삭제된 상품입니다"),
-    CATEGORY_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 삭제된 카테고리입니다");
+    CATEGORY_ALREADY_DELETED(HttpStatus.CONFLICT, "이미 삭제된 카테고리입니다"),
+    PRODUCT_LOCKED_BY_AUCTION(HttpStatus.CONFLICT, "경매 시작 1시간 전부터는 상품을 수정하거나 삭제할 수 없습니다"),
+    PRODUCT_NOT_CONVERTIBLE(HttpStatus.CONFLICT, "유찰된 경매 상품만 일반 상품으로 바꿀 수 있습니다"),
+
+    //502
+    AUCTION_LOOKUP_FAILED(HttpStatus.BAD_GATEWAY, "경매 상태를 확인하지 못했습니다. 잠시 후 다시 시도해주세요");
 
     private final HttpStatus httpStatus;
     private final String message;

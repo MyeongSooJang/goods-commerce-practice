@@ -39,6 +39,7 @@ public class Auction {
     private static final long PAYMENT_EXPIRY_GRACE_MINUTES = 1L;
     private static final long PAYMENT_REMINDER_HOURS = 1L;
     private static final long CANCEL_DEADLINE_HOURS = 1L;
+    private static final long PRODUCT_LOCK_HOURS = 1L;
     private static final BigDecimal MIN_PRICE_UNIT = new BigDecimal("500");
 
     @Id
@@ -282,6 +283,21 @@ public class Auction {
 
     private boolean isAwaitingPaymentWithDue() {
         return this.status == AuctionStatus.PENDING_PAYMENT && this.paymentDueAt != null;
+    }
+
+    public boolean locksProductAt(LocalDateTime now) {
+        if (this.status == AuctionStatus.WAITING) {
+            return !now.isBefore(this.startedAt.minusHours(PRODUCT_LOCK_HOURS));
+        }
+        return !isClosedWithoutSale();
+    }
+
+    public boolean isClosedWithoutSale() {
+        return isFailed() || this.status == AuctionStatus.CANCELED;
+    }
+
+    public boolean isFailed() {
+        return this.status == AuctionStatus.FAILED;
     }
 
     public boolean isCompleted() {

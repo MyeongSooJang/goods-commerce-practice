@@ -16,12 +16,14 @@ public class ProductDeleteService {
 
     private final ProductRepository productRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     public void deleteProduct(String sellerId, String productId) {
         Product product = productRepository.findById(UUID.fromString(productId))
                 .orElseThrow(ProductNotFoundException::new);
 
         product.validateSeller(UUID.fromString(sellerId));
+        productEditGuard.validateEditable(product);
 
         product.delete();
 

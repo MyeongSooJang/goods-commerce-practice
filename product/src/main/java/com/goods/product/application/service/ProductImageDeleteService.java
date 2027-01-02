@@ -26,6 +26,7 @@ public class ProductImageDeleteService {
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     /**
      * 상품 이미지 삭제
@@ -37,6 +38,8 @@ public class ProductImageDeleteService {
     public void deleteImage(UUID productId, UUID imageId) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(ProductNotFoundException::new);
+
+        productEditGuard.validateEditable(product);
 
         ProductImage image = productImageRepository.findById(imageId)
                 .orElseThrow(ProductImageNotFoundException::new);

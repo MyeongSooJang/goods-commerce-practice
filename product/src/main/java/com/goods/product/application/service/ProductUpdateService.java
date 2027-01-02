@@ -27,10 +27,13 @@ public class ProductUpdateService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     public ProductResult updateProduct(String sellerId, String productId, ProductUpdateCommand command) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
+
+        productEditGuard.validateEditable(product);
 
         Category category = categoryRepository.findById(command.categoryId());
 
@@ -64,6 +67,7 @@ public class ProductUpdateService {
     public ProductResult updateStatus(String sellerId, String productId, ProductStatus status) {
         Product product = findProduct(productId);
         validateSellerAuthorization(product, sellerId);
+        productEditGuard.validateEditable(product);
         product.updateStatus(status);
         Product saved = saveProduct(product);
         productEventPort.announceProductUpdated(saved);

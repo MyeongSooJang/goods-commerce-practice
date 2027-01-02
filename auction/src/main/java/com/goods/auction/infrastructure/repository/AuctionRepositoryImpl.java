@@ -90,4 +90,9 @@ public class AuctionRepositoryImpl implements AuctionRepository {
     public boolean existsInProgressByProductId(UUID productId) {
         return jpaRepository.existsInProgressByProductId(productId);
     }
+
+    @Override
+    public List<Auction> findAllByProductId(UUID productId) {
+        return jpaRepository.findAllByProductId(productId);
+    }
 }

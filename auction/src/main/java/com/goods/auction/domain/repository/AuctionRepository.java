@@ -31,4 +31,6 @@ public interface AuctionRepository {
     List<Auction> findActiveByProductId(UUID productId);
 
     boolean existsInProgressByProductId(UUID productId);
+
+    List<Auction> findAllByProductId(UUID productId);
 }

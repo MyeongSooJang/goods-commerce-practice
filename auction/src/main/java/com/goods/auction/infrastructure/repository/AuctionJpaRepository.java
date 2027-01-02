@@ -77,4 +77,6 @@ public interface AuctionJpaRepository extends JpaRepository<Auction, UUID> {
             """)
     boolean existsInProgressByProductId(@Param("productId") UUID productId);
 
+    List<Auction> findAllByProductId(UUID productId);
+
 }

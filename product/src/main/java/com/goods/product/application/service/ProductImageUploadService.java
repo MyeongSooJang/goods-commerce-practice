@@ -27,6 +27,7 @@ public class ProductImageUploadService {
     private final ProductImageRepository productImageRepository;
     private final FileStorageRepository fileStorageRepository;
     private final ProductEventPort productEventPort;
+    private final ProductEditGuard productEditGuard;
 
     /**
      * 상품 이미지 업로드
@@ -53,6 +54,8 @@ public class ProductImageUploadService {
         if (product.isDeleted()) {
             throw new IllegalArgumentException("삭제된 상품에는 이미지를 추가할 수 없습니다");
         }
+
+        productEditGuard.validateEditable(product);
 
         if (Boolean.TRUE.equals(isThumbnail)) {
             Optional<ProductImage> existingThumbnail = productImageRepository.findThumbnailByProductId(productId);
