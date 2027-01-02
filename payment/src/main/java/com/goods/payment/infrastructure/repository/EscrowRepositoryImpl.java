@@ -46,6 +46,11 @@ public class EscrowRepositoryImpl implements EscrowRepository {
     }
 
     @Override
+    public List<Escrow> findAllByOrderIdAndSellerMemberIdForUpdate(UUID orderId, UUID sellerMemberId) {
+        return escrowJpaRepository.findWithLockByOrderIdAndSellerMemberId(orderId, sellerMemberId);
+    }
+
+    @Override
     public List<Escrow> findAllByOrderId(UUID orderId) {
         return escrowJpaRepository.findAllByOrderId(orderId);
     }

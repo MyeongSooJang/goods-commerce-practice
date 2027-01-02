@@ -56,12 +56,26 @@ public class KafkaConsumerConfig {
     public ConcurrentKafkaListenerContainerFactory<String, String> orderRefundResultListenerContainerFactory(
             KafkaTemplate<String, String> kafkaTemplate
     ) {
+        return dlqListenerContainerFactory(kafkaTemplate, KafkaTopics.ORDER_REFUND_RESULT_DLQ);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String> paidOrderCancelRequestedListenerContainerFactory(
+            KafkaTemplate<String, String> kafkaTemplate
+    ) {
+        return dlqListenerContainerFactory(kafkaTemplate, KafkaTopics.PAID_ORDER_CANCEL_REQUESTED_DLQ);
+    }
+
+    private ConcurrentKafkaListenerContainerFactory<String, String> dlqListenerContainerFactory(
+            KafkaTemplate<String, String> kafkaTemplate,
+            String dlqTopic
+    ) {
         ConcurrentKafkaListenerContainerFactory<String, String> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(new DefaultKafkaConsumerFactory<>(commonProps()));
         factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
                 kafkaTemplate,
-                KafkaTopics.ORDER_REFUND_RESULT_DLQ,
+                dlqTopic,
                 JacksonException.class,
                 CustomException.class));
         return factory;

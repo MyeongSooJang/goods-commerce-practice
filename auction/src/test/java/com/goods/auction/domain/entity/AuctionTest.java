@@ -194,7 +194,7 @@ class AuctionTest {
         auction.markPaymentReminded(PAYMENT_DUE_AT.minusHours(1));
         LocalDateTime passedAt = PAYMENT_DUE_AT.plusMinutes(1);
 
-        auction.passToRunnerUp(passedAt);
+        auction.passToSecond(passedAt);
 
         assertThat(auction.getPaymentDueAt()).isEqualTo(passedAt.plusHours(24));
         assertThat(auction.isPaymentReminderDueAt(passedAt.plusHours(23))).isTrue();
@@ -202,7 +202,7 @@ class AuctionTest {
 
     @Test
     void 진행_중인_경매는_승계할_수_없다() {
-        assertThatThrownBy(() -> ongoingAuction().passToRunnerUp(ENDED_AT))
+        assertThatThrownBy(() -> ongoingAuction().passToSecond(ENDED_AT))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.AUCTION_NOT_PENDING_PAYMENT);

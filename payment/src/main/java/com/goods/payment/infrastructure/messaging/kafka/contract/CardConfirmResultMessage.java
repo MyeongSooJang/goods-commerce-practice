@@ -10,6 +10,7 @@ public record CardConfirmResultMessage(
         CardConfirmResultStatus status,
         @JsonProperty("fail_reason")
         String failReason,
+        Instant approvedAt,
         Instant occurredAt
 ) {
 }

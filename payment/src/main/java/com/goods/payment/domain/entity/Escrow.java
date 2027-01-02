@@ -116,6 +116,11 @@ public class Escrow extends AssignedIdEntity {
         this.releasedAt = Objects.requireNonNull(now);
     }
 
+    public void addAuctionDeposit(Money depositAmount) {
+        validateHeldStatus();
+        this.amount = amount.plus(validatePositiveAmount(depositAmount));
+    }
+
     /**
      * 환불을 시작해 처리 중으로 바꾼다. 보관 상태에서만 가능하다.
      */
@@ -173,6 +178,7 @@ public class Escrow extends AssignedIdEntity {
     public boolean isReleased() { return escrowStatus == EscrowStatus.RELEASED; }
     public boolean isRefunded() { return escrowStatus == EscrowStatus.REFUNDED; }
     public boolean isRefundCompletable() { return isHeld() || isProcessing(); }
+    public boolean hasAuctionDeposit() { return amount.isGreaterThan(originalAmount); }
 
     private void validateHeldStatus() {
         if (!isHeld()) throw new IllegalStateException("보관 상태의 에스크로만 변경할 수 있습니다.");

@@ -17,8 +17,10 @@ public final class KafkaTopics {
     public static final String AUCTION_BID_FEE_CHARGE_SUCCEEDED = "payment.bid-fee.charge.succeeded";
     public static final String AUCTION_BID_FEE_CHARGE_FAILED = "payment.bid-fee.charge.failed";
     public static final String AUCTION_BID_FEE_REFUND_REQUESTED = "auction.bid-fee.refund.requested";
+    public static final String AUCTION_BID_FEE_FORFEIT_REQUESTED = "auction.bid-fee.forfeit.requested";
     public static final String AUCTION_BID_FEE_CHARGE_REQUESTED_DLQ = "auction.bid-fee.charge.requested.dlq";
     public static final String AUCTION_BID_FEE_REFUND_REQUESTED_DLQ = "auction.bid-fee.refund.requested.dlq";
+    public static final String AUCTION_BID_FEE_FORFEIT_REQUESTED_DLQ = "auction.bid-fee.forfeit.requested.dlq";
 
     private KafkaTopics() {
     }

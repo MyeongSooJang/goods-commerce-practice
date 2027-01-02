@@ -8,6 +8,7 @@ public record AuctionWonEvent(
         UUID sellerId,
         String auctionTitle,
         String thumbnailKey,
+        Long finalPrice,
         Long orderPrice,
         LocalDateTime paymentDueAt
 ) {}

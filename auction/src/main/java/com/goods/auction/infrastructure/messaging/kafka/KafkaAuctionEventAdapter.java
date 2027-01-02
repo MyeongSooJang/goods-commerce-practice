@@ -12,7 +12,7 @@ import com.goods.auction.infrastructure.messaging.kafka.message.AuctionWonPayloa
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeChargeRequestedMessage;
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeForfeitRequestedMessage;
 import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeRefundRequestedMessage;
-import com.goods.auction.infrastructure.messaging.kafka.message.LatePaymentRefundRequestedMessage;
+import com.goods.auction.infrastructure.messaging.kafka.message.PaidOrderCancelRequestedMessage;
 import com.goods.common.event.contract.EventEnvelope;
 import java.time.Instant;
 import java.util.UUID;
@@ -26,7 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link AuctionEventPort}의 Kafka 구현이다.
- * 보증금 차감·몰수 요청, 낙찰·승계·결제 안내, 늦은 결제 환불 요청은 outbox에 저장해 커밋 뒤 릴레이가 보내고, 나머지는 바로 Kafka로 보낸다.
+ * 보증금 차감·몰수 요청, 낙찰·승계·유찰·결제 안내, 몰수한 보증금 반환 요청, 결제된 주문 취소 요청은 outbox에 저장해 커밋 뒤 릴레이가 보내고, 나머지는 바로 Kafka로 보낸다.
  */
 @Slf4j
 @Component
@@ -56,8 +56,8 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
     }
 
     @Override
-    public void announceRunnerUpWon(Auction auction, Bid runnerUpBid) {
-        saveWinOutbox(KafkaTopics.AUCTION_RUNNER_UP_WON, AuctionEventTypes.AUCTION_RUNNER_UP_WON, auction, runnerUpBid);
+    public void announceSecondWon(Auction auction, Bid secondBid) {
+        saveWinOutbox(KafkaTopics.AUCTION_SECOND_WON, AuctionEventTypes.AUCTION_SECOND_WON, auction, secondBid);
     }
 
     @Override
@@ -76,12 +76,23 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
     }
 
     @Override
-    public void requestLatePaymentRefund(UUID auctionId, UUID orderId, UUID buyerId) {
-        EventEnvelope<LatePaymentRefundRequestedMessage> envelope = envelope(
-                AuctionEventTypes.LATE_PAYMENT_REFUND_REQUESTED, auctionId, buyerId,
-                new LatePaymentRefundRequestedMessage(auctionId, orderId, buyerId));
-        saveOutbox(OutboxEvent.create(auctionId, "AUCTION", AuctionEventTypes.LATE_PAYMENT_REFUND_REQUESTED,
-                KafkaTopics.LATE_PAYMENT_REFUND_REQUESTED, orderId.toString(), serializeForOutbox(envelope)));
+    public void requestForfeitedDepositReturn(Bid forfeitedBid) {
+        UUID bidId = forfeitedBid.getBidId();
+        UUID auctionId = forfeitedBid.getAuction().getAuctionId();
+        EventEnvelope<BidFeeRefundRequestedMessage> envelope = envelope(
+                AuctionEventTypes.AUCTION_BID_FEE_REFUND_REQUESTED, auctionId, forfeitedBid.getBidderId(),
+                new BidFeeRefundRequestedMessage(bidId, auctionId, forfeitedBid.getBidderId()));
+        saveOutbox(OutboxEvent.create(bidId, "BID", AuctionEventTypes.AUCTION_BID_FEE_REFUND_REQUESTED,
+                KafkaTopics.BID_FEE_REFUND_REQUESTED, bidId.toString(), serializeForOutbox(envelope)));
+    }
+
+    @Override
+    public void requestPaidOrderCancel(UUID auctionId, UUID orderId, UUID buyerId) {
+        EventEnvelope<PaidOrderCancelRequestedMessage> envelope = envelope(
+                AuctionEventTypes.PAID_ORDER_CANCEL_REQUESTED, auctionId, buyerId,
+                new PaidOrderCancelRequestedMessage(auctionId, orderId, buyerId));
+        saveOutbox(OutboxEvent.create(auctionId, "AUCTION", AuctionEventTypes.PAID_ORDER_CANCEL_REQUESTED,
+                KafkaTopics.PAID_ORDER_CANCEL_REQUESTED, orderId.toString(), serializeForOutbox(envelope)));
     }
 
     @Override
@@ -106,9 +117,11 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
 
     @Override
     public void announceClosedUnsold(Auction auction) {
-        send(KafkaTopics.AUCTION_CLOSED, auction.getAuctionId().toString(), "auction-closed-unsold",
-                envelope(AuctionEventTypes.AUCTION_CLOSED_UNSOLD, auction.getAuctionId(), auction.getSellerId(),
-                        new AuctionClosedUnsoldPayload(auction.getProductTitle())));
+        EventEnvelope<AuctionClosedUnsoldPayload> envelope = envelope(
+                AuctionEventTypes.AUCTION_CLOSED_UNSOLD, auction.getAuctionId(), auction.getSellerId(),
+                new AuctionClosedUnsoldPayload(auction.getProductTitle(), auction.getProductId()));
+        saveOutbox(OutboxEvent.create(auction.getAuctionId(), "AUCTION", AuctionEventTypes.AUCTION_CLOSED_UNSOLD,
+                KafkaTopics.AUCTION_CLOSED, auction.getAuctionId().toString(), serializeForOutbox(envelope)));
     }
 
     private void saveWinOutbox(String topic,

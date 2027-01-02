@@ -10,8 +10,16 @@ public record Money(long amount) {
         }
     }
 
+    public static Money ofNullable(Long amount) {
+        return amount == null ? null : new Money(amount);
+    }
+
     public Money plus(Money other) {
         return new Money(Math.addExact(amount, other.amount));
+    }
+
+    public Money minus(Money other) {
+        return new Money(Math.subtractExact(amount, other.amount));
     }
 
     public Money times(int quantity) {

@@ -19,6 +19,7 @@ public record TossPayment(
 ) {
 
     private static final String DONE = "DONE";
+    private static final String CANCELED = "CANCELED";
     private static final Set<String> NEVER_APPROVED = Set.of("ABORTED", "EXPIRED");
 
     public TossPayment {
@@ -31,6 +32,10 @@ public record TossPayment(
 
     public boolean isNeverApproved() {
         return NEVER_APPROVED.contains(status);
+    }
+
+    public boolean isCanceledPaymentOf(String requestedOrderId) {
+        return CANCELED.equals(status) && requestedOrderId.equals(orderId);
     }
 
     public boolean isUndetermined() {

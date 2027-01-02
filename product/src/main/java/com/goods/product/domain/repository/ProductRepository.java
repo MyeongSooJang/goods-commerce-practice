@@ -2,7 +2,7 @@ package com.goods.product.domain.repository;
 
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
-import com.goods.product.domain.enumtype.ProductStatus;
+import com.goods.product.domain.enumtype.ProductType;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,10 +20,11 @@ public interface ProductRepository {
             String keyword,
             Long minPrice,
             Long maxPrice,
+            ProductType type,
             Pageable pageable
     );
 
-    Page<Product> findPopularProducts(Pageable pageable);
+    Page<Product> findPopularProducts(ProductType type, Pageable pageable);
 
     Page<Product> findBySellerId(UUID sellerId, Pageable pageable);
 

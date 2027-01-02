@@ -38,7 +38,10 @@ class ClaimTest {
 
         // then
         assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCEL_PROCESSING);
-        assertThatThrownBy(item::startShip).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(item::startShip)
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CANCELED_ITEM_NOT_SHIPPABLE);
     }
 
     @Test
@@ -95,6 +98,84 @@ class ClaimTest {
         // when & then
         assertThatThrownBy(() -> claim.failRefund(NOW)).isInstanceOf(IllegalStateException.class);
         assertThat(claim.getOrderItem().getStatus()).isEqualTo(OrderItemStatus.CANCELED);
+    }
+
+    @Test
+    void 취소된_상품의_결제_환불이_끝나도_상품은_취소_상태를_유지한다() {
+        // given
+        OrderItem item = canceledItem();
+        Claim claim = Claim.createPaymentRefund(item, UUID.randomUUID(), NOW);
+
+        // when
+        claim.completeRefund(NOW.plusMinutes(1));
+
+        // then
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.COMPLETED);
+        assertThat(claim.getCompletedAt()).isEqualTo(NOW.plusMinutes(1));
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCELED);
+    }
+
+    @Test
+    void 취소된_상품의_결제_환불이_실패해도_상품은_되살아나지_않는다() {
+        // given
+        OrderItem item = canceledItem();
+        Claim claim = Claim.createPaymentRefund(item, UUID.randomUUID(), NOW);
+
+        // when
+        claim.failRefund(NOW);
+
+        // then
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REJECTED);
+        assertThat(claim.getRejectReason()).isEqualTo("결제 금액을 환불하지 못했습니다.");
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCELED);
+    }
+
+    @Test
+    void 거절된_결제_환불은_새_요청_ID로_다시_처리_중이_된다() {
+        // given
+        Claim claim = Claim.createPaymentRefund(canceledItem(), UUID.randomUUID(), NOW);
+        claim.failRefund(NOW);
+        UUID newRefundRequestId = UUID.randomUUID();
+
+        // when
+        claim.restartPaymentRefund(newRefundRequestId, NOW.plusMinutes(1));
+
+        // then
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REFUND_PROCESSING);
+        assertThat(claim.getRefundRequestId()).isEqualTo(newRefundRequestId);
+        assertThat(claim.getRejectReason()).isNull();
+        assertThat(claim.getCompletedAt()).isNull();
+        assertThat(claim.getUpdatedAt()).isEqualTo(NOW.plusMinutes(1));
+    }
+
+    @Test
+    void 처리_중인_결제_환불은_다시_요청할_수_없다() {
+        // given
+        Claim claim = Claim.createPaymentRefund(canceledItem(), UUID.randomUUID(), NOW);
+
+        // when & then
+        assertNotRetryable(claim);
+    }
+
+    @Test
+    void 완료된_결제_환불은_다시_요청할_수_없다() {
+        // given
+        Claim claim = Claim.createPaymentRefund(canceledItem(), UUID.randomUUID(), NOW);
+        claim.completeRefund(NOW);
+
+        // when & then
+        assertNotRetryable(claim);
+    }
+
+    @Test
+    void 거절된_취소_클레임은_결제_환불로_다시_요청할_수_없다() {
+        // given
+        Claim claim = cancelClaim(preparingItem());
+        claim.startRefund(UUID.randomUUID(), NOW);
+        claim.failRefund(NOW);
+
+        // when & then
+        assertNotRetryable(claim);
     }
 
     @Test
@@ -211,6 +292,13 @@ class ClaimTest {
                 .isEqualTo(ErrorCode.ORDER_FORBIDDEN);
     }
 
+    private void assertNotRetryable(Claim claim) {
+        assertThatThrownBy(() -> claim.restartPaymentRefund(UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PAYMENT_REFUND_NOT_RETRYABLE);
+    }
+
     private void startRefund(ReturnRequest returnRequest) {
         returnRequest.startRefund(returnRequest.getSellerId(), ResponsibilityType.SELLER, UUID.randomUUID(), NOW);
     }
@@ -228,6 +316,12 @@ class ClaimTest {
 
     private Claim cancelClaim(OrderItem item) {
         return Claim.create(item, item.getSellerId(), ClaimType.CANCEL, "단순 변심", null, RequesterType.BUYER, null);
+    }
+
+    private OrderItem canceledItem() {
+        Order order = order();
+        order.cancelByPaymentFailure(NOW);
+        return order.getItems().getFirst();
     }
 
     private OrderItem preparingItem() {

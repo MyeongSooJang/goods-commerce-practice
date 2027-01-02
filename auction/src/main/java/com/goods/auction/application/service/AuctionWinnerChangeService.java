@@ -26,7 +26,9 @@ public class AuctionWinnerChangeService {
         if (!auction.isPaymentExpiredAt(now)) {
             return;
         }
-        changeWinner(auction, findWinner(auctionId), now);
+        Bid lostBid = findWinner(auctionId);
+        lostBid.loseWin();
+        changeWinner(auction, lostBid, now);
     }
 
     @Transactional
@@ -37,7 +39,7 @@ public class AuctionWinnerChangeService {
         Auction auction = auctionRepository.findByIdWithLock(auctionId);
         auction.validatePendingPayment();
         Bid winningBid = findWinner(auctionId);
-        winningBid.validateWinner(memberId);
+        winningBid.giveUp(memberId, now);
         changeWinner(auction, winningBid, now);
     }
 
@@ -49,24 +51,23 @@ public class AuctionWinnerChangeService {
                               Bid lostBid,
                               LocalDateTime now)
     {
-        lostBid.loseWin();
         if (!lostBid.isForfeited()) {
             closeAsUnsold(auction);
             return;
         }
         auctionEventPort.requestBidFeeForfeit(lostBid);
-        bidRepository.findRunnerUp(auction.getAuctionId(), lostBid.getBidderId())
-                .ifPresentOrElse(runnerUpBid -> passToRunnerUp(auction, runnerUpBid, now),
+        bidRepository.findSecondBid(auction.getAuctionId(), lostBid.getBidderId())
+                .ifPresentOrElse(secondBid -> passToSecond(auction, secondBid, now),
                                  () -> closeAsUnsold(auction));
     }
 
-    private void passToRunnerUp(Auction auction,
-                                Bid runnerUpBid,
-                                LocalDateTime now)
+    private void passToSecond(Auction auction,
+                              Bid secondBid,
+                              LocalDateTime now)
     {
-        runnerUpBid.inherit();
-        auction.passToRunnerUp(now);
-        auctionEventPort.announceRunnerUpWon(auction, runnerUpBid);
+        secondBid.inherit();
+        auction.passToSecond(now);
+        auctionEventPort.announceSecondWon(auction, secondBid);
     }
 
     private void closeAsUnsold(Auction auction) {

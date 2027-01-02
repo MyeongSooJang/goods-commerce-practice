@@ -93,7 +93,7 @@ public class OrderController {
             @PathVariable UUID orderId
     ) {
         UUID memberId = authenticatedMember.memberId();
-        return ResponseEntity.ok(ApiResponse.success(orderSearchService.getOrderDetail(orderId, memberId)));
+        return ResponseEntity.ok(ApiResponse.success(orderSearchService.findOrderDetail(orderId, memberId)));
     }
 
     @PostMapping("/{orderId}/payment-validation")

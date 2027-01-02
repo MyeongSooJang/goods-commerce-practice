@@ -7,6 +7,7 @@ import com.goods.order.domain.entity.OutboxEvent;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.PurchaseConfirmationType;
 import com.goods.order.domain.repository.OutboxRepository;
+import com.goods.order.infrastructure.kafka.event.LostWinPaymentRefundedEvent;
 import com.goods.order.infrastructure.kafka.event.OrderCanceledEvent;
 import com.goods.order.infrastructure.kafka.event.OrderCompletedEvent;
 import com.goods.order.infrastructure.kafka.event.OrderConfirmedEvent;
@@ -37,13 +38,21 @@ public class KafkaOrderEventAdapter implements OrderEventPort {
     private final ObjectMapper objectMapper;
 
     @Override
-    public void announceOrderConfirmed(Order order) {
+    public void announceOrderConfirmed(Order order, Instant paidAt) {
         try {
-            String payload = objectMapper.writeValueAsString(OrderConfirmedEvent.envelopeOf(order));
+            String payload = objectMapper.writeValueAsString(OrderConfirmedEvent.envelopeOf(order, paidAt));
             outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_CONFIRMED, order.getOrderId().toString(), payload));
         } catch (Exception e) {
             log.error("OrderConfirmedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);
         }
+    }
+
+    @Override
+    public void announceLostWinPaymentRefunded(Order order, Instant paidAt) {
+        String payload = objectMapper.writeValueAsString(LostWinPaymentRefundedEvent.envelopeOf(order, paidAt));
+        outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_LOST_WIN_PAYMENT_REFUNDED,
+                                                 order.getOrderId().toString(),
+                                                 payload));
     }
 
     @Override

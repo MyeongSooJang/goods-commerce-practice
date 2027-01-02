@@ -60,7 +60,7 @@ class OrderPaymentTest {
 
     private PaymentRefund succeededRefund(OrderPayment orderPayment, long amount) {
         LocalDateTime requestedAt = LocalDateTime.of(2026, 12, 9, 10, 0);
-        PaymentRefund refund = PaymentRefund.createProcessing(
+        PaymentRefund refund = PaymentRefund.create(
                 UUID.randomUUID(),
                 UUID.randomUUID(),
                 orderPayment.getOrderId(),
@@ -69,7 +69,9 @@ class OrderPaymentTest {
                 PaymentRefundMethod.WALLET,
                 new Money(amount),
                 null,
-                requestedAt
+                requestedAt,
+                null,
+                null
         );
         refund.markSucceeded(requestedAt, requestedAt);
         return refund;

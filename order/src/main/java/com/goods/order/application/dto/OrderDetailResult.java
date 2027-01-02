@@ -3,9 +3,12 @@ package com.goods.order.application.dto;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
+import com.goods.order.domain.enumtype.OrderType;
+import com.goods.order.domain.model.Money;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public record OrderDetailResult(
@@ -20,11 +23,13 @@ public record OrderDetailResult(
         String receiverPhone,
         Integer itemCount,
         OrderStatus status,
+        OrderType orderType,
+        Long auctionDepositAmount,
         boolean hasOngoingReturn,
         List<OrderItemDetailResult> items
 ) {
 
-    public static OrderDetailResult from(
+    public static OrderDetailResult create(
             Order order,
             List<OrderItemDetailResult> items
     ) {
@@ -42,6 +47,8 @@ public record OrderDetailResult(
                 order.getReceiverPhone(),
                 order.getItemCount(),
                 order.getStatus(),
+                order.getOrderType(),
+                Optional.ofNullable(order.getAuctionDepositAmount()).map(Money::amount).orElse(null),
                 hasOngoingReturn,
                 items
         );

@@ -18,6 +18,7 @@ public record AuctionOrderCreateCommand(
             UUID sellerId,
             String auctionTitle,
             String thumbnailKey,
+            Long finalPrice,
             long orderPrice,
             LocalDateTime paymentDueAt
     ) {

@@ -57,6 +57,12 @@ public class Bid {
     @Column(name = "missed_payment_due_at")
     private LocalDateTime missedPaymentDueAt;
 
+    @Column(name = "gave_up_at")
+    private LocalDateTime gaveUpAt;
+
+    @Column(name = "deposit_return_requested_at")
+    private LocalDateTime depositReturnRequestedAt;
+
     private Bid(
             UUID bidId,
             Auction auction,
@@ -158,7 +164,33 @@ public class Bid {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void validateWinner(UUID memberId) {
+    public void giveUp(UUID memberId, LocalDateTime now) {
+        validateWinner(memberId);
+        loseWin();
+        this.gaveUpAt = now;
+    }
+
+    public boolean acceptsPayment(LocalDateTime paidAt) {
+        return isWinner() && isPaidInTime(paidAt);
+    }
+
+    public boolean returnForfeitedDeposit(LocalDateTime paidAt, LocalDateTime now) {
+        if (!isDepositReturnable(paidAt)) {
+            return false;
+        }
+        this.depositReturnRequestedAt = now;
+        this.updatedAt = now;
+        return true;
+    }
+
+    private boolean isDepositReturnable(LocalDateTime paidAt) {
+        return isForfeited()
+                && this.gaveUpAt == null
+                && this.depositReturnRequestedAt == null
+                && isPaidInTime(paidAt);
+    }
+
+    private void validateWinner(UUID memberId) {
         if (!isWinner() || !this.bidderId.equals(memberId)) {
             throw new NotAuctionWinnerException();
         }

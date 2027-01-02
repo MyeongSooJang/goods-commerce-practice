@@ -67,6 +67,20 @@ class EscrowEventsTest {
                 .containsExactly(EscrowEventType.HOLD, EscrowEventType.RELEASE);
         assertThat(events.get(1).changedAmount()).isEqualTo(money(22_000L));
         assertThat(events.get(1).occurredAt()).isEqualTo(releasedAt);
+        assertThat(events.get(1).description()).doesNotContain("경매 보증금");
+    }
+
+    @Test
+    void 보증금이_합쳐진_정산_완료_사건은_합친_금액이고_보증금_포함을_알린다() {
+        Escrow escrow = heldEscrow(99_000L);
+        escrow.addAuctionDeposit(money(11_000L));
+        escrow.release(HELD_AT.plusDays(7));
+
+        List<EscrowEvent> events = new EscrowEvents(List.of(escrow)).getEvents();
+
+        assertThat(events.get(0).changedAmount()).isEqualTo(money(99_000L));
+        assertThat(events.get(1).changedAmount()).isEqualTo(money(110_000L));
+        assertThat(events.get(1).description()).contains("경매 보증금 포함");
     }
 
     @Test

@@ -11,12 +11,14 @@ import java.util.UUID;
 
 /**
  * order가 다른 서비스에 알리는 메시지 목록이다.
- * 토픽, 메시지 형식, outbox 저장 방식은 구현체가 정한다. 저장에 실패해도 예외를 던지지 않고 로그만 남긴다.
+ * 토픽, 메시지 형식, outbox 저장 방식은 구현체가 정한다. 저장에 실패하면 announceLostWinPaymentRefunded만 예외를 던지고, 나머지는 로그만 남긴다.
  */
 public interface OrderEventPort {
 
     /** 주문 확정(결제 완료)을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceOrderConfirmed(Order order);
+    void announceOrderConfirmed(Order order, Instant paidAt);
+
+    void announceLostWinPaymentRefunded(Order order, Instant paidAt);
 
     /** 결제 실패를 알린다. 호출한 트랜잭션이 롤백돼도 남도록 별도 트랜잭션에서 outbox로 저장된다. */
     void announcePaymentFailed(Order order);

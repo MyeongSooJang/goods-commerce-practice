@@ -13,10 +13,19 @@ pipeline {
         AWS_REGION    = 'ap-northeast-2'
         ECR_REGISTRY  = '800728769281.dkr.ecr.ap-northeast-2.amazonaws.com'
         ECR_NAMESPACE = 'goods-commerce'
-        APP_SERVER    = '3.34.151.217'
     }
 
     stages {
+        stage('Check Deploy Target') {
+            steps {
+                script {
+                    if (!env.APP_SERVER?.trim()) {
+                        error('배포 서버가 없어 중단합니다. Jenkins 전역 환경변수 APP_SERVER에 서버 주소를 등록하면 다시 동작합니다.')
+                    }
+                }
+            }
+        }
+
         stage('Checkout') {
             steps {
                 checkout scm

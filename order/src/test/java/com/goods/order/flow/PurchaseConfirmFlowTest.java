@@ -14,6 +14,7 @@ import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
 import com.goods.order.domain.model.OrderProduct;
+import com.goods.order.domain.model.Money;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
 import com.goods.order.infrastructure.client.PaymentClient;
@@ -135,8 +136,61 @@ class PurchaseConfirmFlowTest {
         assertThat(confirmedEvents(order)).containsExactly(sellerId + ":AUTO");
     }
 
+    @Test
+    void 경매_주문의_구매확정_알림에는_경매_ID와_구매자가_담긴다() {
+        // given
+        UUID auctionId = UUID.randomUUID();
+        Order order = saveDeliveredAuctionOrder(auctionId);
+
+        // when
+        orderConfirmService.confirm(order.getOrderId(), buyerId);
+
+        // then
+        assertThat(confirmedAuctionBuyers(order)).containsExactly(auctionId + ":" + buyerId);
+    }
+
+    @Test
+    void 일반_주문의_구매확정_알림에는_경매_ID가_없고_구매자만_담긴다() {
+        // given
+        Order order = saveDeliveredOrder(product(sellerId, 1_000, 1));
+
+        // when
+        orderConfirmService.confirm(order.getOrderId(), buyerId);
+
+        // then
+        assertThat(confirmedAuctionBuyers(order)).containsExactly("none:" + buyerId);
+    }
+
+    private Order saveDeliveredAuctionOrder(UUID auctionId) {
+        Order order = Order.createForAuction(UUID.randomUUID().toString().substring(0, 14),
+                                             auctionId,
+                                             buyerId,
+                                             "경매 상품",
+                                             null,
+                                             LocalDateTime.now().plusDays(1));
+        order.addItem(UUID.randomUUID(), sellerId, "경매 상품", new Money(1_000), 1, null);
+        order.acceptWin("주소", "상세", "12345", "수령인", "01000000000", LocalDateTime.now());
+        return deliver(orderRepository.save(order));
+    }
+
+    private List<String> confirmedAuctionBuyers(Order order) {
+        entityManager.flush();
+        return jdbcTemplate.queryForList(
+                """
+                SELECT COALESCE(payload::json -> 'payload' ->> 'auctionId', 'none') || ':' || (payload::json -> 'payload' ->> 'buyerMemberId')
+                FROM order_service.outbox_events
+                WHERE topic = 'order.purchase-confirmed' AND payload LIKE ?
+                """,
+                String.class,
+                "%" + order.getOrderId() + "%"
+        );
+    }
+
     private Order saveDeliveredOrder(OrderProduct... products) {
-        Order order = orderRepository.save(order(buyerId, products));
+        return deliver(orderRepository.save(order(buyerId, products)));
+    }
+
+    private Order deliver(Order order) {
         order.confirm();
         deliveryRepository.saveAll(order.prepareDeliveries());
         order.getItems().forEach(OrderItem::startShip);
@@ -150,7 +204,8 @@ class PurchaseConfirmFlowTest {
                 buyerId,
                 new OrderCancelCommand(
                         List.of(new ClaimItemCommand(orderItem.getOrderItemId(), "단순 변심", null)),
-                        RequesterType.BUYER
+                        RequesterType.BUYER,
+                        null
                 )
         );
         ReturnRequest returnRequest = entityManager

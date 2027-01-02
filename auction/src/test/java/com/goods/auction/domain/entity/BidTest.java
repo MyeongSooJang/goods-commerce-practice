@@ -18,6 +18,7 @@ class BidTest {
 
     private static final LocalDateTime WON_AT = LocalDateTime.of(2027, 1, 1, 12, 0);
     private static final LocalDateTime PAYMENT_DUE_AT = WON_AT.plusHours(24);
+    private static final LocalDateTime RECEIVED_AT = PAYMENT_DUE_AT.plusMinutes(2);
 
     private Auction auction;
 
@@ -95,8 +96,8 @@ class BidTest {
     }
 
     @Test
-    void 다른_회원은_낙찰자로_인정하지_않는다() {
-        assertThatThrownBy(() -> winningBid().validateWinner(UUID.randomUUID()))
+    void 다른_회원은_낙찰을_포기할_수_없다() {
+        assertThatThrownBy(() -> winningBid().giveUp(UUID.randomUUID(), WON_AT))
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.NOT_AUCTION_WINNER);
@@ -112,9 +113,50 @@ class BidTest {
     void 승계로_기한이_새로_정해져도_낙찰을_잃은_사람은_본인의_기한으로_판단한다() {
         Bid bid = winningBid();
         bid.loseWin();
-        auction.passToRunnerUp(PAYMENT_DUE_AT.plusMinutes(1));
+        auction.passToSecond(PAYMENT_DUE_AT.plusMinutes(1));
 
         assertThat(bid.isPaidInTime(PAYMENT_DUE_AT)).isTrue();
         assertThat(bid.isPaidInTime(PAYMENT_DUE_AT.plusSeconds(1))).isFalse();
+    }
+
+    @ParameterizedTest(name = "기한 {0}초 뒤 승인 → {1}")
+    @CsvSource({"-1, true", "0, true", "1, false"})
+    void 낙찰을_잃은_1위는_기한까지_승인된_결제만_보증금을_돌려받는다(long secondsAfterDue, boolean returned) {
+        Bid bid = winningBid();
+        bid.loseWin();
+        auction.passToSecond(PAYMENT_DUE_AT.plusMinutes(1));
+
+        assertThat(bid.returnForfeitedDeposit(PAYMENT_DUE_AT.plusSeconds(secondsAfterDue), RECEIVED_AT)).isEqualTo(returned);
+    }
+
+    @Test
+    void 보증금은_한_번만_돌려준다() {
+        Bid bid = winningBid();
+        bid.loseWin();
+        bid.returnForfeitedDeposit(PAYMENT_DUE_AT, RECEIVED_AT);
+
+        assertThat(bid.returnForfeitedDeposit(PAYMENT_DUE_AT, RECEIVED_AT)).isFalse();
+    }
+
+    @Test
+    void 스스로_포기한_1위의_보증금은_돌려주지_않는다() {
+        Bid bid = winningBid();
+        bid.giveUp(bid.getBidderId(), WON_AT.plusHours(1));
+
+        assertThat(bid.isForfeited()).isTrue();
+        assertThat(bid.returnForfeitedDeposit(WON_AT.plusMinutes(30), RECEIVED_AT)).isFalse();
+    }
+
+    @Test
+    void 보증금이_없는_2위는_돌려받을_보증금이_없다() {
+        Bid bid = inheritedBid();
+        bid.loseWin();
+
+        assertThat(bid.returnForfeitedDeposit(PAYMENT_DUE_AT, RECEIVED_AT)).isFalse();
+    }
+
+    @Test
+    void 낙찰을_유지한_입찰의_보증금은_돌려주지_않는다() {
+        assertThat(winningBid().returnForfeitedDeposit(PAYMENT_DUE_AT, RECEIVED_AT)).isFalse();
     }
 }

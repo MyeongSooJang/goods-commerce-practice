@@ -88,6 +88,6 @@ class PaymentClientAdapterTest {
     }
 
     private PaymentRefundRequest refundRequest() {
-        return new PaymentRefundRequest(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), PaymentRefundType.FULL, "변심", List.of());
+        return new PaymentRefundRequest(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), PaymentRefundType.FULL, "변심", List.of(), null, null);
     }
 }

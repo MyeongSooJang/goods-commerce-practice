@@ -26,6 +26,9 @@ public interface EscrowJpaRepository extends JpaRepository<Escrow, UUID> {
 
     List<Escrow> findAllByOrderIdAndSellerMemberId(UUID orderId, UUID sellerMemberId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Escrow> findWithLockByOrderIdAndSellerMemberId(UUID orderId, UUID sellerMemberId);
+
     List<Escrow> findAllByOrderItemIdIn(List<UUID> orderItemIds);
 
     Page<Escrow> findBySellerMemberIdAndEscrowStatusIn(UUID sellerMemberId, Collection<EscrowStatus> escrowStatuses, Pageable pageable);

@@ -23,7 +23,7 @@ public interface AuctionEventPort {
     void announceAuctionWon(Auction auction, Bid winningBid);
 
     /** 2위가 낙찰을 승계했음을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceRunnerUpWon(Auction auction, Bid runnerUpBid);
+    void announceSecondWon(Auction auction, Bid secondBid);
 
     /** 결제 기한이 다가온 낙찰자에게 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void remindPayment(Auction auction, Bid winningBid);
@@ -31,12 +31,13 @@ public interface AuctionEventPort {
     /** payment에 보증금 몰수를 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
     void requestBidFeeForfeit(Bid forfeitedBid);
 
-    /** 기한을 넘긴 결제의 환불을 요청한다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void requestLatePaymentRefund(UUID auctionId, UUID orderId, UUID buyerId);
+    void requestForfeitedDepositReturn(Bid forfeitedBid);
+
+    void requestPaidOrderCancel(UUID auctionId, UUID orderId, UUID buyerId);
 
     /** 판매자에게 경매가 낙찰로 끝났음을 알린다. */
     void announceClosedSold(Auction auction, long finalPrice);
 
-    /** 판매자에게 경매가 유찰로 끝났음을 알린다. */
+    /** 경매가 유찰로 끝났음을 알린다. 판매자 알림과 상품 재고 복원에 쓰인다. */
     void announceClosedUnsold(Auction auction);
 }

@@ -56,7 +56,7 @@ public class BidRepositoryImpl implements BidRepository {
     }
 
     @Override
-    public Optional<Bid> findRunnerUp(UUID auctionId, UUID excludedBidderId) {
+    public Optional<Bid> findSecondBid(UUID auctionId, UUID excludedBidderId) {
         return jpaRepository.findFirstByAuctionAuctionIdAndBidderIdNotAndStatusOrderByBidPriceDesc(
                 auctionId,
                 excludedBidderId,

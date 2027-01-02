@@ -1,5 +1,6 @@
 package com.goods.payment.presentation.dto.request;
 
+import com.goods.payment.domain.enumtype.AuctionDepositHandling;
 import com.goods.payment.domain.enumtype.PaymentRefundType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
@@ -23,6 +24,10 @@ public record SellerRefundConfirmRequest(
         String reason,
 
         @NotEmpty(message = "항목은 비어 있을 수 없습니다.")
-        List<@Valid SellerRefundItemRequest> items
+        List<@Valid SellerRefundItemRequest> items,
+
+        UUID auctionId,
+
+        AuctionDepositHandling auctionDepositHandling
 ) {
 }

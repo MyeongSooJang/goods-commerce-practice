@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willAnswer;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -17,6 +19,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.goods.payment.common.exception.InvalidCardPaymentRequestException;
+import com.goods.payment.common.exception.OrderNotPayableException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.application.service.CardPaymentRecoveryScheduler;
 import com.goods.payment.application.service.PaymentRefundService;
@@ -128,7 +132,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
         assertThat(pendingPaymentKeysOf(orderId)).containsExactly(PAYMENT_KEY);
         verify(cardConfirmResultEventPublisher, never()).publishConfirmFailed(any(), anyString());
-        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any());
+        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any(), any());
     }
 
     @Test
@@ -154,7 +158,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(statusesDuringCall.get()).containsExactly("PENDING");
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("SUCCESS");
         assertThat(pgRecordStatusesOf(orderId)).containsExactly(200);
-        verify(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId);
+        verify(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId, FIXED_AT);
     }
 
     @Test
@@ -174,7 +178,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
         assertThat(escrowsOf(orderId)).isEmpty();
         assertThat(pgRecordStatusesOf(orderId)).containsExactly(200);
-        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any());
+        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any(), any());
     }
 
     @Test
@@ -191,7 +195,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
 
         // then
         verify(tossPaymentGateway, times(1)).confirm(anyString(), anyString(), anyLong());
-        verify(cardConfirmResultEventPublisher, times(1)).publishConfirmSucceeded(orderId);
+        verify(cardConfirmResultEventPublisher, times(1)).publishConfirmSucceeded(orderId, FIXED_AT);
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("SUCCESS");
     }
 
@@ -257,7 +261,100 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("SUCCESS");
         assertThat(escrowAmount(orderId, line.orderItemId())).isEqualTo(50_000);
         assertThat(pgRecordStatusesOf(orderId)).containsExactly(200);
-        verify(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId);
+        verify(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId, FIXED_AT);
+    }
+
+    @Test
+    void 멈춘_대기_결제가_토스에서_승인됐지만_주문을_결제할_수_없으면_토스_결제를_전액_취소한다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        UUID groupId = stuckPendingPayment(orderId, buyerId, 50_000);
+        orderIsNotPayable();
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(approvedTossPayment(orderId, 50_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willReturn(new TossPaymentCancellation(PAYMENT_KEY, 50_000, FIXED_AT, "{}"));
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        verify(tossPaymentGateway).cancel(eq(PAYMENT_KEY), anyString(), eq(50_000L), eq(groupId));
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("FAILED");
+        assertThat(escrowsOf(orderId)).isEmpty();
+        verify(cardConfirmResultEventPublisher).publishApprovalCanceled(eq(orderId), eq(FIXED_AT), anyString());
+        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any(), any());
+    }
+
+    @Test
+    void 주문_서비스가_응답하지_않으면_멈춘_대기_결제를_취소하지_않고_대기로_남긴다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        given(orderPaymentValidationGateway.validate(any(), any(), anyLong()))
+                .willThrow(new InvalidCardPaymentRequestException("주문 서비스 호출 실패"));
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(approvedTossPayment(orderId, 50_000));
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        verify(tossPaymentGateway, never()).cancel(anyString(), anyString(), anyLong(), any());
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
+    @Test
+    void 토스_취소_결과를_모르면_멈춘_대기_결제를_대기로_남긴다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        orderIsNotPayable();
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(approvedTossPayment(orderId, 50_000));
+        given(tossPaymentGateway.cancel(eq(PAYMENT_KEY), anyString(), anyLong(), any()))
+                .willThrow(new PaymentGatewayException("시간 초과"));
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+        verify(cardConfirmResultEventPublisher, never()).publishApprovalCanceled(any(), any(), anyString());
+    }
+
+    @Test
+    void 토스에서_이미_취소된_대기_결제는_다시_취소하지_않고_실패로_마무리한다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(canceledTossPayment(orderId, 50_000));
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        verify(tossPaymentGateway, never()).cancel(anyString(), anyString(), anyLong(), any());
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("FAILED");
+        verify(cardConfirmResultEventPublisher).publishApprovalCanceled(eq(orderId), eq(FIXED_AT), anyString());
+    }
+
+    @Test
+    void 다른_주문의_토스_결제는_취소하지_않는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        orderIsNotPayable();
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(approvedTossPayment(UUID.randomUUID(), 50_000));
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        verify(tossPaymentGateway, never()).cancel(anyString(), anyString(), anyLong(), any());
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
     }
 
     @Test
@@ -293,7 +390,7 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
         assertThat(pgRecordStatusesOf(orderId)).isEmpty();
         verify(cardConfirmResultEventPublisher, never()).publishConfirmFailed(any(), anyString());
-        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any());
+        verify(cardConfirmResultEventPublisher, never()).publishConfirmSucceeded(any(), any());
     }
 
     @Test
@@ -504,6 +601,101 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
         assertThat(escrowOf(orderId, canceled.orderItemId()).getEscrowStatus()).isEqualTo(EscrowStatus.PROCESSING);
     }
 
+    @Test
+    void 승인_성공_메시지_저장이_실패하면_카드_거래는_대기로_남고_판매자_몫이_보관되지_않는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        tossApproves(orderId, 50_000);
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId, FIXED_AT);
+
+        // when
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cardConfirmBody(orderId, 50_000)));
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+        assertThat(escrowsOf(orderId)).isEmpty();
+    }
+
+    @Test
+    void 승인_성공_메시지는_결제를_반영하는_트랜잭션_안에서_저장한다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        tossApproves(orderId, 50_000);
+        AtomicBoolean transactionActive = new AtomicBoolean(false);
+        willAnswer(invocation -> {
+            transactionActive.set(TransactionSynchronizationManager.isActualTransactionActive());
+            return null;
+        }).given(cardConfirmResultEventPublisher).publishConfirmSucceeded(orderId, FIXED_AT);
+
+        // when
+        confirmCard(orderId, buyerId, 50_000);
+
+        // then
+        assertThat(transactionActive).isTrue();
+    }
+
+    @Test
+    void 토스_거절_메시지_저장이_실패하면_카드_거래는_대기로_남는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        orderValidatesAs(orderId, buyerId, List.of(line(50_000)));
+        given(tossPaymentGateway.confirm(anyString(), anyString(), anyLong()))
+                .willThrow(new PaymentGatewayRejectedException(
+                        "승인 거절", 400, "{\"code\":\"REJECT_CARD_COMPANY\"}", new RuntimeException()));
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishConfirmFailed(eq(orderId), anyString());
+
+        // when
+        mockMvc.perform(asMember(post("/api/payments/card/confirm"), buyerId, "USER")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(cardConfirmBody(orderId, 50_000)));
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
+    @Test
+    void 승인_취소_메시지_저장이_실패하면_대기_결제는_대기로_남는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(canceledTossPayment(orderId, 50_000));
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishApprovalCanceled(eq(orderId), eq(FIXED_AT), anyString());
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
+    @Test
+    void 미승인_실패_메시지_저장이_실패하면_대기_결제는_대기로_남는다() throws Exception {
+        // given
+        UUID buyerId = UUID.randomUUID();
+        UUID orderId = UUID.randomUUID();
+        stuckPendingPayment(orderId, buyerId, 50_000);
+        given(tossPaymentGateway.findPayment(PAYMENT_KEY)).willReturn(tossPayment("EXPIRED", List.of()));
+        willThrow(new IllegalStateException("저장 실패"))
+                .given(cardConfirmResultEventPublisher).publishConfirmFailed(eq(orderId), anyString());
+
+        // when
+        cardPaymentRecoveryScheduler.recoverStuckPayments();
+
+        // then
+        assertThat(cardTransactionStatusesOf(orderId)).containsExactly("PENDING");
+    }
+
     private List<String> cardTransactionStatusesOf(UUID orderId) {
         return jdbcTemplate.queryForList(
                 "select transaction_status from payment.card_transaction where pg_order_id = ?",
@@ -538,6 +730,17 @@ class CardPaymentCharacterizationTest extends PaymentCharacterizationTest {
 
     private TossPayment approvedTossPayment(UUID orderId, long amount) {
         return new TossPayment(PAYMENT_KEY, "DONE", orderId.toString(), amount, FIXED_AT, "카드", null, List.of(), "{\"status\":\"DONE\"}");
+    }
+
+    private TossPayment canceledTossPayment(UUID orderId, long amount) {
+        return new TossPayment(
+                PAYMENT_KEY, "CANCELED", orderId.toString(), amount, FIXED_AT, "카드", null,
+                List.of(new TossPaymentCancel(amount, FIXED_AT, "tx-1", "DONE")), "{}");
+    }
+
+    private void orderIsNotPayable() {
+        given(orderPaymentValidationGateway.validate(any(), any(), anyLong()))
+                .willThrow(new OrderNotPayableException("결제 기한이 지났습니다.", new RuntimeException()));
     }
 
     private UUID stuckPendingPayment(UUID orderId, UUID buyerId, long amount) throws Exception {

@@ -5,7 +5,6 @@ import com.goods.auction.infrastructure.messaging.kafka.KafkaTopics;
 import com.goods.auction.infrastructure.messaging.kafka.message.OrderConfirmedMessage;
 import com.goods.common.event.contract.EventEnvelope;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -32,6 +31,7 @@ public class OrderConfirmedConsumer {
         auctionPaymentConfirmService.confirm(message.auctionId(),
                                              envelope.aggregateId(),
                                              envelope.recipientId(),
-                                             LocalDateTime.ofInstant(envelope.occurredAt(), ZoneId.systemDefault()));
+                                             message.findPaidAt(envelope.occurredAt()),
+                                             LocalDateTime.now());
     }
 }

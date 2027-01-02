@@ -50,7 +50,7 @@ public class InMemoryBidRepository implements BidRepository {
     }
 
     @Override
-    public Optional<Bid> findRunnerUp(UUID auctionId, UUID excludedBidderId) {
+    public Optional<Bid> findSecondBid(UUID auctionId, UUID excludedBidderId) {
         throw new UnsupportedOperationException();
     }
 

@@ -269,7 +269,7 @@ class OrderRefundFlowTest {
     }
 
     private OrderCancelCommand claimCommand() {
-        return new OrderCancelCommand(List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), RequesterType.BUYER);
+        return new OrderCancelCommand(List.of(new ClaimItemCommand(orderItemId, "단순 변심", null)), RequesterType.BUYER, null);
     }
 
     private ReturnInspectResult passInspection(UUID returnRequestId) {

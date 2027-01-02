@@ -53,7 +53,9 @@ public class OrderPurchaseConfirmedEventConsumer {
             escrowReleaseService.releaseEscrow(new EscrowReleaseCommand(
                     payload.orderId(),
                     payload.sellerMemberId(),
-                    payload.confirmationType()
+                    payload.confirmationType(),
+                    payload.auctionId(),
+                    payload.buyerMemberId()
             ));
         } catch (Exception e) {
             log.error("주문 구매 확정 이벤트 엔벌로프 처리에 실패했습니다.", e);

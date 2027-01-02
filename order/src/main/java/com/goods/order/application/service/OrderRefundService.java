@@ -18,7 +18,11 @@ import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.PickupType;
 import com.goods.order.domain.enumtype.PurchaseConfirmationType;
+import com.goods.order.domain.enumtype.RefundStatus;
 import com.goods.order.domain.model.Claims;
+import com.goods.order.domain.model.FailedPaymentRefund;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
@@ -71,11 +75,23 @@ public class OrderRefundService {
         return transactionTemplate.execute(status -> rejectReturn(returnRequestId, sellerId, command));
     }
 
+    public Page<FailedPaymentRefund> findFailedPaymentRefunds(Pageable pageable) {
+        return claimRepository.findFailedPaymentRefunds(pageable);
+    }
+
+    public RefundStatus retryPaymentRefund(UUID orderId, UUID adminId) {
+        UUID refundRequestId = UUID.randomUUID();
+        transactionTemplate.executeWithoutResult(status -> restartPaymentRefund(orderId, refundRequestId));
+        log.info("거절된 결제 환불을 다시 요청합니다. adminId={}, orderId={}, refundRequestId={}",
+                 adminId, orderId, refundRequestId);
+        return requestRefund(refundRequestId).status();
+    }
+
     public PaymentRefundResult requestRefund(UUID refundRequestId) {
         Claims claims = new Claims(claimRepository.findAllByRefundRequestId(refundRequestId));
-        PaymentRefundResult refundResult = claims.hasCancel()
-                ? paymentPort.requestRefund(PaymentRefundRequest.create(refundRequestId, claims))
-                : paymentPort.requestSellerRefund(SellerRefundRequest.create(refundRequestId, claims));
+        PaymentRefundResult refundResult = claims.hasReturn()
+                ? paymentPort.requestSellerRefund(SellerRefundRequest.create(refundRequestId, claims))
+                : paymentPort.requestRefund(PaymentRefundRequest.create(refundRequestId, claims));
         applyRefundResult(refundRequestId, refundResult);
         return refundResult;
     }
@@ -99,6 +115,7 @@ public class OrderRefundService {
                 ))
                 .toList();
         Claims claims = new Claims(requestedClaims);
+        claims.validateAuctionDepositForfeit(command.auctionDepositForfeitAcknowledged());
         claims.findReturnItems().forEach(this::validateReturnNotDuplicated);
         claims.startCancelRefund(refundRequestId, LocalDateTime.now());
 
@@ -108,6 +125,12 @@ public class OrderRefundService {
             orderEventPort.announceReturnRequested(order, claims.findReturnItems());
         }
         return claims;
+    }
+
+    private void restartPaymentRefund(UUID orderId, UUID refundRequestId) {
+        findOrderForUpdate(orderId);
+        Claims claims = new Claims(claimRepository.findAllByOrderId(orderId));
+        claims.restartPaymentRefund(refundRequestId, LocalDateTime.now());
     }
 
     private void validateReturnNotDuplicated(OrderItem orderItem) {
@@ -158,6 +181,11 @@ public class OrderRefundService {
             return;
         }
 
+        if (claims.hasPaymentRefund()) {
+            finishPaymentRefund(order, claims, refundResult);
+            return;
+        }
+
         List<ReturnRequest> returnRequests = returnRequestRepository.findAllByClaims(claims.claims());
         if (refundResult.isSucceeded()) {
             completeRefund(order, claims, returnRequests, refundResult);
@@ -165,6 +193,20 @@ public class OrderRefundService {
         }
         failRefund(claims, returnRequests);
         log.warn("환불에 실패해 취소·반품을 되돌렸습니다. orderId={}, refundRequestId={}", order.getOrderId(), refundRequestId);
+    }
+
+    private void finishPaymentRefund(Order order,
+                                     Claims claims,
+                                     PaymentRefundResult refundResult)
+    {
+        LocalDateTime now = LocalDateTime.now();
+        if (refundResult.isSucceeded()) {
+            claims.completeRefund(now);
+            log.info("취소된 주문의 결제 금액을 환불했습니다. orderId={}", order.getOrderId());
+            return;
+        }
+        claims.failRefund(now);
+        log.error("취소된 주문의 결제 금액을 환불하지 못했습니다. 확인이 필요합니다. orderId={}", order.getOrderId());
     }
 
     private void completeRefund(

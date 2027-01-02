@@ -23,6 +23,7 @@ import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.OrderCardPayments;
 import com.goods.payment.domain.model.OrderEscrows;
 import com.goods.payment.domain.model.TossPayment;
+import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.CardTransactionRepository;
 import com.goods.payment.domain.repository.EscrowRepository;
 import com.goods.payment.domain.repository.OrderPaymentRepository;
@@ -63,6 +64,9 @@ public class PaymentRefundService {
     private final OrderPaymentRepository orderPaymentRepository;
     private final PaymentEventPort paymentEventPort;
     private final TransactionTemplate transactionTemplate;
+    private final AuctionDepositRepository auctionDepositRepository;
+    private final AuctionDepositForfeitService auctionDepositForfeitService;
+    private final AuctionDepositRefundService auctionDepositRefundService;
 
     public PaymentRefundResult requestCancellation(PaymentRefundCommand command) {
         return refundOnce(command.orderCancelRequestId(), () -> processCancellation(command));
@@ -211,6 +215,7 @@ public class PaymentRefundService {
             return new PaymentRefundResult(refund, items);
         }
 
+        lockAuctionDeposit(refund);
         LocalDateTime refundedAt = timeProvider.now();
         PaymentRefundAllocation walletAllocation = executeWalletRefund(refund, totalRefundAmount, refundedAt);
         paymentRefundAllocationRepository.saveAll(List.of(walletAllocation));
@@ -276,9 +281,29 @@ public class PaymentRefundService {
         refund.markSucceeded(succeededAt, succeededAt);
         PaymentRefund succeededRefund = paymentRefundRepository.save(refund);
 
+        settleAuctionDeposit(succeededRefund, succeededAt);
         updateOrderPaymentStatusAfterRefundSucceeded(succeededRefund.getOrderId());
         paymentEventPort.announceOrderRefundResult(succeededRefund, succeededItems);
         return new PaymentRefundResult(succeededRefund, succeededItems);
+    }
+
+    private void lockAuctionDeposit(PaymentRefund refund) {
+        if (refund.hasAuctionDeposit()) {
+            auctionDepositRepository.findHeldByAuctionIdForUpdate(refund.getAuctionId());
+        }
+    }
+
+    private void settleAuctionDeposit(PaymentRefund refund, LocalDateTime settledAt) {
+        if (refund.forfeitsAuctionDeposit()) {
+            auctionDepositForfeitService.forfeitCanceledPurchase(refund.getAuctionId(),
+                                                                 refund.getBuyerMemberId(),
+                                                                 settledAt);
+        }
+        if (refund.refundsAuctionDeposit()) {
+            auctionDepositRefundService.refundReturnedPurchase(refund.getAuctionId(),
+                                                               refund.getBuyerMemberId(),
+                                                               settledAt);
+        }
     }
 
     private PaymentRefundResult saveFailedRefund(
@@ -334,7 +359,9 @@ public class PaymentRefundService {
                 command.orderCancelRequestId(),
                 command.refundType(),
                 command.reason(),
-                refundItems
+                refundItems,
+                command.auctionId(),
+                command.auctionDepositHandling()
         );
     }
 
@@ -349,7 +376,7 @@ public class PaymentRefundService {
             Money requestedTotalRefundAmount,
             LocalDateTime refundRequestedAt
     ) {
-        PaymentRefund processingRefund = PaymentRefund.createProcessing(
+        PaymentRefund processingRefund = PaymentRefund.create(
                 refundId,
                 command.orderCancelRequestId(),
                 command.orderId(),
@@ -358,7 +385,9 @@ public class PaymentRefundService {
                 paymentRefundMethod,
                 requestedTotalRefundAmount,
                 command.reason(),
-                refundRequestedAt
+                refundRequestedAt,
+                command.auctionId(),
+                command.auctionDepositHandling()
         );
         return paymentRefundRepository.save(processingRefund);
     }
