@@ -38,6 +38,6 @@ public interface AuctionEventPort {
     /** 판매자에게 경매가 낙찰로 끝났음을 알린다. */
     void announceClosedSold(Auction auction, BigDecimal finalPrice);
 
-    /** 판매자에게 경매가 유찰로 끝났음을 알린다. */
+    /** 경매가 유찰로 끝났음을 알린다. 판매자 알림과 상품 재고 복원에 쓰인다. */
     void announceClosedUnsold(Auction auction);
 }

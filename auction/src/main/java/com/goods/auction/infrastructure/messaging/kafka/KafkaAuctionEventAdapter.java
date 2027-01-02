@@ -27,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * {@link AuctionEventPort}의 Kafka 구현이다.
- * 보증금 차감·몰수 요청, 낙찰·승계·결제 안내, 늦은 결제 환불 요청은 outbox에 저장해 커밋 뒤 릴레이가 보내고, 나머지는 바로 Kafka로 보낸다.
+ * 보증금 차감·몰수 요청, 낙찰·승계·유찰·결제 안내, 늦은 결제 환불 요청은 outbox에 저장해 커밋 뒤 릴레이가 보내고, 나머지는 바로 Kafka로 보낸다.
  */
 @Slf4j
 @Component
@@ -107,9 +107,11 @@ public class KafkaAuctionEventAdapter implements AuctionEventPort {
 
     @Override
     public void announceClosedUnsold(Auction auction) {
-        send(KafkaTopics.AUCTION_CLOSED, auction.getAuctionId().toString(), "auction-closed-unsold",
-                envelope(AuctionEventTypes.AUCTION_CLOSED_UNSOLD, auction.getAuctionId(), auction.getSellerId(),
-                        new AuctionClosedUnsoldPayload(auction.getProductTitle())));
+        EventEnvelope<AuctionClosedUnsoldPayload> envelope = envelope(
+                AuctionEventTypes.AUCTION_CLOSED_UNSOLD, auction.getAuctionId(), auction.getSellerId(),
+                new AuctionClosedUnsoldPayload(auction.getProductTitle(), auction.getProductId()));
+        saveOutbox(OutboxEvent.create(auction.getAuctionId(), "AUCTION", AuctionEventTypes.AUCTION_CLOSED_UNSOLD,
+                KafkaTopics.AUCTION_CLOSED, auction.getAuctionId().toString(), serializeForOutbox(envelope)));
     }
 
     private void saveWinOutbox(String topic,

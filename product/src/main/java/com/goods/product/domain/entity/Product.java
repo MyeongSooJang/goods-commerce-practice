@@ -227,6 +227,12 @@ public class Product {
         this.updatedAt = LocalDateTime.now();
     }
 
+    public void restoreAuctionStock() {
+        if (isAuction()) {
+            updateStock(AUCTION_STOCK_QUANTITY);
+        }
+    }
+
     public void updateAuctionFinalPrice(BigDecimal finalPrice) {
         this.price = Objects.requireNonNull(finalPrice);
         this.updatedAt = LocalDateTime.now();
