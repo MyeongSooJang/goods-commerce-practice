@@ -12,6 +12,8 @@ public interface ClaimRepository {
 
     List<Claim> findAllByRefundRequestId(UUID refundRequestId);
 
+    List<Claim> findAllByOrderId(UUID orderId);
+
     List<Claim> findAllRefundProcessing(UUID refundRequestId);
 
     List<UUID> findRefundRequestIdsProcessingBefore(LocalDateTime threshold);

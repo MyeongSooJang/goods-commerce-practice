@@ -73,9 +73,9 @@ public class OrderRefundService {
 
     public PaymentRefundResult requestRefund(UUID refundRequestId) {
         Claims claims = new Claims(claimRepository.findAllByRefundRequestId(refundRequestId));
-        PaymentRefundResult refundResult = claims.hasCancel()
-                ? paymentPort.requestRefund(PaymentRefundRequest.create(refundRequestId, claims))
-                : paymentPort.requestSellerRefund(SellerRefundRequest.create(refundRequestId, claims));
+        PaymentRefundResult refundResult = claims.hasReturn()
+                ? paymentPort.requestSellerRefund(SellerRefundRequest.create(refundRequestId, claims))
+                : paymentPort.requestRefund(PaymentRefundRequest.create(refundRequestId, claims));
         applyRefundResult(refundRequestId, refundResult);
         return refundResult;
     }
@@ -158,6 +158,11 @@ public class OrderRefundService {
             return;
         }
 
+        if (claims.hasPaymentRefund()) {
+            finishPaymentRefund(order, claims, refundResult);
+            return;
+        }
+
         List<ReturnRequest> returnRequests = returnRequestRepository.findAllByClaims(claims.claims());
         if (refundResult.isSucceeded()) {
             completeRefund(order, claims, returnRequests, refundResult);
@@ -165,6 +170,20 @@ public class OrderRefundService {
         }
         failRefund(claims, returnRequests);
         log.warn("환불에 실패해 취소·반품을 되돌렸습니다. orderId={}, refundRequestId={}", order.getOrderId(), refundRequestId);
+    }
+
+    private void finishPaymentRefund(Order order,
+                                     Claims claims,
+                                     PaymentRefundResult refundResult)
+    {
+        LocalDateTime now = LocalDateTime.now();
+        if (refundResult.isSucceeded()) {
+            claims.completeRefund(now);
+            log.info("취소된 주문의 결제 금액을 환불했습니다. orderId={}", order.getOrderId());
+            return;
+        }
+        claims.failRefund(now);
+        log.error("취소된 주문의 결제 금액을 환불하지 못했습니다. 확인이 필요합니다. orderId={}", order.getOrderId());
     }
 
     private void completeRefund(

@@ -29,6 +29,9 @@ public class Claim {
 
     private static final String REFUND_FAILED_REASON = "환불에 실패해 취소되지 않았습니다.";
 
+    private static final String PAYMENT_REFUND_REASON = "취소되었거나 결제 기한이 지난 주문의 결제 금액 환불";
+    private static final String PAYMENT_REFUND_FAILED_REASON = "결제 금액을 환불하지 못했습니다.";
+
     @Id
     @Column(name = "claim_id", nullable = false, updatable = false)
     private UUID claimId;
@@ -140,6 +143,30 @@ public class Claim {
         );
     }
 
+    public static Claim createPaymentRefund(OrderItem orderItem,
+                                            UUID refundRequestId,
+                                            LocalDateTime now)
+    {
+        Claim claim = new Claim(
+                UUID.randomUUID(),
+                orderItem,
+                orderItem.getSellerId(),
+                ClaimType.PAYMENT_REFUND,
+                PAYMENT_REFUND_REASON,
+                null,
+                ClaimStatus.REFUND_PROCESSING,
+                RequesterType.ADMIN,
+                null,
+                null,
+                now,
+                null,
+                now,
+                now
+        );
+        claim.refundRequestId = Objects.requireNonNull(refundRequestId);
+        return claim;
+    }
+
     public void assignResponsibility(ResponsibilityType type) {
         this.responsibilityType = Objects.requireNonNull(type);
         this.updatedAt = LocalDateTime.now();
@@ -161,7 +188,7 @@ public class Claim {
         validateRefundProcessing();
         if (isCancel()) {
             orderItem.completeCancel(now);
-        } else {
+        } else if (isReturn()) {
             orderItem.completeReturn(now);
         }
         this.status = ClaimStatus.COMPLETED;
@@ -172,18 +199,34 @@ public class Claim {
     public void failRefund(LocalDateTime now) {
         validateRefundProcessing();
         this.updatedAt = now;
-        if (!isCancel()) {
+        if (isReturn()) {
             this.status = ClaimStatus.REQUESTED;
             return;
         }
-        orderItem.failCancel(now);
+        if (isCancel()) {
+            orderItem.failCancel(now);
+        }
         this.status = ClaimStatus.REJECTED;
-        this.rejectReason = REFUND_FAILED_REASON;
+        this.rejectReason = isPaymentRefund() ? PAYMENT_REFUND_FAILED_REASON : REFUND_FAILED_REASON;
         this.completedAt = now;
     }
 
     public boolean isCancel() {
         return this.type == ClaimType.CANCEL;
+    }
+
+    public boolean isReturn() {
+        return this.type == ClaimType.RETURN;
+    }
+
+    public boolean isPaymentRefund() {
+        return this.type == ClaimType.PAYMENT_REFUND;
+    }
+
+    public boolean hasRequestedRefund() {
+        return isPaymentRefund()
+                || this.status == ClaimStatus.REFUND_PROCESSING
+                || this.status == ClaimStatus.COMPLETED;
     }
 
     private void validateRefundProcessing() {

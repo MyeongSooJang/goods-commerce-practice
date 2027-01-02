@@ -22,6 +22,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,6 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -69,7 +71,7 @@ class AuctionWinAcceptServiceTest {
         assertThat(order.getAddress()).isEqualTo("주소");
         verify(deliveryRepository).saveAll(deliveriesCaptor.capture());
         assertThat(deliveriesCaptor.getValue()).extracting(Delivery::getOrderItem).containsExactlyElementsOf(order.getItems());
-        verify(orderEventPort).announceOrderConfirmed(order);
+        verify(orderEventPort).announceOrderConfirmed(eq(order), any(Instant.class));
     }
 
     @Test

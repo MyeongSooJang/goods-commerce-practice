@@ -15,11 +15,13 @@ public interface ClaimJpaRepository extends JpaRepository<Claim, UUID> {
     @Query("""
         select c from Claim c
         join fetch c.orderItem i
-        join fetch i.order o
-        join fetch o.items
+        join fetch i.order
         where c.refundRequestId = :refundRequestId
         """)
     List<Claim> findAllByRefundRequestId(@Param("refundRequestId") UUID refundRequestId);
+
+    @Query("select c from Claim c where c.orderItem.order.orderId = :orderId")
+    List<Claim> findAllByOrderId(@Param("orderId") UUID orderId);
 
     List<Claim> findAllByRefundRequestIdAndStatus(UUID refundRequestId, ClaimStatus status);
 

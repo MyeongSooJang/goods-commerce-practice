@@ -17,7 +17,7 @@ import java.util.UUID;
 public interface OrderEventPort {
 
     /** 주문 확정(결제 완료)을 알린다. 호출한 트랜잭션에서 outbox로 저장된다. */
-    void announceOrderConfirmed(Order order);
+    void announceOrderConfirmed(Order order, Instant paidAt);
 
     /** 결제 실패를 알린다. 호출한 트랜잭션이 롤백돼도 남도록 별도 트랜잭션에서 outbox로 저장된다. */
     void announcePaymentFailed(Order order);

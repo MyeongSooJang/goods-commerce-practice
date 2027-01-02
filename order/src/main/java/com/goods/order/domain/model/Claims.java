@@ -26,6 +26,14 @@ public record Claims(List<Claim> claims) {
         return countReturns() > 0;
     }
 
+    public boolean hasPaymentRefund() {
+        return claims.stream().anyMatch(Claim::isPaymentRefund);
+    }
+
+    public boolean hasRequestedRefund() {
+        return claims.stream().anyMatch(Claim::hasRequestedRefund);
+    }
+
     public int countCancels() {
         return (int) cancels().count();
     }
@@ -81,6 +89,6 @@ public record Claims(List<Claim> claims) {
     }
 
     private Stream<Claim> returns() {
-        return claims.stream().filter(claim -> !claim.isCancel());
+        return claims.stream().filter(Claim::isReturn);
     }
 }

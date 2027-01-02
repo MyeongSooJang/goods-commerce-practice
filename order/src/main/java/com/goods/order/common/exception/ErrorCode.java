@@ -26,7 +26,7 @@ public enum ErrorCode {
     RETURN_NOT_INSPECTABLE(HttpStatus.BAD_REQUEST, "ORDER_400_5", "검수 가능한 상태가 아닙니다."),
     INVALID_INSPECTION_REQUEST(HttpStatus.BAD_REQUEST, "ORDER_400_6", "검수 요청 값이 유효하지 않습니다."),
     ORDER_FORBIDDEN(HttpStatus.FORBIDDEN, "ORDER_403_1", "해당 주문에 대한 권한이 없습니다."),
-    ORDER_NOT_AWAITING_PAYMENT(HttpStatus.CONFLICT, "ORDER_409_1", "결제를 기다리는 경매 주문이 아닙니다."),
+    ORDER_NOT_AWAITING_PAYMENT(HttpStatus.CONFLICT, "ORDER_409_1", "결제를 기다리는 주문이 아닙니다."),
     ORDER_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_404_1", "주문이 존재하지 않습니다."),
     ORDER_ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_404_2", "주문 상품이 존재하지 않습니다."),
     RETURN_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "ORDER_404_3", "반품 요청이 존재하지 않습니다."),

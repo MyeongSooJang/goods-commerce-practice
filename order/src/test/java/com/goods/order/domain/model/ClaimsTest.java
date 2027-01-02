@@ -84,6 +84,17 @@ class ClaimsTest {
         assertThat(new Claims(List.of(cancelClaim)).findRefundType()).isEqualTo(PaymentRefundType.PARTIAL);
     }
 
+    @Test
+    void 결제_환불은_고객의_취소나_반품으로_세지_않는다() {
+        // given
+        Claims claims = new Claims(List.of(Claim.createPaymentRefund(order.getItems().getFirst(), UUID.randomUUID(), NOW)));
+
+        // when & then
+        assertThat(claims.hasPaymentRefund()).isTrue();
+        assertThat(claims.hasCancel()).isFalse();
+        assertThat(claims.hasReturn()).isFalse();
+    }
+
     private Claim requestClaim(OrderItem orderItem) {
         return order.requestClaim(order.getBuyerId(), orderItem.getOrderItemId(), "사유", null, RequesterType.BUYER);
     }

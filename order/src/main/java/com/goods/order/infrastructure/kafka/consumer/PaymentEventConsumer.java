@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+
 @Component
 @RequiredArgsConstructor
 public class PaymentEventConsumer {
@@ -17,6 +19,6 @@ public class PaymentEventConsumer {
     @KafkaListener(topics = KafkaTopics.PAYMENT_RESULT, groupId = "order-group", containerFactory = "paymentListenerContainerFactory")
     public void consume(EventEnvelope<PaymentResultEvent> envelope) {
         PaymentResultEvent event = envelope.payload();
-        orderPaymentService.applyPaymentResult(event.orderId(), event.status());
+        orderPaymentService.applyPaymentResult(event.orderId(), event.status(), event.findPaidAt(Instant.now()));
     }
 }

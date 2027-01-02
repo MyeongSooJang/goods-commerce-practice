@@ -6,6 +6,7 @@ import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
 import com.goods.order.domain.enumtype.OrderType;
 import com.goods.order.domain.enumtype.RequesterType;
+import com.goods.order.domain.model.Claims;
 import com.goods.order.domain.model.OrderProduct;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -22,7 +23,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -225,9 +228,6 @@ public class Order {
     }
 
     public void validatePayableAt(LocalDateTime now) {
-        if (!isAuction()) {
-            return;
-        }
         if (this.status != OrderStatus.CREATED) {
             throw new CustomException(ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
         }
@@ -238,6 +238,10 @@ public class Order {
 
     private boolean isPaymentOverdueAt(LocalDateTime now) {
         return this.paymentDueAt != null && now.isAfter(this.paymentDueAt);
+    }
+
+    private boolean isPaymentOverdueAt(Instant paidAt) {
+        return isPaymentOverdueAt(LocalDateTime.ofInstant(paidAt, ZoneId.systemDefault()));
     }
 
     private boolean isAuction() {
@@ -401,7 +405,7 @@ public class Order {
     }
 
     public boolean hasItemCount(int count) {
-        return this.items.size() == count;
+        return this.itemCount == count;
     }
 
     public Claim requestClaim(
@@ -484,15 +488,35 @@ public class Order {
     }
 
     public boolean confirm() {
-        if (this.status == OrderStatus.CONFIRMED) {
-            return false;
-        }
-        if (this.status == OrderStatus.CANCELED) {
+        if (this.status != OrderStatus.CREATED) {
             return false;
         }
 
         this.status = OrderStatus.CONFIRMED;
         this.updatedAt = LocalDateTime.now();
         return true;
+    }
+
+    public boolean confirmPaidAt(Instant paidAt) {
+        if (isPaymentOverdueAt(paidAt)) {
+            return false;
+        }
+        return confirm();
+    }
+
+    public Claims refundUnacceptedPayment(Claims previousClaims,
+                                          UUID refundRequestId,
+                                          Instant paidAt,
+                                          LocalDateTime now)
+    {
+        if (isPaymentOverdueAt(paidAt)) {
+            cancelUnpaid(now);
+        }
+        if (this.status != OrderStatus.CANCELED || previousClaims.hasRequestedRefund()) {
+            return new Claims(List.of());
+        }
+        return new Claims(this.items.stream()
+                .map(item -> Claim.createPaymentRefund(item, refundRequestId, now))
+                .toList());
     }
 }

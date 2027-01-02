@@ -30,6 +30,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -227,7 +228,7 @@ class OrderCreateServiceTest {
                     .isEqualTo(ErrorCode.PAYMENT_FAILED);
 
             verify(orderEventPort).announcePaymentFailed(any(Order.class));
-            verify(orderEventPort, never()).announceOrderConfirmed(any(Order.class));
+            verify(orderEventPort, never()).announceOrderConfirmed(any(Order.class), any(Instant.class));
             verifyNoInteractions(deliveryRepository);
         }
 
@@ -255,7 +256,9 @@ class OrderCreateServiceTest {
             assertThat(deliveriesCaptor.getValue())
                     .extracting(Delivery::getOrderItem)
                     .containsExactlyElementsOf(order.getItems());
-            verify(orderEventPort).announceOrderConfirmed(order);
+            ArgumentCaptor<PaymentRequest> requestCaptor = ArgumentCaptor.forClass(PaymentRequest.class);
+            verify(paymentPort).requestPayment(requestCaptor.capture());
+            verify(orderEventPort).announceOrderConfirmed(order, requestCaptor.getValue().requestedAt());
             verify(orderEventPort, never()).announcePaymentFailed(any(Order.class));
         }
 

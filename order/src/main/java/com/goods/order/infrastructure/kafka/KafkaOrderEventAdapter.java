@@ -38,9 +38,9 @@ public class KafkaOrderEventAdapter implements OrderEventPort {
     private final ObjectMapper objectMapper;
 
     @Override
-    public void announceOrderConfirmed(Order order) {
+    public void announceOrderConfirmed(Order order, Instant paidAt) {
         try {
-            String payload = objectMapper.writeValueAsString(OrderConfirmedEvent.envelopeOf(order));
+            String payload = objectMapper.writeValueAsString(OrderConfirmedEvent.envelopeOf(order, paidAt));
             outboxRepository.save(OutboxEvent.create(KafkaTopics.ORDER_CONFIRMED, order.getOrderId().toString(), payload));
         } catch (Exception e) {
             log.error("OrderConfirmedEvent Outbox 저장 실패. orderId={}", order.getOrderId(), e);

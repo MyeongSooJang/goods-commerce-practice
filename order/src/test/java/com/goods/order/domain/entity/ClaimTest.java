@@ -98,6 +98,36 @@ class ClaimTest {
     }
 
     @Test
+    void 취소된_상품의_결제_환불이_끝나도_상품은_취소_상태를_유지한다() {
+        // given
+        OrderItem item = canceledItem();
+        Claim claim = Claim.createPaymentRefund(item, UUID.randomUUID(), NOW);
+
+        // when
+        claim.completeRefund(NOW.plusMinutes(1));
+
+        // then
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.COMPLETED);
+        assertThat(claim.getCompletedAt()).isEqualTo(NOW.plusMinutes(1));
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCELED);
+    }
+
+    @Test
+    void 취소된_상품의_결제_환불이_실패해도_상품은_되살아나지_않는다() {
+        // given
+        OrderItem item = canceledItem();
+        Claim claim = Claim.createPaymentRefund(item, UUID.randomUUID(), NOW);
+
+        // when
+        claim.failRefund(NOW);
+
+        // then
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REJECTED);
+        assertThat(claim.getRejectReason()).isEqualTo("결제 금액을 환불하지 못했습니다.");
+        assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCELED);
+    }
+
+    @Test
     void 두_상품_중_하나만_취소되면_주문은_일부_취소가_된다() {
         // given
         Order order = paidOrder();
@@ -228,6 +258,12 @@ class ClaimTest {
 
     private Claim cancelClaim(OrderItem item) {
         return Claim.create(item, item.getSellerId(), ClaimType.CANCEL, "단순 변심", null, RequesterType.BUYER, null);
+    }
+
+    private OrderItem canceledItem() {
+        Order order = order();
+        order.cancelByPaymentFailure(NOW);
+        return order.getItems().getFirst();
     }
 
     private OrderItem preparingItem() {

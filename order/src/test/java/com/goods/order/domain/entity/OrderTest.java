@@ -2,20 +2,27 @@ package com.goods.order.domain.entity;
 
 import com.goods.order.common.exception.CustomException;
 import com.goods.order.common.exception.ErrorCode;
+import com.goods.order.domain.enumtype.ClaimStatus;
 import com.goods.order.domain.enumtype.DeliveryStatus;
 import com.goods.order.domain.enumtype.OrderItemStatus;
 import com.goods.order.domain.enumtype.OrderStatus;
+import com.goods.order.domain.enumtype.PaymentRefundType;
 import com.goods.order.domain.enumtype.ProductOrderStatus;
 import com.goods.order.domain.enumtype.RequesterType;
 import com.goods.order.domain.enumtype.ResponsibilityType;
+import com.goods.order.domain.model.Claims;
 import com.goods.order.domain.model.OrderProduct;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +36,7 @@ import static org.assertj.core.api.Assertions.tuple;
 class OrderTest {
 
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 1, 1, 12, 0);
+    private static final Claims NO_CLAIMS = new Claims(List.of());
     private static final UUID BUYER_ID = UUID.randomUUID();
     private static final UUID FIRST_SELLER_ID = UUID.randomUUID();
     private static final UUID SECOND_SELLER_ID = UUID.randomUUID();
@@ -402,6 +410,180 @@ class OrderTest {
 
         assertThat(order.cancelByLostWin(NOW)).isFalse();
         assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void 취소된_일반_주문은_결제할_수_없다() {
+        // given
+        Order order = canceledOrder();
+
+        // when & then
+        assertErrorCode(() -> order.validatePayableAt(NOW), ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
+    }
+
+    @Test
+    void 이미_결제한_일반_주문은_다시_결제할_수_없다() {
+        // given
+        Order order = confirmedOrder();
+
+        // when & then
+        assertErrorCode(() -> order.validatePayableAt(NOW), ErrorCode.ORDER_NOT_AWAITING_PAYMENT);
+    }
+
+    @Test
+    void 결제를_기다리는_일반_주문은_결제할_수_있다() {
+        // given
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1));
+
+        // when & then
+        assertThatCode(() -> order.validatePayableAt(NOW)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void 결제_기한과_같은_시각에_승인된_결제로_주문이_확정된다() {
+        // given
+        Order order = auctionOrder(NOW);
+
+        // when
+        boolean confirmed = order.confirmPaidAt(instant(NOW));
+
+        // then
+        assertThat(confirmed).isTrue();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+    }
+
+    @Test
+    void 결제_기한을_넘겨_승인된_결제로는_주문이_확정되지_않는다() {
+        // given
+        Order order = auctionOrder(NOW);
+
+        // when
+        boolean confirmed = order.confirmPaidAt(instant(NOW).plusNanos(1));
+
+        // then
+        assertThat(confirmed).isFalse();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
+    }
+
+    @Test
+    void 결제_기한을_넘겨_승인되면_주문과_상품을_취소하고_환불을_시작한다() {
+        // given
+        Order order = auctionOrderWithItem(NOW);
+        UUID refundRequestId = UUID.randomUUID();
+
+        // when
+        Claims refundClaims = order.refundUnacceptedPayment(NO_CLAIMS,
+                                                            refundRequestId,
+                                                            instant(NOW).plusNanos(1),
+                                                            NOW.plusMinutes(1));
+
+        // then
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELED);
+        assertThat(order.getItems()).extracting(OrderItem::getStatus).containsOnly(OrderItemStatus.CANCELED);
+        assertThat(refundClaims.claims())
+                .extracting(Claim::getRefundRequestId, Claim::getStatus)
+                .containsExactly(tuple(refundRequestId, ClaimStatus.REFUND_PROCESSING));
+    }
+
+    @Test
+    void 취소된_주문에_결제_성공이_오면_모든_상품을_전액_환불한다() {
+        // given
+        Order order = canceledOrder();
+
+        // when
+        Claims refundClaims = refundUnacceptedPayment(order, NO_CLAIMS);
+
+        // then
+        assertThat(refundClaims.findOrderItems()).containsExactlyElementsOf(order.getItems());
+        assertThat(refundClaims.findRefundType()).isEqualTo(PaymentRefundType.FULL);
+        assertThat(refundClaims.findReason()).isNotBlank();
+    }
+
+    @Test
+    void 기한_안에_승인된_결제는_결제를_기다리는_주문을_취소하거나_환불하지_않는다() {
+        // given
+        Order order = auctionOrderWithItem(NOW);
+
+        // when
+        Claims refundClaims = refundUnacceptedPayment(order, NO_CLAIMS);
+
+        // then
+        assertThat(refundClaims.isEmpty()).isTrue();
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.CREATED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = OrderStatus.class, names = {"CREATED", "CANCELED"}, mode = EnumSource.Mode.EXCLUDE)
+    void 이미_결제된_주문은_결제_성공이_다시_와도_그대로_두고_환불하지_않는다(OrderStatus status) {
+        // given
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1));
+        ReflectionTestUtils.setField(order, "status", status);
+
+        // when
+        boolean confirmed = order.confirmPaidAt(instant(NOW));
+        Claims refundClaims = refundUnacceptedPayment(order, NO_CLAIMS);
+
+        // then
+        assertThat(confirmed).isFalse();
+        assertThat(refundClaims.isEmpty()).isTrue();
+        assertThat(order.getStatus()).isEqualTo(status);
+    }
+
+    @Test
+    void 이미_결제_환불을_요청한_주문은_다시_환불하지_않는다() {
+        // given
+        Order order = canceledOrder();
+        Claims previousClaims = refundUnacceptedPayment(order, NO_CLAIMS);
+
+        // when & then
+        assertThat(refundUnacceptedPayment(order, previousClaims).isEmpty()).isTrue();
+    }
+
+    @Test
+    void 결제_환불이_실패로_끝난_주문도_새_환불을_만들지_않는다() {
+        // given
+        Order order = canceledOrder();
+        Claims previousClaims = refundUnacceptedPayment(order, NO_CLAIMS);
+        previousClaims.failRefund(NOW);
+
+        // when & then
+        assertThat(refundUnacceptedPayment(order, previousClaims).isEmpty()).isTrue();
+    }
+
+    @Test
+    void 결제_전_취소_신청이_반려된_적이_있어도_취소된_주문의_결제는_환불한다() {
+        // given
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1));
+        Claims rejectedClaims = new Claims(List.of(requestClaim(order, BUYER_ID)));
+        rejectedClaims.startCancelRefund(UUID.randomUUID(), NOW);
+        rejectedClaims.failRefund(NOW);
+        order.cancelByPaymentFailure(NOW);
+
+        // when & then
+        assertThat(refundUnacceptedPayment(order, rejectedClaims).isEmpty()).isFalse();
+    }
+
+    private Claims refundUnacceptedPayment(Order order, Claims previousClaims) {
+        return order.refundUnacceptedPayment(previousClaims,
+                                             UUID.randomUUID(),
+                                             instant(NOW),
+                                             NOW);
+    }
+
+    private Instant instant(LocalDateTime dateTime) {
+        return dateTime.atZone(ZoneId.systemDefault()).toInstant();
+    }
+
+    private Order canceledOrder() {
+        Order order = order(BUYER_ID, product(FIRST_SELLER_ID, 10_000, 1), product(SECOND_SELLER_ID, 5_000, 2));
+        order.cancelByPaymentFailure(NOW);
+        return order;
+    }
+
+    private Order auctionOrderWithItem(LocalDateTime paymentDueAt) {
+        Order order = auctionOrder(paymentDueAt);
+        order.addItem(UUID.randomUUID(), FIRST_SELLER_ID, "낙찰 상품", new BigDecimal("90000"), 1, null);
+        return order;
     }
 
     private Order auctionOrder(LocalDateTime paymentDueAt) {

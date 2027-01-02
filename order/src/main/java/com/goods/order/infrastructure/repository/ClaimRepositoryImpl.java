@@ -27,6 +27,11 @@ public class ClaimRepositoryImpl implements ClaimRepository {
     }
 
     @Override
+    public List<Claim> findAllByOrderId(UUID orderId) {
+        return claimJpaRepository.findAllByOrderId(orderId);
+    }
+
+    @Override
     public List<Claim> findAllRefundProcessing(UUID refundRequestId) {
         return claimJpaRepository.findAllByRefundRequestIdAndStatus(refundRequestId, ClaimStatus.REFUND_PROCESSING);
     }
