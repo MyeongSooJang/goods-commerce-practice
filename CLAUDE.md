@@ -26,6 +26,7 @@ docker compose --env-file .env-local up -d postgres kafka redis   # 로컬 인�
 - 서비스 간 통신: 응답 결과에 따라 다음 로직이 달라지면 Feign(동기), 단순 후처리·통지면 Kafka(비동기, fire-and-forget).
 - 서비스는 독립 배포되는 MSA다. 다른 서비스의 코드를 직접 import하지 않고 Feign/Kafka로만 통신한다.
 - 인증(JWT)은 `gateway`에서 처리하고, 라우팅은 `gateway`에 정적으로 설정되어 있다. 서비스를 추가하면 라우팅도 함께 추가해야 한다.
+- 경매 동작을 바꾸기 전에 `auction/docs/requirements.md`(경매 요구사항)를 먼저 읽는다.
 
 ## DB 스키마
 
