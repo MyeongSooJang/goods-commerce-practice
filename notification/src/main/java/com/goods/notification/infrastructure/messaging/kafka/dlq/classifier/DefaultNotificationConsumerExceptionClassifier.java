@@ -1,5 +1,6 @@
 package com.goods.notification.infrastructure.messaging.kafka.dlq.classifier;
 
+import tools.jackson.core.JacksonException;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.EventParseException;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.InvalidEventPayloadException;
 import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.UnsupportedEventTypeException;
@@ -21,6 +22,10 @@ public class DefaultNotificationConsumerExceptionClassifier implements Notificat
         }
 
         if (exception instanceof InvalidEventPayloadException) {
+            return NotificationConsumerFailureDecision.dlq(NotificationDlqReason.INVALID_EVENT_PAYLOAD);
+        }
+
+        if (exception instanceof JacksonException) {
             return NotificationConsumerFailureDecision.dlq(NotificationDlqReason.INVALID_EVENT_PAYLOAD);
         }
 

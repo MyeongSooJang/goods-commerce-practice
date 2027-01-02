@@ -8,7 +8,6 @@ import com.goods.notification.infrastructure.messaging.kafka.dlq.exception.Inval
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.goods.common.event.contract.EventEnvelope;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -54,7 +53,7 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
                     typedEvent.traceId(),
                     payload.orderId(),
                     payload.buyerMemberId(),
-                    toLongAmount(payload.amount()),
+                    payload.amount(),
                     occurredAt
             );
             return;
@@ -105,14 +104,6 @@ public class OrderPaymentResultNotificationEventHandler implements NotificationE
 
     private LocalDateTime toKoreaLocalDateTime(Instant instant) {
         return LocalDateTime.ofInstant(instant, KOREA_ZONE_ID);
-    }
-
-    private long toLongAmount(BigDecimal amount) {
-        try {
-            return amount.longValueExact();
-        } catch (ArithmeticException e) {
-            throw new InvalidEventPayloadException("payload.amount는 정수 금액이어야 합니다.", e);
-        }
     }
 
     /** 메시지의 실패 사유(contract enum)를 같은 이름의 도메인 enum으로 바꾼다. */

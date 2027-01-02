@@ -1,6 +1,5 @@
 package com.goods.notification.infrastructure.messaging.kafka.contract;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -10,7 +9,7 @@ public record OrderCreatedMessage(
         String eventType,
         UUID orderId,
         UUID buyerId,
-        BigDecimal totalPrice,
+        Long totalPrice,
         Instant orderCreatedAt,
         Instant eventCreatedAt,
         List<OrderLine> orderLines
@@ -19,9 +18,9 @@ public record OrderCreatedMessage(
     public record OrderLine(
             UUID orderItemId,
             UUID sellerId,
-            BigDecimal unitPriceSnapshot,
+            Long unitPriceSnapshot,
             int quantity,
-            BigDecimal lineTotalPrice
+            Long lineTotalPrice
     ) {
     }
 }

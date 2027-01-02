@@ -40,7 +40,6 @@ import com.goods.notification.infrastructure.messaging.kafka.handler.SellerSettl
 import com.goods.common.event.contract.EventEnvelope;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -168,7 +167,7 @@ class NotificationEventConsumerTest {
                         eventId,
                         orderId,
                         buyerMemberId,
-                        BigDecimal.valueOf(12_000L),
+                        12_000L,
                         OrderPaymentResultStatus.SUCCESS,
                         null,
                         occurredAt
@@ -209,23 +208,23 @@ class NotificationEventConsumerTest {
                         "ORDER_CREATED",
                         orderId,
                         buyerMemberId,
-                        BigDecimal.valueOf(25_000L),
+                        25_000L,
                         occurredAt,
                         occurredAt,
                         List.of(
                                 new OrderCreatedMessage.OrderLine(
                                         UUID.randomUUID(),
                                         sellerA,
-                                        BigDecimal.valueOf(10_000L),
+                                        10_000L,
                                         1,
-                                        BigDecimal.valueOf(10_000L)
+                                        10_000L
                                 ),
                                 new OrderCreatedMessage.OrderLine(
                                         UUID.randomUUID(),
                                         sellerB,
-                                        BigDecimal.valueOf(15_000L),
+                                        15_000L,
                                         1,
-                                        BigDecimal.valueOf(15_000L)
+                                        15_000L
                                 )
                         )
                 )
@@ -493,7 +492,7 @@ class NotificationEventConsumerTest {
                 winnerMemberId,
                 occurredAt,
                 "mock-trace-id",
-                new AuctionWonPayload("봄 도시락 세트", BigDecimal.valueOf(150_000L))
+                new AuctionWonPayload("봄 도시락 세트", 150_000L)
         );
         String message = objectMapper.writeValueAsString(envelope);
 
@@ -553,7 +552,7 @@ class NotificationEventConsumerTest {
                 sellerMemberId,
                 occurredAt,
                 "mock-trace-id",
-                new AuctionClosedSoldPayload("프리미엄 샐러드", BigDecimal.valueOf(90_000L))
+                new AuctionClosedSoldPayload("프리미엄 샐러드", 90_000L)
         );
         String message = objectMapper.writeValueAsString(envelope);
 

@@ -1,5 +1,8 @@
 package com.goods.settlement.infrastructure.messaging.kafka;
 
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import com.goods.settlement.infrastructure.config.JacksonConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -14,19 +17,18 @@ import com.goods.settlement.infrastructure.messaging.kafka.exception.SettlementK
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import tools.jackson.databind.json.JsonMapper;
 
 class SettlementCandidateCreatedEventConsumerTest {
 
     private final SettlementItemRegistrationService registrationService = mock(SettlementItemRegistrationService.class);
     private final SettlementCandidateCreatedEventConsumer consumer =
-            new SettlementCandidateCreatedEventConsumer(registrationService, JsonMapper.builder().build());
+            new SettlementCandidateCreatedEventConsumer(registrationService, new JacksonConfig().objectMapper());
 
     @Test
     void 정산_후보_이벤트를_받으면_원_단위_금액으로_정산_항목을_등록한다() {
         UUID escrowId = UUID.randomUUID();
 
-        consumer.listen(candidateCreated(escrowId, "50000.00"));
+        consumer.listen(candidateCreated(escrowId, "50000"));
 
         ArgumentCaptor<SettlementItemCreateCommand> captor = ArgumentCaptor.forClass(SettlementItemCreateCommand.class);
         verify(registrationService).registerSettlementItem(captor.capture());
@@ -34,9 +36,10 @@ class SettlementCandidateCreatedEventConsumerTest {
         assertThat(captor.getValue().grossAmount()).isEqualTo(new Money(50_000L));
     }
 
-    @Test
-    void 소수_금액이_담긴_이벤트는_검증_실패로_거절하고_등록하지_않는다() {
-        assertThatThrownBy(() -> consumer.listen(candidateCreated(UUID.randomUUID(), "50000.5")))
+    @ParameterizedTest
+    @ValueSource(strings = {"50000.5", "50000.00"})
+    void 금액에_소수점이_있는_이벤트는_검증_실패로_거절하고_등록하지_않는다(String grossAmount) {
+        assertThatThrownBy(() -> consumer.listen(candidateCreated(UUID.randomUUID(), grossAmount)))
                 .isInstanceOf(SettlementKafkaValidationException.class);
 
         verifyNoInteractions(registrationService);

@@ -7,6 +7,10 @@ spring:
   application:
     name: settlement-service
 
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+
   cloud:
     openfeign:
       client:
