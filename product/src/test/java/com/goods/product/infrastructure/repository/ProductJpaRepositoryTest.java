@@ -77,7 +77,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -98,7 +98,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    categoryIds, null, null, null, ProductStatus.ACTIVE, pageable
+                    categoryIds, null, null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -117,7 +117,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), "찌개", null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), "찌개", null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -138,7 +138,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), "매", null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), "매", null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -158,7 +158,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, minPrice, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, minPrice, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -181,7 +181,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, null, maxPrice, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, null, maxPrice, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -207,7 +207,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, minPrice, maxPrice, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, minPrice, maxPrice, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -233,7 +233,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    categoryIds, keyword, minPrice, maxPrice, ProductStatus.ACTIVE, pageable
+                    categoryIds, keyword, minPrice, maxPrice, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -256,12 +256,34 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
             assertThat(result.getContent()).hasSize(1);
             assertThat(result.getContent().get(0).getTitle()).isEqualTo("김치찌개");
+        }
+
+        @Test
+        void 종류를_주면_그_종류의_상품만_조회하고_총개수도_그_종류만_센다() {
+            // given
+            saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
+            saveProduct("된장찌개", new BigDecimal("7500"), 30, ProductStatus.ACTIVE, sellerId1);
+            saveAuctionProduct("한정판 뚝배기");
+            entityManager.flush();
+
+            // when
+            Page<Product> general = productJpaRepository.findDisplayProductsWithFilters(
+                    testCategoryIds(), null, null, null, ProductType.GENERAL, ProductStatus.ACTIVE, PageRequest.of(0, 1)
+            );
+            Page<Product> auction = productJpaRepository.findDisplayProductsWithFilters(
+                    testCategoryIds(), null, null, null, ProductType.AUCTION, ProductStatus.ACTIVE, PageRequest.of(0, 10)
+            );
+
+            // then
+            assertThat(general.getTotalElements()).isEqualTo(2);
+            assertThat(general.getContent()).extracting(Product::getType).containsOnly(ProductType.GENERAL);
+            assertThat(auction.getContent()).extracting(Product::getTitle).containsExactly("한정판 뚝배기");
         }
 
         @Test
@@ -275,7 +297,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), "", null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), "", null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -293,7 +315,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, minPrice, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, minPrice, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -320,13 +342,29 @@ class ProductJpaRepositoryTest {
             Pageable pageable = PageRequest.of(0, 100);
 
             // when
-            Page<Product> result = productJpaRepository.findPopularProducts(pageable);
+            Page<Product> result = productJpaRepository.findPopularProducts(null, pageable);
             List<Product> products = testSellerProducts(result);
 
             // then
             assertThat(products)
                     .extracting(Product::getTitle)
                     .containsExactly("된장찌개", "김치찌개", "비빔밥");
+        }
+
+        @Test
+        void 일반_상품만_요청하면_조회수가_높은_경매_상품은_인기_상품에서_빠진다() {
+            // given
+            Product general = saveProduct("김치찌개", new BigDecimal("8000"), 50, ProductStatus.ACTIVE, sellerId1);
+            Product auction = saveAuctionProduct("한정판 뚝배기");
+            increaseViewCount(general, 1_000_000);
+            increaseViewCount(auction, 1_000_001);
+            entityManager.flush();
+
+            // when
+            Page<Product> result = productJpaRepository.findPopularProducts(ProductType.GENERAL, PageRequest.of(0, 1));
+
+            // then
+            assertThat(result.getContent()).extracting(Product::getTitle).containsExactly("김치찌개");
         }
 
         @Test
@@ -344,7 +382,7 @@ class ProductJpaRepositoryTest {
             Pageable pageable = PageRequest.of(0, 100);
 
             // when
-            Page<Product> result = productJpaRepository.findPopularProducts(pageable);
+            Page<Product> result = productJpaRepository.findPopularProducts(null, pageable);
             List<Product> products = testSellerProducts(result);
 
             // then
@@ -365,7 +403,7 @@ class ProductJpaRepositoryTest {
             Pageable pageable = PageRequest.of(0, 100);
 
             // when
-            Page<Product> result = productJpaRepository.findPopularProducts(pageable);
+            Page<Product> result = productJpaRepository.findPopularProducts(null, pageable);
             List<Product> products = testSellerProducts(result);
 
             // then
@@ -429,7 +467,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -450,7 +488,7 @@ class ProductJpaRepositoryTest {
 
             // when
             Page<Product> result = productJpaRepository.findDisplayProductsWithFilters(
-                    testCategoryIds(), null, null, null, ProductStatus.ACTIVE, pageable
+                    testCategoryIds(), null, null, null, null, ProductStatus.ACTIVE, pageable
             );
 
             // then
@@ -491,6 +529,18 @@ class ProductJpaRepositoryTest {
                 ProductType.GENERAL
         );
         product.updateStatus(status);
+        entityManager.persist(product);
+        return product;
+    }
+
+    private Product saveAuctionProduct(String title) {
+        Product product = Product.create(sellerId1.toString(),
+                                         title,
+                                         "설명",
+                                         new BigDecimal("10000"),
+                                         1,
+                                         childCategory,
+                                         ProductType.AUCTION);
         entityManager.persist(product);
         return product;
     }

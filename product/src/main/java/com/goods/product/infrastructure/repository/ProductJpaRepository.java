@@ -2,6 +2,7 @@ package com.goods.product.infrastructure.repository;
 
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
+import com.goods.product.domain.enumtype.ProductType;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -27,12 +28,14 @@ public interface ProductJpaRepository extends JpaRepository<Product, UUID> {
               OR p.description LIKE CONCAT('%', :keyword, '%'))
           AND (:minPrice IS NULL OR p.price >= :minPrice)
           AND (:maxPrice IS NULL OR p.price <= :maxPrice)
+          AND (:type IS NULL OR p.type = :type)
         """)
     Page<Product> findDisplayProductsWithFilters(
             @Param("categoryIds") List<UUID> categoryIds,
             @Param("keyword") String keyword,
             @Param("minPrice") BigDecimal minPrice,
             @Param("maxPrice") BigDecimal maxPrice,
+            @Param("type") ProductType type,
             @Param("status") ProductStatus status,
             Pageable pageable
     );
@@ -42,9 +45,10 @@ public interface ProductJpaRepository extends JpaRepository<Product, UUID> {
         FROM Product p
         WHERE p.status = 'ACTIVE'
           AND p.deletedAt IS NULL
+          AND (:type IS NULL OR p.type = :type)
         ORDER BY p.viewCount DESC, p.createdAt DESC
         """)
-    Page<Product> findPopularProducts(Pageable pageable);
+    Page<Product> findPopularProducts(@Param("type") ProductType type, Pageable pageable);
 
     Page<Product> findBySellerId(UUID sellerId, Pageable pageable);
 
