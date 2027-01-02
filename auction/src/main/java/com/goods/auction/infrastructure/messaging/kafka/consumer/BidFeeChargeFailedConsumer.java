@@ -1,5 +1,6 @@
 package com.goods.auction.infrastructure.messaging.kafka.consumer;
 
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.BidFailureReason;
@@ -9,8 +10,8 @@ import com.goods.auction.infrastructure.messaging.kafka.message.BidFeeChargeFail
 import com.goods.common.event.contract.EventEnvelope;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -26,7 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 public class BidFeeChargeFailedConsumer {
 
     private final BidRepository bidRepository;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final ObjectMapper objectMapper;
 
     @KafkaListener(topics = KafkaTopics.BID_FEE_CHARGE_FAILED, containerFactory = "bidFeeChargeResultKafkaListenerContainerFactory")
@@ -48,9 +49,7 @@ public class BidFeeChargeFailedConsumer {
         log.warn("Bid canceled via kafka: bidId={}, errorCode={}, errorMessage={}",
                 bid.getBidId(), message.errorCode(), message.errorMessage());
 
-        messagingTemplate.convertAndSend(
-                "/topic/users/" + bid.getBidderId(),
-                BidFailureReason.from(message.errorCode()).getBidderMessage()
-        );
+        applicationEventPublisher.publishEvent(new BidFailedEvent(bid.getBidderId(),
+                                                                  BidFailureReason.from(message.errorCode())));
     }
 }

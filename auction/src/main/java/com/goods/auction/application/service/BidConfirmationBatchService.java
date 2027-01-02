@@ -2,11 +2,13 @@ package com.goods.auction.application.service;
 
 import com.goods.auction.application.dto.BidConfirmationResult;
 import com.goods.auction.application.dto.BidConfirmationResult.RefundTarget;
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.model.BidConfirmationLedger;
+import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
 import java.time.LocalDateTime;
@@ -55,6 +57,9 @@ public class BidConfirmationBatchService {
         // 가격 방송은 BidBroadcastListener가 커밋 뒤(AFTER_COMMIT)에 보낸다.
         ledger.confirmations().forEach(confirmation -> applicationEventPublisher.publishEvent(new BidPlacedEvent(
                 auctionId, confirmation.bid().getBidderId(), confirmation.bid().getBidPrice(), confirmation.endedAt())));
+
+        ledger.canceledBids().forEach(bid -> applicationEventPublisher.publishEvent(
+                new BidFailedEvent(bid.getBidderId(), BidFailureReason.HIGHER_BID_EXISTS)));
 
         List<RefundTarget> refundTargets = ledger.canceledBids().stream()
                 .map(bid -> new RefundTarget(bid.getBidId(), auctionId, bid.getBidderId()))

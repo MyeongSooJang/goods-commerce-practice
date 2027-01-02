@@ -1,10 +1,12 @@
 package com.goods.auction.application.service;
 
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
+import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
 import java.time.LocalDateTime;
@@ -44,6 +46,8 @@ public class BidUpdateService {
             bid.cancel();
             log.info("낙관락 재시도 중 더 높은 입찰 감지 — 입찰 취소: bidId={}", bidId);
             auctionEventPort.requestBidFeeRefund(bidId, auctionId, bid.getBidderId());
+            applicationEventPublisher.publishEvent(new BidFailedEvent(bid.getBidderId(),
+                                                                      BidFailureReason.HIGHER_BID_EXISTS));
             return;
         }
 
@@ -73,5 +77,6 @@ public class BidUpdateService {
         bid.cancel();
         log.warn("낙관락 재시도 초과 — 입찰 취소: bidId={}", bidId);
         auctionEventPort.requestBidFeeRefund(bidId, bid.getAuction().getAuctionId(), bid.getBidderId());
+        applicationEventPublisher.publishEvent(new BidFailedEvent(bid.getBidderId(), BidFailureReason.UNKNOWN));
     }
 }
