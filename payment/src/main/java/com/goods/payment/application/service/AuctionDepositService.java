@@ -38,6 +38,18 @@ public class AuctionDepositService {
         Money refundedAmount = Money.ZERO;
         UUID previousBidderId = null;
         if (previousHeldAuctionDeposit != null) {
+            if (previousHeldAuctionDeposit.isHeldFor(command.bidId())) {
+                log.info("이미 처리된 입찰입니다. bidId={}", command.bidId());
+                return new AuctionDepositResult(
+                        command.bidId(),
+                        command.auctionId(),
+                        command.highestBidderId(),
+                        command.highestBidderFee(),
+                        null,
+                        Money.ZERO.amount()
+                );
+            }
+            previousHeldAuctionDeposit.validateOutbidBy(new Money(command.highestBidderFee()));
             previousBidderId = previousHeldAuctionDeposit.getBidderId();
             refundedAmount = refundPreviousBidDeposit(previousHeldAuctionDeposit, now);
             // 새 HELD INSERT 전에 이전 HELD → REFUNDED UPDATE를 DB에 강제 반영.

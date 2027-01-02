@@ -7,11 +7,13 @@ import static org.mockito.Mockito.mock;
 
 import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.application.dto.BidConfirmationResult;
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.application.service.fake.InMemoryAuctionRepository;
 import com.goods.auction.application.service.fake.InMemoryBidRepository;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
+import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.enumtype.BidStatus;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,7 +38,8 @@ class BidConfirmationBatchEquivalenceTest {
 
     /** 두 방식의 결과를 순번 기준으로 비교하기 위한 요약. */
     private record Outcome(List<BidStatus> statuses, BigDecimal highestPrice, LocalDateTime endedAt,
-                           List<Integer> refundedBidIndexes, List<UUID> outbidBidderIds, List<String> placedEvents) {
+                           List<Integer> refundedBidIndexes, List<UUID> outbidBidderIds, List<String> placedEvents,
+                           List<BidFailedEvent> failedEvents) {
     }
 
     /** 같은 명세로 만든 독립된 세계. 입찰 ID는 세계마다 다르므로 순번으로 가리킨다. */
@@ -44,6 +47,7 @@ class BidConfirmationBatchEquivalenceTest {
         final InMemoryBidRepository bids = new InMemoryBidRepository();
         final InMemoryAuctionRepository auctions = new InMemoryAuctionRepository();
         final List<BidPlacedEvent> placedEvents = new ArrayList<>();
+        final List<BidFailedEvent> failedEvents = new ArrayList<>();
         final List<Bid> orderedBids = new ArrayList<>();
         final Auction auction;
 
@@ -58,13 +62,16 @@ class BidConfirmationBatchEquivalenceTest {
                 bids.save(active);
             }
             specs.forEach(spec -> orderedBids.add(bids.save(
-                    Bid.placePending(auction, bidders.get(spec.bidderIndex()), BigDecimal.valueOf(spec.price())))));
+                    Bid.placePending(auction, bidders.get(spec.bidderIndex()), BigDecimal.valueOf(spec.price()), createdAt))));
         }
 
         ApplicationEventPublisher eventPublisher() {
             return event -> {
                 if (event instanceof BidPlacedEvent placed) {
                     placedEvents.add(placed);
+                }
+                if (event instanceof BidFailedEvent failed) {
+                    failedEvents.add(failed);
                 }
             };
         }
@@ -83,11 +90,11 @@ class BidConfirmationBatchEquivalenceTest {
                     .map(event -> event.bidderId() + "/" + event.bidPrice().stripTrailingZeros() + "/" + event.endAt())
                     .toList();
             return new Outcome(orderedBids.stream().map(Bid::getStatus).toList(), auction.getCurrentHighestPrice(),
-                    auction.getEndedAt(), refundedBidIndexes, outbidBidderIds, placed);
+                    auction.getEndedAt(), refundedBidIndexes, outbidBidderIds, placed, failedEvents);
         }
     }
 
-    /** 기존 경로: 결과 메시지 하나마다 컨슈머가 PENDING인지 보고 activate를 호출한다. */
+    /** 기존 경로: 결과 메시지 하나마다 컨슈머가 activate를 호출한다. */
     private Outcome confirmOneByOne(World world, List<Integer> deliveries) {
         List<UUID> outbidBidderIds = new ArrayList<>();
         List<Integer> refundedBidIndexes = new ArrayList<>();
@@ -99,10 +106,7 @@ class BidConfirmationBatchEquivalenceTest {
                 auctionEventPort);
 
         for (int index : deliveries) {
-            Bid bid = world.orderedBids.get(index);
-            if (bid.isPending()) {
-                service.activate(bid.getBidId());
-            }
+            service.activate(world.auction.getAuctionId(), world.orderedBids.get(index).getBidId());
         }
         return world.outcome(refundedBidIndexes, outbidBidderIds);
     }
@@ -133,6 +137,17 @@ class BidConfirmationBatchEquivalenceTest {
             deliveries.add(i);
         }
         return deliveries;
+    }
+
+    @Test
+    void 더_높은_입찰의_결과가_먼저_도착하면_낮은_입찰자에게_실패를_알린다() {
+        World world = new World(LocalDateTime.now(), null, List.of(new BidSpec(0, 51_000), new BidSpec(1, 55_000)));
+
+        Outcome outcome = confirmAsBatch(world, List.of(1, 0));
+
+        assertThat(outcome.statuses()).containsExactly(BidStatus.CANCELED, BidStatus.ACTIVE);
+        assertThat(outcome.failedEvents())
+                .containsExactly(new BidFailedEvent(bidders.get(0), BidFailureReason.HIGHER_BID_EXISTS));
     }
 
     @Test

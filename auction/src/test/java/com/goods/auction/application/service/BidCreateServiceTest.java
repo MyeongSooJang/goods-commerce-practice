@@ -58,7 +58,7 @@ class BidCreateServiceTest {
 
     @Test
     void 첫_입찰은_PENDING으로_저장되고_입찰가의_10퍼센트를_보증금으로_요청한다() {
-        given(auctionRepository.findById(auctionId)).willReturn(auction);
+        given(auctionRepository.findByIdWithLock(auctionId)).willReturn(auction);
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.empty());
         given(bidRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 
@@ -72,7 +72,7 @@ class BidCreateServiceTest {
     @Test
     void 다른_입찰자가_최고가일_때_더_높게_입찰하면_보증금_처리를_요청한다() {
         Bid previousBid = Bid.place(auction, UUID.randomUUID(), new BigDecimal("11000"));
-        given(auctionRepository.findById(auctionId)).willReturn(auction);
+        given(auctionRepository.findByIdWithLock(auctionId)).willReturn(auction);
         given(bidRepository.findActiveByAuctionId(auctionId)).willReturn(Optional.of(previousBid));
         given(bidRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
 

@@ -41,9 +41,15 @@ public class BidRepositoryImpl implements BidRepository {
     }
 
     @Override
-    public Optional<Bid> findCurrentValidByAuctionId(UUID auctionId) {
-        return jpaRepository.findTopByAuctionIdAndStatusIn(
-                auctionId, List.of(BidStatus.ACTIVE, BidStatus.OUTBID));
+    public boolean existsPendingBid(UUID auctionId) {
+        return jpaRepository.existsByAuctionAuctionIdAndStatus(auctionId, BidStatus.PENDING);
+    }
+
+    @Override
+    public boolean existsPendingBid(UUID auctionId, UUID bidderId) {
+        return jpaRepository.existsByAuctionAuctionIdAndBidderIdAndStatus(auctionId,
+                                                                          bidderId,
+                                                                          BidStatus.PENDING);
     }
 
     @Override

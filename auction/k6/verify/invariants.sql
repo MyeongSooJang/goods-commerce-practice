@@ -22,4 +22,18 @@ select 'wallet_leak', count(*) from payment.wallet w
    and w.balance + coalesce(d.held, 0) <> 5000000
 union all
 -- 5) 접수된 입찰은 모두 최종 상태에 도달 (PENDING 잔존 없음)
-select 'pending_left', count(*) from auction.bid where status = 'PENDING';
+select 'pending_left', count(*) from auction.bid where status = 'PENDING'
+union all
+-- 6) 최고 입찰에는 그 입찰의 보증금(입찰가의 10%)이 잡혀 있음
+select 'active_without_deposit', count(*) from auction.bid b
+ where b.status = 'ACTIVE'
+   and not exists (select 1 from payment.auction_deposit d
+                    where d.bid_id = b.bid_id and d.status = 'HELD'
+                      and d.deposit_amount = round(b.bid_price * 0.1))
+union all
+-- 7) 경매 최고가 = 최고 입찰의 가격 = 확정됐던 입찰 중 최고 가격
+select 'highest_price_mismatch', count(*) from auction.auction a
+ where a.current_highest_price is distinct from
+       (select max(b.bid_price) from auction.bid b where b.auction_id = a.auction_id and b.status in ('ACTIVE', 'OUTBID'))
+    or a.current_highest_price is distinct from
+       (select b.bid_price from auction.bid b where b.auction_id = a.auction_id and b.status = 'ACTIVE');

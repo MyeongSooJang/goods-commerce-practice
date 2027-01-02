@@ -40,7 +40,12 @@ public class InMemoryBidRepository implements BidRepository {
     }
 
     @Override
-    public Optional<Bid> findCurrentValidByAuctionId(UUID auctionId) {
+    public boolean existsPendingBid(UUID auctionId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public boolean existsPendingBid(UUID auctionId, UUID bidderId) {
         throw new UnsupportedOperationException();
     }
 

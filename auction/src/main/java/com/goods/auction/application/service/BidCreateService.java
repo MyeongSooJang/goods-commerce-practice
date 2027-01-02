@@ -7,6 +7,7 @@ import com.goods.auction.domain.entity.BidPolicy;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,18 +26,22 @@ public class BidCreateService {
     private final AuctionEventPort auctionEventPort;
 
     public Bid place(UUID auctionId, UUID bidderId, BigDecimal bidPrice) {
+        LocalDateTime receivedAt = LocalDateTime.now();
 
-        Auction auction = auctionRepository.findById(auctionId);
+        Auction auction = auctionRepository.findByIdWithLock(auctionId);
 
         Optional<Bid> previousBid = bidRepository.findActiveByAuctionId(auctionId);
 
         auction.validatePendingBid(bidderId,
                                    bidPrice,
-                                   previousBid.map(Bid::getBidderId).orElse(null));
+                                   previousBid.map(Bid::getBidderId).orElse(null),
+                                   bidRepository.existsPendingBid(auctionId, bidderId),
+                                   receivedAt);
 
         Bid bid = Bid.placePending(auction,
                                    bidderId,
-                                   bidPrice);
+                                   bidPrice,
+                                   receivedAt);
 
         Bid saved = bidRepository.save(bid);
 

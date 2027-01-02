@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @DisplayName("AuctionDepositLedger 테스트")
 class AuctionDepositLedgerTest {
@@ -85,6 +87,37 @@ class AuctionDepositLedgerTest {
 
         assertThat(outcome.isSucceeded()).isTrue();
         assertThat(walletA.getBalance()).isEqualTo(new Money(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1_999, 2_000})
+    void 잡힌_보증금보다_크지_않은_요청은_거절하고_최고_입찰자의_보증금을_유지한다(long lowerFee) {
+        Wallet walletA = wallet(bidderA, 10_000);
+        Wallet walletB = wallet(bidderB, 10_000);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA, walletB), List.of(), new IdGenerator());
+        UUID highestBidId = UUID.randomUUID();
+        ledger.place(highestBidId, auctionId, bidderA, won(2_000), NOW);
+
+        BidFeeOutcome outcome = ledger.place(UUID.randomUUID(), auctionId, bidderB, won(lowerFee), NOW);
+
+        assertThat(outcome.failure().getErrorCode()).isEqualTo(ErrorCode.AUCTION_DEPOSIT_NOT_HIGHER);
+        assertThat(ledger.finalHolds()).extracting(hold -> hold.bidId()).containsExactly(highestBidId);
+        assertThat(walletA.getBalance()).isEqualTo(won(8_000));
+        assertThat(walletB.getBalance()).isEqualTo(won(10_000));
+    }
+
+    @Test
+    void 이미_보증금이_잡힌_입찰의_중복_요청은_잔액을_바꾸지_않고_성공한다() {
+        Wallet walletA = wallet(bidderA, 10_000);
+        AuctionDepositLedger ledger = AuctionDepositLedger.open(List.of(walletA), List.of(), new IdGenerator());
+        UUID bidId = UUID.randomUUID();
+        ledger.place(bidId, auctionId, bidderA, won(2_000), NOW);
+
+        BidFeeOutcome outcome = ledger.place(bidId, auctionId, bidderA, won(2_000), NOW);
+
+        assertThat(outcome.isSucceeded()).isTrue();
+        assertThat(ledger.finalHolds()).hasSize(1);
+        assertThat(walletA.getBalance()).isEqualTo(won(8_000));
     }
 
     @Test

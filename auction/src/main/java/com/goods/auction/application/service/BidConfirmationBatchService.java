@@ -2,11 +2,13 @@ package com.goods.auction.application.service;
 
 import com.goods.auction.application.dto.BidConfirmationResult;
 import com.goods.auction.application.dto.BidConfirmationResult.RefundTarget;
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.model.BidConfirmationLedger;
+import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
 import java.time.LocalDateTime;
@@ -17,9 +19,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,11 +36,9 @@ public class BidConfirmationBatchService {
     private final ApplicationEventPublisher applicationEventPublisher;
 
     /** bidIds는 결과가 도착한 순서이며, 같은 입찰이 중복으로 들어 있어도 된다. */
-    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class, maxAttempts = 3,
-            backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
     public BidConfirmationResult confirmAll(UUID auctionId, List<UUID> bidIds) {
-        Auction auction = auctionRepository.findById(auctionId);
+        Auction auction = auctionRepository.findByIdWithLock(auctionId);
         Map<UUID, Bid> bidsById = bidRepository.findAllByBidIds(bidIds).stream()
                 .collect(Collectors.toMap(Bid::getBidId, Function.identity()));
         Bid activeBid = bidRepository.findActiveByAuctionId(auctionId).orElse(null);
@@ -55,6 +52,9 @@ public class BidConfirmationBatchService {
         // 가격 방송은 BidBroadcastListener가 커밋 뒤(AFTER_COMMIT)에 보낸다.
         ledger.confirmations().forEach(confirmation -> applicationEventPublisher.publishEvent(new BidPlacedEvent(
                 auctionId, confirmation.bid().getBidderId(), confirmation.bid().getBidPrice(), confirmation.endedAt())));
+
+        ledger.canceledBids().forEach(bid -> applicationEventPublisher.publishEvent(
+                new BidFailedEvent(bid.getBidderId(), BidFailureReason.HIGHER_BID_EXISTS)));
 
         List<RefundTarget> refundTargets = ledger.canceledBids().stream()
                 .map(bid -> new RefundTarget(bid.getBidId(), auctionId, bid.getBidderId()))

@@ -1,5 +1,6 @@
 package com.goods.payment.domain.model;
 
+import com.goods.payment.common.exception.AuctionDepositNotHigherException;
 import com.goods.payment.common.exception.CustomException;
 import com.goods.payment.common.exception.InsufficientWalletBalanceException;
 import com.goods.payment.common.exception.WalletNotFoundException;
@@ -15,13 +16,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 한 묶음의 입찰 보증금 요청을 접수 순서대로 메모리에서 반영하는 장부다.
  * 요청 하나를 처리하는 규칙은 기존 순차 처리와 같다:
- * 경매의 이전 HELD를 환불하고, 입찰자 잔액을 확인한 뒤, 새 보증금을 잡는다. 실패하면 아무것도 바꾸지 않는다.
+ * 이미 잡힌 입찰의 중복 요청은 그대로 성공시키고, 이전 HELD보다 크지 않은 보증금은 거절한다.
+ * 그 외에는 경매의 이전 HELD를 환불하고, 입찰자 잔액을 확인한 뒤, 새 보증금을 잡는다. 실패하면 아무것도 바꾸지 않는다.
  * 묶음 안에서 잡았다가 바로 환불되는 중간 입찰은 기록 대상에 남지 않는다.
  */
+@Slf4j
 public class AuctionDepositLedger {
 
     public record HeldBid(UUID bidId, UUID auctionId, UUID bidderId, Money amount, WalletTransaction holdTransaction) {
@@ -68,6 +72,13 @@ public class AuctionDepositLedger {
 
     public BidFeeOutcome place(UUID bidId, UUID auctionId, UUID bidderId, Money fee, LocalDateTime now) {
         CurrentHold previous = holdByAuctionId.get(auctionId);
+        if (isHeldFor(previous, bidId)) {
+            log.info("이미 처리된 입찰입니다. bidId={}", bidId);
+            return new BidFeeOutcome(bidId, auctionId, null);
+        }
+        if (isNotOutbidBy(previous, fee)) {
+            return failed(bidId, auctionId, new AuctionDepositNotHigherException());
+        }
         Wallet previousWallet = previous == null ? null : walletsByMemberId.get(previous.bidderId());
         Wallet bidderWallet = walletsByMemberId.get(bidderId);
         if ((previous != null && previousWallet == null) || bidderWallet == null) {
@@ -103,6 +114,14 @@ public class AuctionDepositLedger {
             }
         });
         return holds;
+    }
+
+    private boolean isHeldFor(CurrentHold previous, UUID bidId) {
+        return previous != null && bidId.equals(previous.bidId());
+    }
+
+    private boolean isNotOutbidBy(CurrentHold previous, Money fee) {
+        return previous != null && !fee.isGreaterThan(previous.amount());
     }
 
     private boolean isRefundedToBidder(CurrentHold previous, UUID bidderId) {

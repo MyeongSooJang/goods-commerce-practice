@@ -22,7 +22,7 @@ class BidConfirmationLedgerTest {
     }
 
     private Bid pendingBid(Auction auction, long price) {
-        return Bid.placePending(auction, UUID.randomUUID(), BigDecimal.valueOf(price));
+        return Bid.placePending(auction, UUID.randomUUID(), BigDecimal.valueOf(price), NOW);
     }
 
     @Test
@@ -91,16 +91,15 @@ class BidConfirmationLedgerTest {
     }
 
     @Test
-    @DisplayName("종료 30초 이내면 ACTIVE가 될 때마다 종료 시각을 5초씩 늘리고, 방송용으로 그 시점의 종료 시각을 남긴다")
-    void apply_nearEnd_extendsOncePerConfirmation() {
+    void 마감이_임박하면_확정될_때마다_10초씩_늘리고_그_시점의_종료_시각을_남긴다() {
         Auction auction = auctionClosingAt(NOW.plusSeconds(20));
         BidConfirmationLedger ledger = BidConfirmationLedger.open(auction, null);
 
         ledger.apply(pendingBid(auction, 50_000), NOW);
         ledger.apply(pendingBid(auction, 51_000), NOW);
 
-        assertThat(auction.getEndedAt()).isEqualTo(NOW.plusSeconds(30));
+        assertThat(auction.getEndedAt()).isEqualTo(NOW.plusSeconds(40));
         assertThat(ledger.confirmations()).extracting(BidConfirmationLedger.Confirmation::endedAt)
-                .containsExactly(NOW.plusSeconds(25), NOW.plusSeconds(30));
+                .containsExactly(NOW.plusSeconds(30), NOW.plusSeconds(40));
     }
 }

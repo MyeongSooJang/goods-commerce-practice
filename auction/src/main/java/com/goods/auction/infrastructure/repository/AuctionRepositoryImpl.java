@@ -35,8 +35,8 @@ public class AuctionRepositoryImpl implements AuctionRepository {
     }
 
     @Override
-    public List<Auction> findEndable(LocalDateTime now) {
-        return jpaRepository.findEndable(now);
+    public List<UUID> findEndableIds(LocalDateTime now) {
+        return jpaRepository.findEndableIds(now);
     }
 
     @Override

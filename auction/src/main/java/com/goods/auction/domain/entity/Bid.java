@@ -82,17 +82,20 @@ public class Bid {
         );
     }
 
-    public static Bid placePending(Auction auction, UUID bidderId, BigDecimal bidPrice) {
+    public static Bid placePending(Auction auction,
+                                   UUID bidderId,
+                                   BigDecimal bidPrice,
+                                   LocalDateTime receivedAt)
+    {
         validateBidPrice(bidPrice);
-        LocalDateTime now = LocalDateTime.now();
         return new Bid(
                 UUID.randomUUID(),
                 auction,
                 bidderId,
                 bidPrice,
                 BidStatus.PENDING,
-                now,
-                now
+                receivedAt,
+                receivedAt
         );
     }
 

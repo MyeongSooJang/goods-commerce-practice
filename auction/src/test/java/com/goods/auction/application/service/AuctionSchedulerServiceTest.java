@@ -4,18 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.BDDMockito.willThrow;
 
-import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.domain.entity.Auction;
-import com.goods.auction.domain.entity.Bid;
 import com.goods.auction.domain.enumtype.AuctionStatus;
 import com.goods.auction.domain.repository.AuctionRepository;
-import com.goods.auction.domain.repository.BidRepository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,15 +27,12 @@ class AuctionSchedulerServiceTest {
     @Mock
     AuctionRepository auctionRepository;
     @Mock
-    BidRepository bidRepository;
-    @Mock
-    AuctionEventPort auctionEventPort;
+    AuctionCloseService auctionCloseService;
 
     @InjectMocks
     AuctionSchedulerService auctionSchedulerService;
 
     private Auction waitingAuction;
-    private Auction ongoingAuction;
 
     @BeforeEach
     void setUp() {
@@ -52,16 +46,6 @@ class AuctionSchedulerServiceTest {
                                         new BigDecimal("1000"),
                                         now.minusHours(1),
                                         now.plusHours(1));
-
-        ongoingAuction = Auction.create(UUID.randomUUID(),
-                                        "테스트 상품",
-                                        "test/thumbnail.jpg",
-                                        UUID.randomUUID(),
-                                        new BigDecimal("10000"),
-                                        new BigDecimal("1000"),
-                                        now.minusHours(2),
-                                        now.minusMinutes(1));
-        ongoingAuction.start();
     }
 
     @Test
@@ -74,30 +58,14 @@ class AuctionSchedulerServiceTest {
     }
 
     @Test
-    void 종료된_경매에_ACTIVE_입찰이_있으면_PENDING_PAYMENT로_전이() {
-        Bid activeBid = Bid.place(ongoingAuction, UUID.randomUUID(), new BigDecimal("11000"));
-
-        given(auctionRepository.findEndable(any())).willReturn(List.of(ongoingAuction));
-        given(auctionRepository.findByIdWithLock(ongoingAuction.getAuctionId())).willReturn(ongoingAuction);
-        given(bidRepository.findActiveByAuctionId(ongoingAuction.getAuctionId())).willReturn(Optional.of(activeBid));
-
-        auctionSchedulerService.endExpiredAuctions();
-
-        assertThat(ongoingAuction.getStatus()).isEqualTo(AuctionStatus.PENDING_PAYMENT);
-        verify(auctionEventPort).announceAuctionWon(eq(ongoingAuction), eq(activeBid.getBidderId()),
-                eq(new BigDecimal("11000")), any());
-        verify(auctionEventPort).announceClosedSold(ongoingAuction, new BigDecimal("11000"));
-    }
-
-    @Test
-    void 종료된_경매에_ACTIVE_입찰이_없으면_FAILED로_전이() {
-        given(auctionRepository.findEndable(any())).willReturn(List.of(ongoingAuction));
-        given(auctionRepository.findByIdWithLock(ongoingAuction.getAuctionId())).willReturn(ongoingAuction);
-        given(bidRepository.findActiveByAuctionId(ongoingAuction.getAuctionId())).willReturn(Optional.empty());
+    void 한_경매의_마감이_실패해도_다른_경매는_마감한다() {
+        UUID failingAuctionId = UUID.randomUUID();
+        UUID nextAuctionId = UUID.randomUUID();
+        given(auctionRepository.findEndableIds(any())).willReturn(List.of(failingAuctionId, nextAuctionId));
+        willThrow(new IllegalStateException("마감 실패")).given(auctionCloseService).close(eq(failingAuctionId), any());
 
         auctionSchedulerService.endExpiredAuctions();
 
-        assertThat(ongoingAuction.getStatus()).isEqualTo(AuctionStatus.FAILED);
-        verify(auctionEventPort).announceClosedUnsold(ongoingAuction);
+        then(auctionCloseService).should().close(eq(nextAuctionId), any());
     }
 }

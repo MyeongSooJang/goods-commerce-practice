@@ -1,10 +1,12 @@
 package com.goods.auction.application.service;
 
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import com.goods.auction.application.port.AuctionEventPort;
 import com.goods.auction.common.exception.application.BidNotFoundException;
 import com.goods.auction.domain.entity.Auction;
 import com.goods.auction.domain.entity.Bid;
+import com.goods.auction.domain.enumtype.BidFailureReason;
 import com.goods.auction.domain.repository.AuctionRepository;
 import com.goods.auction.domain.repository.BidRepository;
 import java.time.LocalDateTime;
@@ -13,9 +15,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,21 +28,22 @@ public class BidUpdateService {
     private final ApplicationEventPublisher applicationEventPublisher;
     private final AuctionEventPort auctionEventPort;
 
-
-    @Retryable(retryFor = ObjectOptimisticLockingFailureException.class,
-               maxAttempts = 3,
-               backoff = @Backoff(delay = 50, multiplier = 2))
     @Transactional
-    public void activate(UUID bidId) {
+    public void activate(UUID auctionId, UUID bidId) {
+        Auction auction = auctionRepository.findByIdWithLock(auctionId);
         Bid bid = bidRepository.findById(bidId).orElseThrow(BidNotFoundException::new);
 
-        UUID auctionId = bid.getAuction().getAuctionId();
-        Auction auction = auctionRepository.findById(auctionId);
+        if (!bid.isPending()) {
+            log.warn("이미 처리된 입찰입니다. bidId={}, status={}", bidId, bid.getStatus());
+            return;
+        }
 
         if (!auction.isHigherThanCurrentBid(bid.getBidPrice())) {
             bid.cancel();
-            log.info("낙관락 재시도 중 더 높은 입찰 감지 — 입찰 취소: bidId={}", bidId);
+            log.info("더 높은 입찰이 먼저 확정됨 — 입찰 취소: bidId={}", bidId);
             auctionEventPort.requestBidFeeRefund(bidId, auctionId, bid.getBidderId());
+            applicationEventPublisher.publishEvent(new BidFailedEvent(bid.getBidderId(),
+                                                                      BidFailureReason.HIGHER_BID_EXISTS));
             return;
         }
 
@@ -51,7 +51,7 @@ public class BidUpdateService {
 
         bid.confirm();
         auction.updateHighestPrice(bid.getBidPrice());
-        auction.extendTimeIfNearEnd(LocalDateTime.now());
+        auction.extendForConfirmedBid(bid.getCreatedAt(), LocalDateTime.now());
 
         previousActiveBid.ifPresent(prev -> {
             prev.outbid();
@@ -64,14 +64,5 @@ public class BidUpdateService {
                 bid.getBidPrice(),
                 auction.getEndedAt()
         ));
-    }
-
-    @Transactional
-    public void cancel(UUID bidId) {
-        Bid bid = bidRepository.findById(bidId)
-                .orElseThrow(BidNotFoundException::new);
-        bid.cancel();
-        log.warn("낙관락 재시도 초과 — 입찰 취소: bidId={}", bidId);
-        auctionEventPort.requestBidFeeRefund(bidId, bid.getAuction().getAuctionId(), bid.getBidderId());
     }
 }

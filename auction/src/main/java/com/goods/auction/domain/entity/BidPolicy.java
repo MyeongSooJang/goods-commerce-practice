@@ -12,4 +12,8 @@ public class BidPolicy {
     public static BigDecimal calculateBidFee(BigDecimal bidPrice) {
         return bidPrice.multiply(FEE_RATE).setScale(0, RoundingMode.HALF_UP);
     }
+
+    public static BigDecimal calculateRemainingPayment(BigDecimal finalPrice) {
+        return finalPrice.subtract(calculateBidFee(finalPrice));
+    }
 }

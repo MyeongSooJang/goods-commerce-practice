@@ -45,7 +45,7 @@ public class BidConfirmationLedger {
         }
         bid.confirm();
         auction.updateHighestPrice(bid.getBidPrice());
-        auction.extendTimeIfNearEnd(now);
+        auction.extendForConfirmedBid(bid.getCreatedAt(), now);
         outbidPreviousActiveBid();
         activeBid = bid;
         confirmations.add(new Confirmation(bid, auction.getEndedAt()));

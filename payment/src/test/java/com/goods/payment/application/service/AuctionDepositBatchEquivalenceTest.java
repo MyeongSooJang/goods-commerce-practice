@@ -155,6 +155,37 @@ class AuctionDepositBatchEquivalenceTest {
     }
 
     @Test
+    void 이미_잡힌_보증금보다_낮은_입찰은_두_방식_모두_거절한다() {
+        World sequentialWorld = new World(balances(100_000, 100_000, 100_000));
+        World batchWorld = new World(balances(100_000, 100_000, 100_000));
+        AuctionDepositCommand highest = bid(auction1, bidderA, 3_000);
+        AuctionDepositCommand lower = bid(auction1, bidderB, 2_000);
+        sequentialWorld.runSequentially(List.of(highest));
+        batchWorld.runSequentially(List.of(highest));
+
+        assertThat(sequentialWorld.runSequentially(List.of(lower))).containsExactly("AUCTION_DEPOSIT_NOT_HIGHER");
+        assertThat(batchWorld.runAsBatch(List.of(lower))).containsExactly("AUCTION_DEPOSIT_NOT_HIGHER");
+        assertThat(batchWorld.heldDeposits()).isEqualTo(sequentialWorld.heldDeposits());
+        assertThat(batchWorld.balances()).isEqualTo(sequentialWorld.balances())
+                .containsEntry(bidderA, new Money(97_000))
+                .containsEntry(bidderB, new Money(100_000));
+    }
+
+    @Test
+    void 이미_보증금이_잡힌_입찰이_다시_전달돼도_두_방식_모두_한_번만_잡는다() {
+        World sequentialWorld = new World(balances(100_000, 100_000, 100_000));
+        World batchWorld = new World(balances(100_000, 100_000, 100_000));
+        AuctionDepositCommand command = bid(auction1, bidderA, 3_000);
+        sequentialWorld.runSequentially(List.of(command));
+        batchWorld.runSequentially(List.of(command));
+
+        assertThat(sequentialWorld.runSequentially(List.of(command))).containsExactly("OK");
+        assertThat(batchWorld.runAsBatch(List.of(command))).containsExactly("OK");
+        assertThat(sequentialWorld.balances()).containsEntry(bidderA, new Money(97_000));
+        assertThat(batchWorld.balances()).containsEntry(bidderA, new Money(97_000));
+    }
+
+    @Test
     @DisplayName("여러 경매가 섞여 있어도 경매별로 독립적으로 처리된다")
     void interleavedAuctions() {
         assertSameResult(balances(100_000, 100_000, 100_000), List.of(),

@@ -1,5 +1,6 @@
 package com.goods.auction.infrastructure.websocket;
 
+import com.goods.auction.application.event.BidFailedEvent;
 import com.goods.auction.application.event.BidPlacedEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -16,5 +17,10 @@ public class BidBroadcastListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void bidPlaced(BidPlacedEvent event) {
         messagingTemplate.convertAndSend("/topic/auctions/" + event.auctionId(), event);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void bidFailed(BidFailedEvent event) {
+        messagingTemplate.convertAndSend("/topic/users/" + event.bidderId(), event.reason().getBidderMessage());
     }
 }
