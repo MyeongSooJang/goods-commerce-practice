@@ -38,7 +38,10 @@ class ClaimTest {
 
         // then
         assertThat(item.getStatus()).isEqualTo(OrderItemStatus.CANCEL_PROCESSING);
-        assertThatThrownBy(item::startShip).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(item::startShip)
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.CANCELED_ITEM_NOT_SHIPPABLE);
     }
 
     @Test

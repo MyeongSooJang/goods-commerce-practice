@@ -19,6 +19,9 @@ public interface DeliveryJpaRepository extends JpaRepository<Delivery, UUID> {
 
     Optional<Delivery> findByOrderItemOrderItemId(UUID orderItemId);
 
+    @Query("select d.orderItem.order.orderId from Delivery d where d.deliveryId = :deliveryId")
+    Optional<UUID> findOrderIdByDeliveryId(@Param("deliveryId") UUID deliveryId);
+
     @Query(value = """
         select d from Delivery d
         join fetch d.orderItem oi
