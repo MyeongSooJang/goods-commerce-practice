@@ -15,9 +15,9 @@ import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.model.ProductAuctionStatus;
 import com.goods.product.domain.repository.ProductRepository;
-import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -30,7 +30,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ProductConvertServiceTest {
 
     private static final UUID SELLER_ID = UUID.randomUUID();
-    private static final BigDecimal NEW_PRICE = new BigDecimal("50000");
+    private static final long NEW_PRICE = 50_000;
 
     @Mock private ProductRepository productRepository;
     @Mock private AuctionPort auctionPort;
@@ -46,7 +46,7 @@ class ProductConvertServiceTest {
         productConvertService.convertToGeneral(SELLER_ID, product.getProductId(), NEW_PRICE);
 
         assertThat(product.getType()).isEqualTo(ProductType.GENERAL);
-        assertThat(product.getPrice()).isEqualByComparingTo(NEW_PRICE);
+        assertThat(product.getPrice()).isEqualTo(new Money(NEW_PRICE));
         assertThat(product.getStockQuantity()).isEqualTo(1);
         assertThat(product.getStatus()).isEqualTo(ProductStatus.ACTIVE);
         assertThat(product.isDirectlyPurchasable()).isTrue();
@@ -84,7 +84,7 @@ class ProductConvertServiceTest {
         Product product = Product.create(SELLER_ID.toString(),
                                          "상품",
                                          "설명",
-                                         new BigDecimal("1000"),
+                                         new Money(1_000),
                                          1,
                                          Category.createRoot("잡화", "잡화", 1),
                                          type);

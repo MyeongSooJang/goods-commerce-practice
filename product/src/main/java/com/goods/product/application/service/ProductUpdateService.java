@@ -11,6 +11,7 @@ import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.enumtype.ProductOrderStatus;
 import com.goods.product.domain.enumtype.ProductStatus;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.ProductRepository;
 import java.util.List;
@@ -37,7 +38,7 @@ public class ProductUpdateService {
 
         Category category = categoryRepository.findById(command.categoryId());
 
-        product.updateProductInfo(command.title(), command.description(), command.price());
+        product.updateProductInfo(command.title(), command.description(), new Money(command.price()));
         product.updateCategory(category);
         product.reviseStock(command.stockQuantity());
 

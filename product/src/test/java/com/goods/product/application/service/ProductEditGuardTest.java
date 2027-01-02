@@ -17,12 +17,12 @@ import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.model.ProductAuctionStatus;
 import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -63,7 +63,7 @@ class ProductEditGuardTest {
 
     @Test
     void 잠긴_경매_상품은_내용을_수정할_수_없다() {
-        ProductUpdateCommand command = new ProductUpdateCommand("바꾼 제목", "설명", BigDecimal.TEN, 1, UUID.randomUUID());
+        ProductUpdateCommand command = new ProductUpdateCommand("바꾼 제목", "설명", 10L, 1, UUID.randomUUID());
 
         assertLocked(() -> updateService().updateProduct(SELLER_ID.toString(), productId.toString(), command));
         assertThat(auctionProduct.getTitle()).isEqualTo("상품");
@@ -145,7 +145,7 @@ class ProductEditGuardTest {
         return Product.create(SELLER_ID.toString(),
                               "상품",
                               "설명",
-                              new BigDecimal("1000"),
+                              new Money(1_000),
                               1,
                               Category.createRoot("잡화", "잡화", 1),
                               type);

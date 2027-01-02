@@ -9,7 +9,6 @@ import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -34,8 +33,8 @@ public class ProductSearchService {
     public Page<ProductResult> findDisplayProducts(
             String categoryId,
             String keyword,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
+            Long minPrice,
+            Long maxPrice,
             Pageable pageable
     ) {
         List<UUID> categoryIds = collectCategoryIds(categoryId);
@@ -59,7 +58,7 @@ public class ProductSearchService {
                 product.getSellerId(),
                 product.getTitle(),
                 product.getDescription(),
-                product.getPrice(),
+                product.getPrice().amount(),
                 product.getStockQuantity(),
                 product.getStatus(),
                 product.getType(),
@@ -157,7 +156,7 @@ public class ProductSearchService {
                 product.getSellerId(),
                 product.getTitle(),
                 product.getDescription(),
-                product.getPrice(),
+                product.getPrice().amount(),
                 product.getStockQuantity(),
                 product.getStatus(),
                 product.getType(),

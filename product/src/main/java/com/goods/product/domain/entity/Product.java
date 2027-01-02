@@ -6,7 +6,10 @@ import com.goods.product.common.exception.ProductAlreadyDeletedException;
 import com.goods.product.common.exception.SellerNotAuthorizedException;
 import com.goods.product.domain.enumtype.ProductStatus;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
+import com.goods.product.domain.model.MoneyConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -15,7 +18,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -48,8 +50,9 @@ public class Product {
     @Column(name = "description")
     private String description;
 
+    @Convert(converter = MoneyConverter.class)
     @Column(name = "price", nullable = false)
-    private BigDecimal price;
+    private Money price;
 
     @Column(name = "stock_quantity")
     private Integer stockQuantity;
@@ -81,7 +84,7 @@ public class Product {
             String sellerId,
             String title,
             String description,
-            BigDecimal price,
+            Money price,
             Integer stock_quantity,
             Category category,
             ProductType type
@@ -106,7 +109,7 @@ public class Product {
             String sellerId,
             String title,
             String description,
-            BigDecimal price,
+            Money price,
             Integer count,
             Category category,
             ProductType type
@@ -123,7 +126,7 @@ public class Product {
     }
 
 
-    public void updateProductInfo(String title, String description, BigDecimal price) {
+    public void updateProductInfo(String title, String description, Money price) {
         validateTitle(title);
         this.title = title;
         this.description = description;
@@ -227,7 +230,7 @@ public class Product {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void updateAuctionFinalPrice(BigDecimal finalPrice) {
+    public void updateAuctionFinalPrice(Money finalPrice) {
         this.price = Objects.requireNonNull(finalPrice);
         this.updatedAt = LocalDateTime.now();
     }
@@ -241,7 +244,7 @@ public class Product {
         }
     }
 
-    public void convertToGeneral(BigDecimal price, LocalDateTime now) {
+    public void convertToGeneral(Money price, LocalDateTime now) {
         validateConvertTarget();
         this.type = ProductType.GENERAL;
         this.price = Objects.requireNonNull(price);

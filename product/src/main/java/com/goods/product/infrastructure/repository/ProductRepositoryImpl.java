@@ -3,8 +3,8 @@ package com.goods.product.infrastructure.repository;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
 import com.goods.product.domain.enumtype.ProductStatus;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.repository.ProductRepository;
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,16 +34,20 @@ public class ProductRepositoryImpl implements ProductRepository {
     public Page<Product> findDisplayProductsWithFilters(
             List<UUID> categoryIds,
             String keyword,
-            BigDecimal minPrice,
-            BigDecimal maxPrice,
+            Long minPrice,
+            Long maxPrice,
             Pageable pageable
     ) {
         return jpaRepository.findDisplayProductsWithFilters(categoryIds,
                                                             keyword,
-                                                            minPrice,
-                                                            maxPrice,
+                                                            toMoney(minPrice),
+                                                            toMoney(maxPrice),
                                                             ProductStatus.ACTIVE,
                                                             pageable);
+    }
+
+    private Money toMoney(Long amount) {
+        return amount == null ? null : new Money(amount);
     }
 
     @Override

@@ -9,10 +9,10 @@ import com.goods.product.common.exception.SellerNotAuthorizedException;
 import com.goods.product.domain.entity.Category;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductType;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
 import com.goods.product.domain.repository.ProductRepository;
-import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -40,7 +40,7 @@ class ProductImageOwnerTest {
         Product product = Product.create(UUID.randomUUID().toString(),
                                          "상품",
                                          "설명",
-                                         new BigDecimal("1000"),
+                                         new Money(1_000),
                                          1,
                                          Category.createRoot("잡화", "잡화", 1),
                                          ProductType.GENERAL);

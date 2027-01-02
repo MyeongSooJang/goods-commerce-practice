@@ -2,7 +2,6 @@ package com.goods.product.application.dto;
 
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.enumtype.ProductOrderStatus;
-import java.math.BigDecimal;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -17,7 +16,7 @@ public class ProductAvailabilityResult {
     private UUID productId;
     private UUID sellerId;
     private String name;
-    private BigDecimal price;
+    private Long price;
     private String thumbnailKeySnapshot;
     private ProductOrderStatus productOrderStatus;
 
@@ -39,7 +38,7 @@ public class ProductAvailabilityResult {
             product.getProductId(),
             product.getSellerId(),
             product.getTitle(),
-            product.getPrice(),
+            product.getPrice().amount(),
             thumbnailKeySnapshot,
             status
         );

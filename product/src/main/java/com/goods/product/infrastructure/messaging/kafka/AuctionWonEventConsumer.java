@@ -5,8 +5,10 @@ import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.repository.ProductRepository;
 import com.goods.product.infrastructure.messaging.kafka.contract.AuctionWonPayload;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 import com.goods.common.event.contract.EventEnvelope;
+import com.goods.product.domain.model.Money;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -25,16 +27,17 @@ public class AuctionWonEventConsumer {
     @KafkaListener(topics = KafkaTopics.AUCTION_WON)
     public void handle(String message) {
         try {
-            EventEnvelope<AuctionWonPayload> envelope = objectMapper.readValue(
-                    message, new TypeReference<>() {}
-            );
+            EventEnvelope<AuctionWonPayload> envelope = objectMapper
+                    .readerFor(new TypeReference<EventEnvelope<AuctionWonPayload>>() {})
+                    .with(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                    .readValue(message);
             AuctionWonPayload payload = envelope.payload();
 
             Product product = productRepository.findByIdWithLock(payload.productId())
                     .orElseThrow(ProductNotFoundException::new);
 
             product.decreaseStock(1);
-            product.updateAuctionFinalPrice(payload.finalPrice());
+            product.updateAuctionFinalPrice(new Money(payload.finalPrice()));
             productRepository.save(product);
             log.debug("경매 낙찰 상품 처리 완료: productId={}, finalPrice={}", payload.productId(), payload.finalPrice());
         } catch (ProductNotFoundException e) {

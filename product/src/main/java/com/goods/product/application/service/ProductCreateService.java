@@ -6,6 +6,7 @@ import com.goods.product.application.dto.ProductResult;
 import com.goods.product.application.port.ProductEventPort;
 import com.goods.product.domain.entity.Product;
 import com.goods.product.domain.entity.ProductImage;
+import com.goods.product.domain.model.Money;
 import com.goods.product.domain.repository.CategoryRepository;
 import com.goods.product.domain.repository.FileStorageRepository;
 import com.goods.product.domain.repository.ProductImageRepository;
@@ -51,7 +52,7 @@ public class ProductCreateService {
                 sellerId,
                 command.title(),
                 command.description(),
-                command.price(),
+                new Money(command.price()),
                 command.stockQuantity(),
                 categoryRepository.findById(command.categoryId()),
                 command.type()
@@ -84,7 +85,7 @@ public class ProductCreateService {
                 product.getSellerId(),
                 product.getTitle(),
                 product.getDescription(),
-                product.getPrice(),
+                product.getPrice().amount(),
                 product.getStockQuantity(),
                 product.getStatus(),
                 product.getType(),
