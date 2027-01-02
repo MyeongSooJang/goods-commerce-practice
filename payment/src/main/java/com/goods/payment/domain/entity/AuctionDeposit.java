@@ -1,6 +1,7 @@
 package com.goods.payment.domain.entity;
 
 import com.goods.payment.common.exception.AuctionDepositNotHigherException;
+import com.goods.payment.domain.enumtype.AuctionDepositForfeitureReason;
 import com.goods.payment.domain.enumtype.AuctionDepositStatus;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.MoneyConverter;
@@ -109,7 +110,7 @@ public class AuctionDeposit extends AssignedIdEntity {
                                       UUID refundTransactionId,
                                       LocalDateTime refundedAt)
     {
-        validateHeld();
+        validateRefundable();
         if (!wallet.isOwner(bidderId)) {
             throw new IllegalArgumentException("예치금을 건 입찰자의 지갑이 아닙니다.");
         }
@@ -122,10 +123,27 @@ public class AuctionDeposit extends AssignedIdEntity {
     }
 
     public void refund(UUID refundWalletTransactionId, LocalDateTime updatedAt) {
-        validateHeld();
+        validateRefundable();
         this.status = AuctionDepositStatus.REFUNDED;
         this.refundWalletTransactionId = Objects.requireNonNull(refundWalletTransactionId);
         this.updatedAt = Objects.requireNonNull(updatedAt);
+    }
+
+    public AuctionDepositForfeiture forfeit(UUID forfeitureId,
+                                            AuctionDepositForfeitureReason reason,
+                                            LocalDateTime forfeitedAt)
+    {
+        validateHeld();
+        this.status = AuctionDepositStatus.FORFEITED;
+        this.updatedAt = Objects.requireNonNull(forfeitedAt);
+        return AuctionDepositForfeiture.create(forfeitureId,
+                                               this,
+                                               reason,
+                                               forfeitedAt);
+    }
+
+    public boolean isRefundable() {
+        return isHeld() || this.status == AuctionDepositStatus.FORFEITED;
     }
 
     public boolean isHeld() {
@@ -144,7 +162,13 @@ public class AuctionDeposit extends AssignedIdEntity {
 
     private void validateHeld() {
         if (!isHeld()) {
-            throw new IllegalStateException("현재 HOLD 상태의 경매 예치금만 환불할 수 있습니다.");
+            throw new IllegalStateException("현재 HOLD 상태의 경매 예치금만 몰수할 수 있습니다.");
+        }
+    }
+
+    private void validateRefundable() {
+        if (!isRefundable()) {
+            throw new IllegalStateException("HOLD 또는 몰수 상태의 경매 예치금만 환불할 수 있습니다.");
         }
     }
 

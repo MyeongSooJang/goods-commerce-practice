@@ -172,6 +172,29 @@ public class KafkaConsumerConfig {
         return factory;
     }
 
+    @Bean
+    public ConsumerFactory<String, String> auctionBidFeeForfeitRequestedConsumerFactory(
+            @Value("${spring.kafka.bootstrap-servers}") String bootstrapServers
+    ) {
+        return createConsumerFactory(bootstrapServers, KafkaConsumerGroups.PAYMENT_SERVICE, String.class);
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String>
+        auctionBidFeeForfeitRequestedKafkaListenerContainerFactory(
+            ConsumerFactory<String, String> auctionBidFeeForfeitRequestedConsumerFactory,
+            KafkaTemplate<String, String> kafkaTemplate
+    ) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(auctionBidFeeForfeitRequestedConsumerFactory);
+        factory.setCommonErrorHandler(DlqErrorHandlerFactory.create(
+                kafkaTemplate,
+                KafkaTopics.AUCTION_BID_FEE_FORFEIT_REQUESTED_DLQ,
+                AuctionBidFeeEventValidationException.class));
+        return factory;
+    }
+
 
     /**
      * 공통 ConsumerFactory 생성 메서드 (common-messaging의 KafkaConsumerProps 위임).

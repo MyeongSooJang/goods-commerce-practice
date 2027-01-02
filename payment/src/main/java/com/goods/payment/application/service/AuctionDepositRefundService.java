@@ -2,8 +2,10 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.common.exception.WalletNotFoundException;
 import com.goods.payment.domain.entity.AuctionDeposit;
+import com.goods.payment.domain.entity.AuctionDepositForfeiture;
 import com.goods.payment.domain.entity.Wallet;
 import com.goods.payment.domain.entity.WalletTransaction;
+import com.goods.payment.domain.repository.AuctionDepositForfeitureRepository;
 import com.goods.payment.domain.repository.AuctionDepositRepository;
 import com.goods.payment.domain.repository.WalletRepository;
 import com.goods.payment.domain.repository.WalletTransactionRepository;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuctionDepositRefundService {
 
     private final AuctionDepositRepository auctionDepositRepository;
+    private final AuctionDepositForfeitureRepository auctionDepositForfeitureRepository;
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository walletTransactionRepository;
     private final IdGenerator idGenerator;
@@ -37,7 +40,7 @@ public class AuctionDepositRefundService {
             return;
         }
 
-        if (!deposit.isHeld()) {
+        if (!deposit.isRefundable()) {
             log.warn("이미 처리된 예치금 — 환불 스킵: bidId={}, status={}", bidId, deposit.getStatus());
             return;
         }
@@ -54,8 +57,15 @@ public class AuctionDepositRefundService {
         walletRepository.save(wallet);
         walletTransactionRepository.save(refundTransaction);
         auctionDepositRepository.save(deposit);
+        auctionDepositForfeitureRepository.findByAuctionDepositId(deposit.getId())
+                .ifPresent(forfeiture -> recordReturn(forfeiture, now));
 
-        log.info("낙관락 실패 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",
+        log.info("경매 예치금 환불 완료: bidId={}, auctionId={}, bidderId={}, refundAmount={}",
                 bidId, deposit.getAuctionId(), deposit.getBidderId(), deposit.getDepositAmount().amount());
+    }
+
+    private void recordReturn(AuctionDepositForfeiture forfeiture, LocalDateTime returnedAt) {
+        forfeiture.recordReturn(returnedAt);
+        auctionDepositForfeitureRepository.save(forfeiture);
     }
 }

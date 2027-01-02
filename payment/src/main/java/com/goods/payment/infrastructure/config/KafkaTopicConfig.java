@@ -69,4 +69,14 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic auctionBidFeeForfeitRequestedDlqTopic(
+            @Value("${kafka.topic.auction-bid-fee-forfeit-requested-dlq.partitions:8}") int partitions
+    ) {
+        return TopicBuilder.name(KafkaTopics.AUCTION_BID_FEE_FORFEIT_REQUESTED_DLQ)
+                .partitions(partitions)
+                .replicas(1)
+                .build();
+    }
 }
