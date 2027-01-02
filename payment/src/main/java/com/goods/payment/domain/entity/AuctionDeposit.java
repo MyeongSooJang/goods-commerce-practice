@@ -1,5 +1,6 @@
 package com.goods.payment.domain.entity;
 
+import com.goods.payment.common.exception.AuctionDepositNotHigherException;
 import com.goods.payment.domain.enumtype.AuctionDepositStatus;
 import com.goods.payment.domain.model.Money;
 import com.goods.payment.domain.model.MoneyConverter;
@@ -129,6 +130,16 @@ public class AuctionDeposit extends AssignedIdEntity {
 
     public boolean isHeld() {
         return this.status == AuctionDepositStatus.HELD;
+    }
+
+    public boolean isHeldFor(UUID bidId) {
+        return isHeld() && bidId.equals(this.bidId);
+    }
+
+    public void validateOutbidBy(Money newDepositAmount) {
+        if (!newDepositAmount.isGreaterThan(depositAmount)) {
+            throw new AuctionDepositNotHigherException();
+        }
     }
 
     private void validateHeld() {

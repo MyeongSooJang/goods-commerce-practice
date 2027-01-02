@@ -33,6 +33,7 @@ public enum ErrorCode {
     WITHDRAW_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "출금 요청을 찾을 수 없습니다."),
 
     INSUFFICIENT_WALLET_BALANCE(HttpStatus.CONFLICT, "예치금 잔액이 부족합니다."),
+    AUCTION_DEPOSIT_NOT_HIGHER(HttpStatus.CONFLICT, "이미 같거나 더 높은 입찰이 있습니다."),
     INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),
     CARD_PAYMENT_IN_PROGRESS(HttpStatus.CONFLICT, "같은 주문의 카드 결제가 이미 진행 중이거나 승인되었습니다."),
     PAYMENT_GATEWAY_ERROR(HttpStatus.BAD_GATEWAY, "결제 게이트웨이 처리 중 오류가 발생했습니다.");
