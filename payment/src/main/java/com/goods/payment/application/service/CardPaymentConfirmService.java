@@ -2,6 +2,7 @@ package com.goods.payment.application.service;
 
 import com.goods.payment.application.dto.CardPaymentConfirmCommand;
 import com.goods.payment.application.dto.CardPaymentConfirmResult;
+import com.goods.payment.common.exception.OrderNotPayableException;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.common.exception.PaymentGatewayRejectedException;
 import com.goods.payment.domain.entity.CardTransaction;
@@ -25,6 +26,7 @@ import com.goods.payment.domain.service.IdGenerator;
 import com.goods.payment.domain.service.OrderPaymentValidationData;
 import com.goods.payment.domain.service.OrderPaymentValidationGateway;
 import com.goods.payment.domain.service.TimeProvider;
+import com.goods.payment.domain.service.TossPaymentCancellation;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import com.goods.payment.domain.service.TossPaymentGateway;
 import java.time.LocalDateTime;
@@ -40,6 +42,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class CardPaymentConfirmService {
+
+    private static final String ORDER_NOT_PAYABLE_REASON = "결제할 수 없는 주문이라 승인된 결제를 취소했습니다.";
 
     private final CardTransactionRepository cardTransactionRepository;
     private final EscrowRepository escrowRepository;
@@ -66,7 +70,7 @@ public class CardPaymentConfirmService {
         TossPaymentConfirmation confirmation = confirmWithToss(command, groupId);
 
         CardPaymentConfirmResult result = completePayment(command, groupId, validationData, confirmation);
-        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
+        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId(), confirmation.approvedAt());
         return result;
     }
 
@@ -85,6 +89,10 @@ public class CardPaymentConfirmService {
         }
 
         TossPayment tossPayment = tossPaymentGateway.findPayment(command.paymentKey());
+        if (tossPayment.isCanceledPaymentOf(command.orderId().toString())) {
+            finishCanceledPayment(command, groupId, tossPayment.approvedAt());
+            return;
+        }
         if (tossPayment.isUndetermined()) {
             log.warn("토스 결제 상태가 확정되지 않아 다음 주기에 다시 확인합니다. transactionGroupId={} status={}", groupId, tossPayment.status());
             return;
@@ -103,9 +111,42 @@ public class CardPaymentConfirmService {
         }
 
         TossPaymentConfirmation confirmation = tossPayment.createConfirmation();
-        OrderPaymentValidationData validationData = validateOrderPayment(command);
+        confirmation.validateCardPayment(command.orderId().toString(), command.amount());
+        OrderPaymentValidationData validationData;
+        try {
+            validationData = validateOrderPayment(command);
+        } catch (OrderNotPayableException exception) {
+            log.warn("결제할 수 없는 주문이라 승인된 카드 결제를 취소합니다. orderId={} transactionGroupId={}", command.orderId(), groupId, exception);
+            cancelApprovedPayment(command, groupId, confirmation);
+            return;
+        }
         completePayment(command, groupId, validationData, confirmation);
-        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId());
+        cardConfirmResultEventPublisher.publishConfirmSucceeded(command.orderId(), confirmation.approvedAt());
+    }
+
+    private void cancelApprovedPayment(CardPaymentConfirmCommand command,
+                                       UUID groupId,
+                                       TossPaymentConfirmation confirmation)
+    {
+        TossPaymentCancellation cancellation = tossPaymentGateway.cancel(
+                confirmation.paymentKey(),
+                ORDER_NOT_PAYABLE_REASON,
+                confirmation.approvedAmount(),
+                groupId);
+        savePgRecord(PgPaymentRecord.create(
+                idGenerator.generateUuid(),
+                command.orderId().toString(),
+                cancellation,
+                timeProvider.now()));
+        finishCanceledPayment(command, groupId, confirmation.approvedAt());
+    }
+
+    private void finishCanceledPayment(CardPaymentConfirmCommand command,
+                                       UUID groupId,
+                                       LocalDateTime approvedAt)
+    {
+        failPayment(groupId);
+        cardConfirmResultEventPublisher.publishApprovalCanceled(command.orderId(), approvedAt, ORDER_NOT_PAYABLE_REASON);
     }
 
     private OrderPaymentValidationData validateOrderPaymentOrPublishFailure(CardPaymentConfirmCommand command) {

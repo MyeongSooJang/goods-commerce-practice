@@ -6,6 +6,8 @@ import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResu
 import com.goods.payment.infrastructure.messaging.kafka.contract.CardConfirmResultStatus;
 import com.goods.common.event.contract.EventEnvelope;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -18,6 +20,7 @@ public class KafkaCardConfirmResultEventPublisher implements CardConfirmResultEv
 
     private static final String CARD_CONFIRM_RESULT_EVENT_TYPE = "CARD_CONFIRM_RESULT";
     private static final String PAYMENT_SOURCE = "payment-service";
+    private static final ZoneId TOSS_ZONE = ZoneId.of("Asia/Seoul");
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
@@ -34,12 +37,15 @@ public class KafkaCardConfirmResultEventPublisher implements CardConfirmResultEv
     }
 
     @Override
-    public void publishConfirmSucceeded(UUID orderId) {
+    public void publishConfirmSucceeded(UUID orderId,
+                                        LocalDateTime approvedAt)
+    {
         publish(new CardConfirmResultMessage(
                 idGenerator.generateUuid(),
                 orderId,
                 CardConfirmResultStatus.SUCCESS,
                 null,
+                toInstant(approvedAt),
                 Instant.now()
         ));
     }
@@ -51,8 +57,28 @@ public class KafkaCardConfirmResultEventPublisher implements CardConfirmResultEv
                 orderId,
                 CardConfirmResultStatus.FAILED,
                 failReason,
+                null,
                 Instant.now()
         ));
+    }
+
+    @Override
+    public void publishApprovalCanceled(UUID orderId,
+                                        LocalDateTime approvedAt,
+                                        String cancelReason)
+    {
+        publish(new CardConfirmResultMessage(
+                idGenerator.generateUuid(),
+                orderId,
+                CardConfirmResultStatus.FAILED,
+                cancelReason,
+                toInstant(approvedAt),
+                Instant.now()
+        ));
+    }
+
+    private Instant toInstant(LocalDateTime tossTime) {
+        return tossTime.atZone(TOSS_ZONE).toInstant();
     }
 
     private void publish(CardConfirmResultMessage event) {

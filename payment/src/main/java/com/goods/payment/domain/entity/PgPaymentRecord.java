@@ -3,6 +3,7 @@ package com.goods.payment.domain.entity;
 import com.goods.payment.common.exception.PaymentGatewayException;
 import com.goods.payment.domain.enumtype.PgCallType;
 import com.goods.payment.domain.model.TossPayment;
+import com.goods.payment.domain.service.TossPaymentCancellation;
 import com.goods.payment.domain.service.TossPaymentConfirmation;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -106,6 +107,21 @@ public class PgPaymentRecord extends AssignedIdEntity {
                 PgCallType.LOOKUP,
                 SUCCESS_HTTP_STATUS,
                 tossPayment.rawResponse(),
+                recordedAt);
+    }
+
+    public static PgPaymentRecord create(UUID id,
+                                         String orderId,
+                                         TossPaymentCancellation cancellation,
+                                         LocalDateTime recordedAt)
+    {
+        return new PgPaymentRecord(
+                id,
+                cancellation.paymentKey(),
+                orderId,
+                PgCallType.CANCEL,
+                SUCCESS_HTTP_STATUS,
+                cancellation.rawResponse(),
                 recordedAt);
     }
 
