@@ -1,5 +1,7 @@
 package com.goods.order.domain.model;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
@@ -18,6 +20,7 @@ import java.util.UUID;
 import static com.goods.order.OrderFixture.order;
 import static com.goods.order.OrderFixture.product;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ClaimsTest {
 
@@ -93,6 +96,18 @@ class ClaimsTest {
         assertThat(claims.hasPaymentRefund()).isTrue();
         assertThat(claims.hasCancel()).isFalse();
         assertThat(claims.hasReturn()).isFalse();
+    }
+
+    @Test
+    void 결제_환불_클레임이_없으면_다시_요청할_수_없다() {
+        // given
+        Claims claims = new Claims(List.of(cancelClaim, returnClaim));
+
+        // when & then
+        assertThatThrownBy(() -> claims.restartPaymentRefund(UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PAYMENT_REFUND_NOT_RETRYABLE);
     }
 
     private Claim requestClaim(OrderItem orderItem) {

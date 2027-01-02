@@ -1,5 +1,7 @@
 package com.goods.order.domain.model;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.entity.Order;
 import com.goods.order.domain.entity.OrderItem;
@@ -54,6 +56,11 @@ public record Claims(List<Claim> claims) {
         claims.forEach(claim -> claim.failRefund(now));
     }
 
+    public void restartPaymentRefund(UUID refundRequestId, LocalDateTime now) {
+        validatePaymentRefundExists();
+        paymentRefunds().forEach(claim -> claim.restartPaymentRefund(refundRequestId, now));
+    }
+
     public List<ReturnRequest> createReturnRequests(PickupType pickupType, String returnAddress) {
         return returns()
                 .map(claim -> ReturnRequest.create(claim, pickupType, returnAddress))
@@ -82,6 +89,16 @@ public record Claims(List<Claim> claims) {
 
     public PaymentRefundType findRefundType() {
         return findOrder().hasItemCount(claims.size()) ? PaymentRefundType.FULL : PaymentRefundType.PARTIAL;
+    }
+
+    private void validatePaymentRefundExists() {
+        if (!hasPaymentRefund()) {
+            throw new CustomException(ErrorCode.PAYMENT_REFUND_NOT_RETRYABLE);
+        }
+    }
+
+    private Stream<Claim> paymentRefunds() {
+        return claims.stream().filter(Claim::isPaymentRefund);
     }
 
     private Stream<Claim> cancels() {

@@ -2,6 +2,10 @@ package com.goods.order.infrastructure.repository;
 
 import com.goods.order.domain.entity.Claim;
 import com.goods.order.domain.enumtype.ClaimStatus;
+import com.goods.order.domain.enumtype.ClaimType;
+import com.goods.order.domain.model.FailedPaymentRefund;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.goods.order.domain.repository.ClaimRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -39,5 +43,10 @@ public class ClaimRepositoryImpl implements ClaimRepository {
     @Override
     public List<UUID> findRefundRequestIdsProcessingBefore(LocalDateTime threshold) {
         return claimJpaRepository.findRefundRequestIdsByStatusAndUpdatedAtBefore(ClaimStatus.REFUND_PROCESSING, threshold);
+    }
+
+    @Override
+    public Page<FailedPaymentRefund> findFailedPaymentRefunds(Pageable pageable) {
+        return claimJpaRepository.findFailedPaymentRefunds(ClaimType.PAYMENT_REFUND, ClaimStatus.REJECTED, pageable);
     }
 }

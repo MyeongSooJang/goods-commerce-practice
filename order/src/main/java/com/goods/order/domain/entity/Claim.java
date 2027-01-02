@@ -1,5 +1,7 @@
 package com.goods.order.domain.entity;
 
+import com.goods.order.common.exception.CustomException;
+import com.goods.order.common.exception.ErrorCode;
 import com.goods.order.domain.enumtype.ClaimStatus;
 import com.goods.order.domain.enumtype.ClaimType;
 import com.goods.order.domain.enumtype.RequesterType;
@@ -211,6 +213,15 @@ public class Claim {
         this.completedAt = now;
     }
 
+    public void restartPaymentRefund(UUID refundRequestId, LocalDateTime now) {
+        validatePaymentRefundRetryable();
+        this.refundRequestId = Objects.requireNonNull(refundRequestId);
+        this.status = ClaimStatus.REFUND_PROCESSING;
+        this.rejectReason = null;
+        this.completedAt = null;
+        this.updatedAt = now;
+    }
+
     public boolean isCancel() {
         return this.type == ClaimType.CANCEL;
     }
@@ -227,6 +238,12 @@ public class Claim {
         return isPaymentRefund()
                 || this.status == ClaimStatus.REFUND_PROCESSING
                 || this.status == ClaimStatus.COMPLETED;
+    }
+
+    private void validatePaymentRefundRetryable() {
+        if (!isPaymentRefund() || this.status != ClaimStatus.REJECTED) {
+            throw new CustomException(ErrorCode.PAYMENT_REFUND_NOT_RETRYABLE);
+        }
     }
 
     private void validateRefundProcessing() {

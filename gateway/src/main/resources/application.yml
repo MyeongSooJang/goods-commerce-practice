@@ -93,6 +93,11 @@ spring:
               predicates:
                 - Path=/api/orders/**
 
+            - id: order-admin-service
+              uri: http://order:8084
+              predicates:
+                - Path=/api/admin/orders/**
+
             - id: order-delivery-service
               uri: http://order:8084
               predicates:
@@ -333,6 +338,9 @@ gateway:
         allowed-roles: [ADMIN]
       - methods: [POST]
         pattern: /api/admin/payments/**
+        allowed-roles: [ADMIN]
+      - methods: [GET, POST]
+        pattern: /api/admin/orders/**
         allowed-roles: [ADMIN]
       - methods: [GET, PATCH]
         pattern: /api/admin/member-reports/**

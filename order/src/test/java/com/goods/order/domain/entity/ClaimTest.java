@@ -128,6 +128,54 @@ class ClaimTest {
     }
 
     @Test
+    void 거절된_결제_환불은_새_요청_ID로_다시_처리_중이_된다() {
+        // given
+        Claim claim = Claim.createPaymentRefund(canceledItem(), UUID.randomUUID(), NOW);
+        claim.failRefund(NOW);
+        UUID newRefundRequestId = UUID.randomUUID();
+
+        // when
+        claim.restartPaymentRefund(newRefundRequestId, NOW.plusMinutes(1));
+
+        // then
+        assertThat(claim.getStatus()).isEqualTo(ClaimStatus.REFUND_PROCESSING);
+        assertThat(claim.getRefundRequestId()).isEqualTo(newRefundRequestId);
+        assertThat(claim.getRejectReason()).isNull();
+        assertThat(claim.getCompletedAt()).isNull();
+        assertThat(claim.getUpdatedAt()).isEqualTo(NOW.plusMinutes(1));
+    }
+
+    @Test
+    void 처리_중인_결제_환불은_다시_요청할_수_없다() {
+        // given
+        Claim claim = Claim.createPaymentRefund(canceledItem(), UUID.randomUUID(), NOW);
+
+        // when & then
+        assertNotRetryable(claim);
+    }
+
+    @Test
+    void 완료된_결제_환불은_다시_요청할_수_없다() {
+        // given
+        Claim claim = Claim.createPaymentRefund(canceledItem(), UUID.randomUUID(), NOW);
+        claim.completeRefund(NOW);
+
+        // when & then
+        assertNotRetryable(claim);
+    }
+
+    @Test
+    void 거절된_취소_클레임은_결제_환불로_다시_요청할_수_없다() {
+        // given
+        Claim claim = cancelClaim(preparingItem());
+        claim.startRefund(UUID.randomUUID(), NOW);
+        claim.failRefund(NOW);
+
+        // when & then
+        assertNotRetryable(claim);
+    }
+
+    @Test
     void 두_상품_중_하나만_취소되면_주문은_일부_취소가_된다() {
         // given
         Order order = paidOrder();
@@ -239,6 +287,13 @@ class ClaimTest {
                 .isInstanceOf(CustomException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ORDER_FORBIDDEN);
+    }
+
+    private void assertNotRetryable(Claim claim) {
+        assertThatThrownBy(() -> claim.restartPaymentRefund(UUID.randomUUID(), NOW))
+                .isInstanceOf(CustomException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PAYMENT_REFUND_NOT_RETRYABLE);
     }
 
     private void startRefund(ReturnRequest returnRequest) {

@@ -13,6 +13,8 @@ public enum ErrorCode {
     INTERNAL_SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "COMMON_500_1", "내부 서버 오류입니다."),
     EXTERNAL_SERVICE_ERROR(HttpStatus.BAD_GATEWAY, "COMMON_502_1", "외부 서비스 호출 중 오류가 발생했습니다."),
 
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "COMMON_403_1", "접근 권한이 없습니다."),
+
     // 상품
     PRODUCT_NOT_ORDERABLE(HttpStatus.BAD_REQUEST, "PRODUCT_400_1", "주문할 수 없는 상품입니다."),
     INSUFFICIENT_STOCK(HttpStatus.BAD_REQUEST, "PRODUCT_400_2", "재고가 부족합니다."),
@@ -41,7 +43,8 @@ public enum ErrorCode {
     INVALID_PAYMENT_STATUS(HttpStatus.BAD_REQUEST, "PAYMENT_400_1", "유효하지 않은 결제 상태입니다."),
     INVALID_PAYMENT_AMOUNT(HttpStatus.CONFLICT, "PAYMENT_409_1", "결제 금액이 주문 금액과 일치하지 않습니다."),
     PAYMENT_FAILED(HttpStatus.CONFLICT, "PAYMENT_409_2", "결제에 실패했습니다."),
-    REFUND_FAILED(HttpStatus.CONFLICT, "PAYMENT_409_3", "환불 처리에 실패했습니다.");
+    REFUND_FAILED(HttpStatus.CONFLICT, "PAYMENT_409_3", "환불 처리에 실패했습니다."),
+    PAYMENT_REFUND_NOT_RETRYABLE(HttpStatus.CONFLICT, "PAYMENT_409_4", "다시 요청할 수 있는 거절된 환불이 없습니다.");
 
     private final HttpStatus status;
     private final String code;

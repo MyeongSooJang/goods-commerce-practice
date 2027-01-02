@@ -18,7 +18,11 @@ import com.goods.order.domain.entity.OrderItem;
 import com.goods.order.domain.entity.ReturnRequest;
 import com.goods.order.domain.enumtype.PickupType;
 import com.goods.order.domain.enumtype.PurchaseConfirmationType;
+import com.goods.order.domain.enumtype.RefundStatus;
 import com.goods.order.domain.model.Claims;
+import com.goods.order.domain.model.FailedPaymentRefund;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.goods.order.domain.repository.ClaimRepository;
 import com.goods.order.domain.repository.DeliveryRepository;
 import com.goods.order.domain.repository.OrderRepository;
@@ -71,6 +75,18 @@ public class OrderRefundService {
         return transactionTemplate.execute(status -> rejectReturn(returnRequestId, sellerId, command));
     }
 
+    public Page<FailedPaymentRefund> findFailedPaymentRefunds(Pageable pageable) {
+        return claimRepository.findFailedPaymentRefunds(pageable);
+    }
+
+    public RefundStatus retryPaymentRefund(UUID orderId, UUID adminId) {
+        UUID refundRequestId = UUID.randomUUID();
+        transactionTemplate.executeWithoutResult(status -> restartPaymentRefund(orderId, refundRequestId));
+        log.info("거절된 결제 환불을 다시 요청합니다. adminId={}, orderId={}, refundRequestId={}",
+                 adminId, orderId, refundRequestId);
+        return requestRefund(refundRequestId).status();
+    }
+
     public PaymentRefundResult requestRefund(UUID refundRequestId) {
         Claims claims = new Claims(claimRepository.findAllByRefundRequestId(refundRequestId));
         PaymentRefundResult refundResult = claims.hasReturn()
@@ -108,6 +124,12 @@ public class OrderRefundService {
             orderEventPort.announceReturnRequested(order, claims.findReturnItems());
         }
         return claims;
+    }
+
+    private void restartPaymentRefund(UUID orderId, UUID refundRequestId) {
+        findOrderForUpdate(orderId);
+        Claims claims = new Claims(claimRepository.findAllByOrderId(orderId));
+        claims.restartPaymentRefund(refundRequestId, LocalDateTime.now());
     }
 
     private void validateReturnNotDuplicated(OrderItem orderItem) {
