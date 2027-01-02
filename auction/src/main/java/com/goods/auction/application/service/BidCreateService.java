@@ -26,13 +26,14 @@ public class BidCreateService {
 
     public Bid place(UUID auctionId, UUID bidderId, BigDecimal bidPrice) {
 
-        Auction auction = auctionRepository.findById(auctionId);
+        Auction auction = auctionRepository.findByIdWithLock(auctionId);
 
         Optional<Bid> previousBid = bidRepository.findActiveByAuctionId(auctionId);
 
         auction.validatePendingBid(bidderId,
                                    bidPrice,
-                                   previousBid.map(Bid::getBidderId).orElse(null));
+                                   previousBid.map(Bid::getBidderId).orElse(null),
+                                   bidRepository.existsPendingBid(auctionId, bidderId));
 
         Bid bid = Bid.placePending(auction,
                                    bidderId,

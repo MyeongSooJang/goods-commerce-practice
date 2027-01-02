@@ -26,18 +26,9 @@ public interface BidJpaRepository extends JpaRepository<Bid, UUID> {
             @Param("status") BidStatus status
     );
 
-    @Query("""
-            select b
-            from Bid b
-            where b.auction.auctionId = :auctionId
-              and b.status in :statuses
-            order by b.bidPrice desc
-            limit 1
-            """)
-    Optional<Bid> findTopByAuctionIdAndStatusIn(
-            @Param("auctionId") UUID auctionId,
-            @Param("statuses") List<BidStatus> statuses
-    );
+    boolean existsByAuctionAuctionIdAndBidderIdAndStatus(UUID auctionId,
+                                                         UUID bidderId,
+                                                         BidStatus status);
 
     @Query("""
             select b

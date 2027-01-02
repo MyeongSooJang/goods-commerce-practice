@@ -5,6 +5,7 @@ import com.goods.auction.common.exception.domain.BidBelowStartPriceException;
 import com.goods.auction.common.exception.domain.BidIncrementNotMetException;
 import com.goods.auction.common.exception.domain.BidPriceUnitNotMetException;
 import com.goods.auction.common.exception.domain.HighestBidderRebidNotAllowedException;
+import com.goods.auction.common.exception.domain.PendingBidExistsException;
 import com.goods.auction.common.exception.domain.SelfBidNotAllowedException;
 import com.goods.auction.domain.enumtype.AuctionStatus;
 import jakarta.persistence.Column;
@@ -179,16 +180,16 @@ public class Auction {
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void rollbackHighestPrice(BigDecimal previousHighestPrice) {
-        this.currentHighestPrice = previousHighestPrice;
-    }
-
     public void updateThumbnailKey(String newThumbnailKey) {
         this.thumbnailKey = newThumbnailKey == null ? "" : newThumbnailKey;
         this.updatedAt = LocalDateTime.now();
     }
 
-    public void validatePendingBid(UUID bidderId, BigDecimal bidPrice, UUID currentHighestBidderId) {
+    public void validatePendingBid(UUID bidderId,
+                                   BigDecimal bidPrice,
+                                   UUID currentHighestBidderId,
+                                   boolean hasPendingBid)
+    {
         if (this.status != AuctionStatus.ONGOING) {
             throw new AuctionNotOngoingException();
         }
@@ -197,6 +198,9 @@ public class Auction {
         }
         if (currentHighestBidderId != null && currentHighestBidderId.equals(bidderId)) {
             throw new HighestBidderRebidNotAllowedException();
+        }
+        if (hasPendingBid) {
+            throw new PendingBidExistsException();
         }
         if (bidPrice.remainder(this.bidUnit).signum() != 0) {
             throw new BidPriceUnitNotMetException();

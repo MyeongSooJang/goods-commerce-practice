@@ -20,7 +20,7 @@ public interface BidRepository {
 
     Optional<Bid> findActiveByAuctionId(UUID auctionId);
 
-    Optional<Bid> findCurrentValidByAuctionId(UUID auctionId);
+    boolean existsPendingBid(UUID auctionId, UUID bidderId);
 
     Page<Bid> findAllByAuctionId(UUID auctionId, Pageable pageable);
 
