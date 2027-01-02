@@ -4,7 +4,6 @@ import com.goods.ai.application.dto.ProductDraftAssistCommand;
 import com.goods.ai.application.dto.ProductDraftAssistField;
 import com.goods.ai.application.dto.ProductDraftAssistFieldKey;
 import com.goods.ai.application.dto.ProductDraftAssistResult;
-import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -25,9 +24,7 @@ public class ProductDraftAssistFallbackFactory {
         return new ProductDraftAssistResult(
                 isBlank(primary.suggestedTitle()) ? fallback.suggestedTitle() : primary.suggestedTitle(),
                 isBlank(primary.suggestedDescription()) ? fallback.suggestedDescription() : primary.suggestedDescription(),
-                primary.suggestedPrice() == null || primary.suggestedPrice().compareTo(BigDecimal.ZERO) <= 0
-                        ? fallback.suggestedPrice()
-                        : primary.suggestedPrice(),
+                primary.suggestedPrice() <= 0 ? fallback.suggestedPrice() : primary.suggestedPrice(),
                 primary.suggestedKeywords() == null ? List.of() : primary.suggestedKeywords(),
                 isBlank(primary.notes()) ? fallback.notes() : primary.notes()
         );
@@ -51,7 +48,7 @@ public class ProductDraftAssistFallbackFactory {
                 .orElse("");
     }
 
-    private BigDecimal resolvePriceValue(ProductDraftAssistCommand command) {
+    private long resolvePriceValue(ProductDraftAssistCommand command) {
         if (!isBlank(command.priceDraft())) {
             return parsePrice(command.priceDraft());
         }
@@ -62,19 +59,19 @@ public class ProductDraftAssistFallbackFactory {
                 .filter(value -> !isBlank(value))
                 .map(this::parsePrice)
                 .findFirst()
-                .orElse(BigDecimal.ZERO);
+                .orElse(0L);
     }
 
-    private BigDecimal parsePrice(String value) {
+    private long parsePrice(String value) {
         String normalized = value == null ? "" : value.replace(",", "").trim();
         if (normalized.isEmpty()) {
-            return BigDecimal.ZERO;
+            return 0L;
         }
 
         try {
-            return new BigDecimal(normalized);
+            return Long.parseLong(normalized);
         } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
+            return 0L;
         }
     }
 

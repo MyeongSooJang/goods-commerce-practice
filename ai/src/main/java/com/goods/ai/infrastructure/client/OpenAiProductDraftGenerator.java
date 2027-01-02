@@ -17,7 +17,6 @@ import com.goods.ai.infrastructure.client.dto.response.ProductDraftAssistAiRespo
 import com.goods.ai.infrastructure.config.ProductDraftAssistProperties;
 import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -69,7 +68,7 @@ public class OpenAiProductDraftGenerator implements ProductDraftGeneratorPort {
         return new ProductDraftAssistResult(
                 normalize(response.suggestedTitle()),
                 normalize(response.suggestedDescription()),
-                response.suggestedPrice() == null ? BigDecimal.ZERO : response.suggestedPrice(),
+                response.suggestedPrice() == null ? 0L : response.suggestedPrice(),
                 response.suggestedKeywords() == null ? List.of() : response.suggestedKeywords(),
                 normalize(response.notes())
         );

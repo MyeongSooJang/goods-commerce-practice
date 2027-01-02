@@ -13,7 +13,6 @@ import com.goods.ai.infrastructure.client.dto.response.AuctionPriceRecommendatio
 import com.goods.ai.infrastructure.client.dto.response.OpenAiChatCompletionResponse;
 import com.goods.ai.infrastructure.config.AuctionPriceRecommendationProperties;
 import tools.jackson.databind.ObjectMapper;
-import java.math.BigDecimal;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -156,13 +155,13 @@ public class OpenAiAuctionPriceRecommendationGenerator implements AuctionPriceRe
         if (response == null) {
             throw new AuctionPriceRecommendationResponseInvalidException("OpenAI 응답이 null입니다.");
         }
-        if (response.expectedFinalPrice() == null || response.expectedFinalPrice().compareTo(BigDecimal.ZERO) <= 0) {
+        if (response.expectedFinalPrice() == null || response.expectedFinalPrice() <= 0) {
             throw new AuctionPriceRecommendationResponseInvalidException("expectedFinalPrice가 올바르지 않습니다.");
         }
-        if (response.recommendedBidPrice() == null || response.recommendedBidPrice().compareTo(BigDecimal.ZERO) <= 0) {
+        if (response.recommendedBidPrice() == null || response.recommendedBidPrice() <= 0) {
             throw new AuctionPriceRecommendationResponseInvalidException("recommendedBidPrice가 올바르지 않습니다.");
         }
-        if (response.expectedFinalPrice().compareTo(response.recommendedBidPrice()) < 0) {
+        if (response.expectedFinalPrice() < response.recommendedBidPrice()) {
             throw new AuctionPriceRecommendationResponseInvalidException("expectedFinalPrice는 recommendedBidPrice보다 작을 수 없습니다.");
         }
         if (isBlank(response.priceReason())) {

@@ -1,7 +1,6 @@
 package com.goods.ai.application.service;
 
 import com.goods.ai.application.dto.ProductDraftAssistResult;
-import java.math.BigDecimal;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
@@ -14,17 +13,10 @@ public class ProductDraftAssistResultRefiner {
         return new ProductDraftAssistResult(
                 normalize(result.suggestedTitle()),
                 normalize(result.suggestedDescription()),
-                refinePrice(result.suggestedPrice()),
+                Math.max(0L, result.suggestedPrice()),
                 refineKeywords(result.suggestedKeywords()),
                 normalize(result.notes())
         );
-    }
-
-    private BigDecimal refinePrice(BigDecimal value) {
-        if (value == null || value.compareTo(BigDecimal.ZERO) < 0) {
-            return BigDecimal.ZERO;
-        }
-        return value.stripTrailingZeros();
     }
 
     private List<String> refineKeywords(List<String> keywords) {

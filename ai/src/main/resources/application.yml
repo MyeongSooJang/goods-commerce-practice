@@ -1,6 +1,9 @@
 spring:
   application:
     name: ai-service
+  jackson:
+    deserialization:
+      accept-float-as-int: false
   datasource:
     driver-class-name: org.postgresql.Driver
     url: "${DB_URL}?currentSchema=ai,public"
